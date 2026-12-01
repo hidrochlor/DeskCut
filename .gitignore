@@ -9,3 +9,4 @@ Thumbs.db
 
 # Repo transfer files
 *.bundle
+_to_delete/
