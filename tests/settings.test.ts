@@ -1,0 +1,39 @@
+// @vitest-environment node
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { SettingsStore } from '../src/main/settings/SettingsStore';
+
+const tempFile = (): string => join(mkdtempSync(join(tmpdir(), 'deskcut-settings-')), 'settings.json');
+
+describe('SettingsStore', () => {
+  it('starts with defaults when there is no file', () => {
+    expect(new SettingsStore(tempFile()).get()).toEqual({ schemaVersion: 1, watchFolder: null });
+  });
+
+  it('saves and reloads', () => {
+    const file = tempFile();
+    new SettingsStore(file).update({ watchFolder: 'C:\\Recordings' });
+    expect(new SettingsStore(file).get().watchFolder).toBe('C:\\Recordings');
+  });
+
+  it('upgrades an old file and keeps fields it does not know', () => {
+    const file = tempFile();
+    writeFileSync(file, JSON.stringify({ fromTheFuture: true }));
+    const store = new SettingsStore(file);
+    expect(store.get().watchFolder).toBeNull();
+    store.update({ watchFolder: '/x' });
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({
+      schemaVersion: 1,
+      fromTheFuture: true,
+      watchFolder: '/x',
+    });
+  });
+
+  it('falls back to defaults when the file is broken', () => {
+    const file = tempFile();
+    writeFileSync(file, '{not json');
+    expect(new SettingsStore(file).get().watchFolder).toBeNull();
+  });
+});

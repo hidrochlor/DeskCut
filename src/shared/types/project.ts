@@ -2,9 +2,12 @@
  * The project file: everything DeskCut knows about one video project.
  *
  * Compatibility rules (see docs/CONVENTIONS.md):
- * - Add fields, don't rename or repurpose them. New optional fields need a default in a migration.
- * - Changing the shape means bumping PROJECT_SCHEMA_VERSION and adding a migration.
+ * - Add fields, don't rename or repurpose them.
+ * - New optional fields need no migration. New required fields or changed shapes mean bumping
+ *   PROJECT_SCHEMA_VERSION and adding a migration step.
  */
+
+import type { MediaInfo } from './media';
 
 export const PROJECT_SCHEMA_VERSION = 1;
 
@@ -24,6 +27,21 @@ export interface MediaItem {
   path: string;
   kind: MediaKind;
   durationSec?: number;
+
+  // Added in P1. All optional, so v1 files without them still load.
+  /** File name shown in the UI. */
+  name?: string;
+  sizeBytes?: number;
+  /** Detects moved or changed files: hash of path, size and modified time. */
+  fingerprint?: string;
+  /** ISO date string. */
+  addedAt?: string;
+  info?: MediaInfo;
+  /** Generated files in the app's cache folder. */
+  thumbnailPath?: string;
+  /** Light editing copy used for smooth preview. Export always uses the original. */
+  proxyPath?: string;
+  waveformPath?: string;
 }
 
 export interface Clip {

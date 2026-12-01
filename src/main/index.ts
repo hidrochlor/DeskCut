@@ -1,11 +1,21 @@
 import { join } from 'node:path';
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
-import { IpcChannel, type AppInfo } from '@shared/ipc';
+import { app, BrowserWindow, shell } from 'electron';
+import { FfmpegLocator } from './ffmpeg/FfmpegLocator';
+import { FolderWatcher } from './folders/FolderWatcher';
+import { applyWatchFolder, broadcastMediaEvent, registerIpc } from './ipc/registerIpc';
+import { JobQueue } from './jobs/JobQueue';
+import { MediaCache } from './media/MediaCache';
+import { MediaService } from './media/MediaService';
+import { MediaAccess } from './protocol/MediaAccess';
+import { handleMediaProtocol, registerMediaScheme } from './protocol/mediaProtocol';
+import { SettingsStore } from './settings/SettingsStore';
 
 /** Mirrors --dc-color-frame and --dc-topbar-height in src/renderer/styles/tokens.css. */
 const FRAME_COLOR = '#0F0F12';
 const CONTROLS_COLOR = '#9C9CA6';
 const TOPBAR_HEIGHT = 52;
+
+registerMediaScheme();
 
 function createMainWindow(): BrowserWindow {
   const isMac = process.platform === 'darwin';
@@ -37,6 +47,7 @@ function createMainWindow(): BrowserWindow {
     if (url.startsWith('https://')) void shell.openExternal(url);
     return { action: 'deny' };
   });
+  // Dropping a file must never navigate the window away from the app.
   win.webContents.on('will-navigate', (event, url) => {
     if (new URL(url).origin !== new URL(win.webContents.getURL()).origin) event.preventDefault();
   });
@@ -50,19 +61,31 @@ function createMainWindow(): BrowserWindow {
   return win;
 }
 
-function registerIpc(): void {
-  ipcMain.handle(IpcChannel.appInfo, (): AppInfo => ({
-    name: app.getName(),
-    version: app.getVersion(),
-    platform: process.platform,
-  }));
-}
-
 void app.whenReady().then(() => {
-  registerIpc();
+  const userData = app.getPath('userData');
+  const cache = new MediaCache(join(userData, 'media-cache'));
+  const access = new MediaAccess(cache);
+  const settings = new SettingsStore(join(userData, 'settings.json'));
+  const media = new MediaService({
+    ffmpeg: new FfmpegLocator().locate(),
+    cache,
+    queue: new JobQueue(1),
+    emit: broadcastMediaEvent,
+    allowPath: (path) => access.allow(path),
+  });
+  const watcher = new FolderWatcher((path) => void media.importPaths([path], 'watch'));
+
+  handleMediaProtocol(access);
+  registerIpc({ media, settings, watcher });
+  applyWatchFolder(watcher, settings.get());
+
   createMainWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
+  });
+  app.on('before-quit', () => {
+    watcher.stop();
+    media.cancelAll();
   });
 });
 
