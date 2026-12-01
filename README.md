@@ -2,7 +2,7 @@
 
 A PC video editor for solo creators. The video stays the focus; every advanced control lives in a floating panel that opens when you click something. You can drive it with your own AI app over MCP (from phase P4).
 
-Working name. Status: **P1 — Media in** (import, editing copies, waveforms, watched folder). Editing arrives in P2.
+Working name. Status: **P2 — Timeline & preview** (cut, trim, layer and play back your clips, with undo). Saving projects arrives in P2b, export in P3.
 
 ## Run it
 

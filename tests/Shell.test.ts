@@ -95,7 +95,7 @@ describe('Shell', () => {
 
   it('the timeline shows one lane per row', () => {
     const rows = activeVersion(ctx.store.get().project).rows;
-    expect(root.querySelectorAll('.dc-timeline__lane')).toHaveLength(rows.length);
+    expect(root.querySelectorAll('.dc-tl__lane')).toHaveLength(rows.length);
   });
 
   it('destroy removes everything and stops listening', () => {

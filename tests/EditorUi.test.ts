@@ -1,0 +1,189 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SetRowFlag } from '@shared/commands/rowCommands';
+import { activeVersion } from '@shared/project/createProject';
+import { versionDuration } from '@shared/timeline/timeline';
+import type { Clock } from '@renderer/services/Playback';
+import { startShortcuts } from '@renderer/services/Shortcuts';
+import { Shell } from '@renderer/shell/Shell';
+import { createAppContext, type AppContext } from '@renderer/state/AppContext';
+import { createInitialState } from '@renderer/state/AppState';
+import { projectWithMedia, rowId } from './helpers/project';
+
+/** A clock the test moves by hand. */
+class ManualClock implements Clock {
+  time = 0;
+  private next = 1;
+  private readonly waiting = new Map<number, () => void>();
+  now(): number {
+    return this.time;
+  }
+  request(callback: () => void): number {
+    const id = this.next++;
+    this.waiting.set(id, callback);
+    return id;
+  }
+  cancel(handle: number): void {
+    this.waiting.delete(handle);
+  }
+  advance(ms: number): void {
+    this.time += ms;
+    const due = [...this.waiting.values()];
+    this.waiting.clear();
+    for (const cb of due) cb();
+  }
+}
+
+let ctx: AppContext;
+let shell: Shell;
+let root: HTMLElement;
+let clock: ManualClock;
+const stops: Array<() => void> = [];
+
+const q = <T extends Element = HTMLElement>(selector: string): T | null => root.querySelector<T>(selector);
+const all = (selector: string): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>(selector));
+const key = (k: string, init: KeyboardEventInit = {}): void => {
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...init }));
+};
+const pointer = (el: Element, type: string, init: PointerEventInit = {}): void => {
+  // jsdom has no PointerEvent; a MouseEvent with the same name reaches the same listeners.
+  el.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, ...init }));
+};
+
+beforeAll(() => {
+  // jsdom can't play media.
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
+});
+
+beforeEach(() => {
+  root = document.createElement('div');
+  document.body.append(root);
+  clock = new ManualClock();
+  ctx = createAppContext({ state: { ...createInitialState(), project: projectWithMedia() }, clock });
+  stops.push(ctx.playback.start(), startShortcuts(ctx));
+  shell = new Shell(ctx).mount(root);
+});
+
+afterEach(() => {
+  for (const stop of stops.splice(0)) stop();
+  shell.destroy();
+  root.remove();
+});
+
+describe('editing on the timeline', () => {
+  it('adding from the Media panel puts a clip on the timeline and selects it', () => {
+    ctx.actions.openPanel('media');
+    const add = q<HTMLButtonElement>('[data-media="m-video"] .dc-media__add');
+    add?.click();
+
+    expect(all('.dc-tl__clip')).toHaveLength(1);
+    expect(q('.dc-tl__clip--selected')).toBeTruthy();
+    expect(ctx.store.get().history.past.map((e) => e.label)).toEqual(['Add clip']);
+    // The empty state in the frame goes away once there is something to play.
+    expect(q('.dc-frame__empty')?.hasAttribute('hidden')).toBe(true);
+  });
+
+  it('a sound file goes on a sound row', () => {
+    ctx.edit.addMedia('m-song');
+    const v = activeVersion(ctx.store.get().project);
+    expect(v.rows.find((r) => r.id === rowId(v, 'Sound 1'))?.clips).toHaveLength(1);
+  });
+
+  it('clicking a clip opens the Clip panel; Delete removes it and undo brings it back', () => {
+    ctx.edit.addMedia('m-video');
+    ctx.actions.selectClips([]);
+    const clipEl = q('.dc-tl__clip')!;
+    pointer(clipEl, 'pointerdown');
+    pointer(clipEl, 'pointerup');
+    expect(q('.dc-panel')?.dataset['panel']).toBe('clip');
+    expect(q('.dc-clip__name')?.textContent).toBe('game.mp4');
+
+    (document.activeElement as HTMLElement | null)?.blur();
+    key('Delete');
+    expect(all('.dc-tl__clip')).toHaveLength(0);
+    key('z', { ctrlKey: true });
+    expect(all('.dc-tl__clip')).toHaveLength(1);
+    key('z', { ctrlKey: true, shiftKey: true });
+    expect(all('.dc-tl__clip')).toHaveLength(0);
+  });
+
+  it('S splits the clip under the playhead; the Split button follows the playhead', () => {
+    ctx.edit.addMedia('m-video');
+    const split = q<HTMLButtonElement>('[aria-label="Split at playhead (S)"]')!;
+    ctx.playback.seek(0);
+    expect(split.disabled).toBe(true);
+    ctx.playback.seek(4);
+    expect(split.disabled).toBe(false);
+    key('s');
+    expect(all('.dc-tl__clip')).toHaveLength(2);
+  });
+
+  it('an edit on a locked row shows why it did not happen', () => {
+    ctx.edit.addMedia('m-video');
+    const v = activeVersion(ctx.store.get().project);
+    ctx.actions.execute(new SetRowFlag(rowId(v, 'Video 1'), 'locked', true));
+    ctx.edit.deleteSelection();
+    const toast = q('.dc-toast')!;
+    expect(toast.hidden).toBe(false);
+    expect(toast.textContent).toMatch(/locked/);
+  });
+
+  it('Undo and Redo buttons say what they will do', () => {
+    const undo = q<HTMLButtonElement>('.dc-bottombar__plain')!;
+    expect(undo.disabled).toBe(true);
+    ctx.edit.addMedia('m-video');
+    expect(undo.disabled).toBe(false);
+    expect(undo.title).toBe('Undo add clip (Ctrl+Z)');
+  });
+});
+
+describe('Layers panel', () => {
+  it('adds, hides and reorders rows', () => {
+    ctx.actions.openPanel('layers');
+    const addVideo = all('.dc-layers__add-btn').find((b) => b.textContent === 'Video row')!;
+    addVideo.click();
+    let names = all('.dc-layers__name').map((n) => n.textContent);
+    expect(names).toEqual(['Text', 'Video 2', 'Video 1', 'Sound 1']);
+    expect(all('.dc-tl__lane')).toHaveLength(4);
+
+    const item = q('[data-row] .dc-layers__btn[aria-label="Hide"]');
+    item?.click();
+    expect(q('.dc-layers__item--hidden')).toBeTruthy();
+
+    const down = all('.dc-layers__item')[1]!.querySelector<HTMLButtonElement>('[aria-label="Move down"]')!;
+    down.click();
+    names = all('.dc-layers__name').map((n) => n.textContent);
+    expect(names).toEqual(['Text', 'Video 1', 'Video 2', 'Sound 1']);
+  });
+});
+
+describe('playback', () => {
+  it('Space plays, the clock moves the playhead, and it stops at the end', () => {
+    ctx.edit.addMedia('m-video');
+    expect(versionDuration(activeVersion(ctx.store.get().project))).toBe(10);
+    key(' ');
+    expect(ctx.store.get().editor.playing).toBe(true);
+    clock.advance(1000);
+    expect(ctx.store.get().editor.playheadSec).toBeCloseTo(1);
+    expect(q('.dc-playback__time')?.textContent).toBe('0:01 / 0:10');
+
+    ctx.actions.setRate(2);
+    clock.advance(1000);
+    expect(ctx.store.get().editor.playheadSec).toBeCloseTo(3);
+
+    clock.advance(10_000);
+    expect(ctx.store.get().editor.playing).toBe(false);
+    expect(ctx.store.get().editor.playheadSec).toBe(10);
+  });
+
+  it('the preview shows the clip under the playhead', () => {
+    ctx.edit.addMedia('m-video');
+    const video = q<HTMLVideoElement>('.dc-preview video');
+    expect(video?.getAttribute('src')).toContain('deskcut-media://');
+    ctx.playback.seek(9.99);
+    expect(q('.dc-preview video')).toBeTruthy();
+    ctx.edit.deleteSelection();
+    expect(q('.dc-preview video')).toBeNull();
+  });
+});

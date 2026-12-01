@@ -141,3 +141,34 @@
 .dc-playback__spacer {
   flex: 1 1 auto;
 }
+
+.dc-frame {
+  overflow: hidden;
+}
+
+.dc-frame__empty {
+  position: relative;
+  z-index: 1;
+}
+
+.dc-frame__empty[hidden] {
+  display: none;
+}
+
+.dc-frame:fullscreen {
+  width: 100%;
+  border: none;
+  border-radius: 0;
+}
+
+.dc-playback__btn:hover:not(:disabled),
+.dc-playback__speed:hover:not(:disabled) {
+  background: var(--dc-color-panel-2);
+  color: var(--dc-color-text);
+}
+
+.dc-playback__btn:disabled,
+.dc-playback__speed:disabled,
+.dc-playback__play:disabled {
+  opacity: 0.45;
+}

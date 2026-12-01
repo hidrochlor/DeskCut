@@ -1,9 +1,11 @@
 import { activeVersion } from '@shared/project/createProject';
+import { versionDuration } from '@shared/timeline/timeline';
 import { formatTime, resolutionFor } from '@shared/project/resolution';
 import { Component } from '../core/Component';
 import { h } from '../core/dom';
 import { icon, type IconName } from '../core/icons';
 import { shallowEqual } from '../core/Store';
+import { PreviewEngine } from '../preview/PreviewEngine';
 import type { AppContext } from '../state/AppContext';
 import { anchorOf } from './anchor';
 import './Canvas.css';
@@ -11,6 +13,7 @@ import './Canvas.css';
 /**
  * The dotted work area with the preview frame in the middle and playback controls under it.
  * The frame keeps its shape and always fits the available height (CSS container units).
+ * The preview inside it plays the timeline; the empty state shows until there are clips.
  */
 export class Canvas extends Component {
   private labelEl: HTMLElement | null = null;
@@ -19,6 +22,12 @@ export class Canvas extends Component {
   private emptyText: HTMLElement | null = null;
   private countEl: HTMLElement | null = null;
   private importButton: HTMLButtonElement | null = null;
+  private frameEl: HTMLElement | null = null;
+  private emptyEl: HTMLElement | null = null;
+  private playButton: HTMLButtonElement | null = null;
+  private speedButton: HTMLButtonElement | null = null;
+  private muteButton: HTMLButtonElement | null = null;
+  private readonly controls: HTMLButtonElement[] = [];
 
   constructor(private readonly ctx: AppContext) {
     super();
@@ -42,47 +51,55 @@ export class Canvas extends Component {
     );
     this.importButton = importButton;
 
+    this.emptyEl = h(
+      'div',
+      { class: 'dc-frame__empty' },
+      icon('upload', 26, 1.8),
+      this.emptyTitle,
+      this.emptyText,
+      importButton,
+    );
+    this.frameEl = h('div', { class: 'dc-frame' }, this.emptyEl);
+    this.playButton = h(
+      'button',
+      {
+        class: 'dc-playback__play',
+        attrs: { type: 'button', 'aria-label': 'Play (Space)', title: 'Play (Space)' },
+        on: { click: () => this.ctx.playback.toggle() },
+      },
+      icon('play', 14),
+    );
+    this.controls.push(this.playButton);
+    this.speedButton = h(
+      'button',
+      {
+        class: 'dc-playback__speed',
+        attrs: { type: 'button', 'aria-label': 'Playback speed', title: 'Playback speed' },
+        on: { click: () => this.cycleRate() },
+      },
+      '1×',
+    );
+    this.controls.push(this.speedButton);
+    this.muteButton = this.control('volume', 'Mute preview', () =>
+      this.ctx.actions.setMuted(!this.ctx.store.get().editor.muted),
+    );
+
     return h(
       'section',
       { class: 'dc-canvas', attrs: { 'aria-label': 'Preview' } },
       h('div', { class: 'dc-canvas__row dc-label' }, this.labelEl, this.countEl),
-      h(
-        'div',
-        { class: 'dc-frame' },
-        h(
-          'div',
-          { class: 'dc-frame__empty' },
-          icon('upload', 26, 1.8),
-          this.emptyTitle,
-          this.emptyText,
-          importButton,
-        ),
-      ),
+      this.frameEl,
       h(
         'div',
         { class: 'dc-canvas__row dc-playback', attrs: { role: 'group', 'aria-label': 'Playback' } },
-        this.control('back', 'Back 5 seconds'),
-        h(
-          'button',
-          {
-            class: 'dc-playback__play',
-            attrs: { type: 'button', 'aria-label': 'Play', disabled: true, title: 'Arrives in P2' },
-          },
-          icon('play', 14),
-        ),
-        this.control('forward', 'Forward 5 seconds'),
+        this.control('back', 'Back 5 seconds (←, Shift for bigger steps)', () => this.jump(-5)),
+        this.playButton,
+        this.control('forward', 'Forward 5 seconds', () => this.jump(5)),
         this.timeEl,
         h('div', { class: 'dc-playback__spacer' }),
-        h(
-          'button',
-          {
-            class: 'dc-playback__speed',
-            attrs: { type: 'button', 'aria-label': 'Playback speed', disabled: true },
-          },
-          '1×',
-        ),
-        this.control('volume', 'Volume'),
-        this.control('fullscreen', 'Full screen preview'),
+        this.speedButton,
+        this.muteButton,
+        this.control('fullscreen', 'Full screen preview', () => void this.frameEl?.requestFullscreen?.()),
       ),
     );
   }
@@ -95,26 +112,74 @@ export class Canvas extends Component {
           const { width, height } = resolutionFor(settings, aspect);
           this.el.dataset['aspect'] = aspect;
           this.labelEl?.replaceChildren(`FRAME · ${aspect} · ${width}×${height}`);
-          this.timeEl?.replaceChildren(`${formatTime(0)} / ${formatTime(0)}`);
         },
         shallowEqual,
       ),
     );
     this.own(
       this.ctx.store.select(
-        (s) => s.project.media.length,
-        (count) => {
-          this.emptyTitle?.replaceChildren(
-            count === 0 ? 'Drop videos, images or music' : `${count} file${count === 1 ? '' : 's'} imported`,
-          );
-          this.emptyText?.replaceChildren(count === 0 ? '' : 'Putting clips on the timeline arrives in P2.');
-          this.importButton?.replaceChildren(count === 0 ? 'Import media' : 'Open Media');
-          this.countEl?.replaceChildren(
-            count === 0 ? 'NO CLIPS YET' : `${count} FILE${count === 1 ? '' : 'S'} IN MEDIA`,
-          );
-        },
+        (s) => ({ count: s.project.media.length, end: versionDuration(activeVersion(s.project)) }),
+        ({ count, end }) => this.showEmpty(count, end),
+        shallowEqual,
       ),
     );
+    this.own(
+      this.ctx.store.select(
+        (s) => ({
+          t: s.editor.playheadSec,
+          end: versionDuration(activeVersion(s.project)),
+          playing: s.editor.playing,
+          rate: s.editor.rate,
+          muted: s.editor.muted,
+        }),
+        (v) => this.showPlayback(v),
+        shallowEqual,
+      ),
+    );
+    if (this.frameEl) this.child(new PreviewEngine(this.ctx), this.frameEl);
+  }
+
+  private showEmpty(count: number, end: number): void {
+    this.emptyEl?.toggleAttribute('hidden', end > 0);
+    this.emptyTitle?.replaceChildren(
+      count === 0 ? 'Drop videos, images or music' : `${count} file${count === 1 ? '' : 's'} imported`,
+    );
+    this.emptyText?.replaceChildren(count === 0 ? '' : 'Drag a file onto the timeline, or press + in Media.');
+    this.importButton?.replaceChildren(count === 0 ? 'Import media' : 'Open Media');
+    this.countEl?.replaceChildren(
+      end > 0
+        ? `LENGTH ${formatTime(end)}`
+        : count === 0
+          ? 'NO CLIPS YET'
+          : `${count} FILE${count === 1 ? '' : 'S'} IN MEDIA`,
+    );
+  }
+
+  private showPlayback(v: { t: number; end: number; playing: boolean; rate: number; muted: boolean }): void {
+    this.timeEl?.replaceChildren(`${formatTime(v.t)} / ${formatTime(v.end)}`);
+    for (const btn of this.controls) btn.disabled = v.end <= 0;
+    if (this.playButton) {
+      this.playButton.replaceChildren(icon(v.playing ? 'pause' : 'play', 14));
+      const label = v.playing ? 'Pause (Space)' : 'Play (Space)';
+      this.playButton.setAttribute('aria-label', label);
+      this.playButton.title = label;
+    }
+    this.speedButton?.replaceChildren(`${v.rate}×`);
+    if (this.muteButton) {
+      this.muteButton.replaceChildren(icon(v.muted ? 'volumeOff' : 'volume', 16));
+      this.muteButton.setAttribute('aria-label', v.muted ? 'Unmute preview' : 'Mute preview');
+      this.muteButton.setAttribute('aria-pressed', String(v.muted));
+    }
+  }
+
+  private jump(seconds: number): void {
+    this.ctx.playback.seek(this.ctx.store.get().editor.playheadSec + seconds);
+  }
+
+  private cycleRate(): void {
+    const rate = this.ctx.store.get().editor.rate;
+    const next = RATES[(RATES.indexOf(rate) + 1) % RATES.length] ?? 1;
+    this.ctx.actions.setRate(next);
   }
 
   /** First import opens the file picker; once there are files, the button opens the Media panel. */
@@ -125,11 +190,19 @@ export class Canvas extends Component {
     }
   }
 
-  private control(name: IconName, label: string): HTMLButtonElement {
-    return h(
+  private control(name: IconName, label: string, onClick: () => void): HTMLButtonElement {
+    const btn = h(
       'button',
-      { class: 'dc-playback__btn', attrs: { type: 'button', 'aria-label': label, disabled: true } },
+      {
+        class: 'dc-playback__btn',
+        attrs: { type: 'button', 'aria-label': label, title: label },
+        on: { click: onClick },
+      },
       icon(name, 16),
     );
+    this.controls.push(btn);
+    return btn;
   }
 }
+
+const RATES = [0.5, 1, 1.5, 2];

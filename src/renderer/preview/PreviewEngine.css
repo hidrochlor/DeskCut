@@ -1,0 +1,62 @@
+.dc-preview {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  touch-action: none;
+  /* Keeps the layers' z-index inside the frame, under floating panels. */
+  isolation: isolate;
+}
+
+.dc-preview__layer {
+  position: absolute;
+  display: block;
+  object-fit: fill;
+  user-select: none;
+  cursor: pointer;
+}
+
+.dc-preview__selection {
+  position: absolute;
+  z-index: 1000;
+  border: 2px solid var(--dc-color-accent);
+  border-radius: 2px;
+  cursor: move;
+}
+
+.dc-preview__selection[hidden] {
+  display: none;
+}
+
+.dc-preview__handle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--dc-color-on-accent);
+  border: 2px solid var(--dc-color-accent);
+}
+
+.dc-preview__handle--nw {
+  left: -7px;
+  top: -7px;
+  cursor: nwse-resize;
+}
+
+.dc-preview__handle--ne {
+  right: -7px;
+  top: -7px;
+  cursor: nesw-resize;
+}
+
+.dc-preview__handle--sw {
+  left: -7px;
+  bottom: -7px;
+  cursor: nesw-resize;
+}
+
+.dc-preview__handle--se {
+  right: -7px;
+  bottom: -7px;
+  cursor: nwse-resize;
+}

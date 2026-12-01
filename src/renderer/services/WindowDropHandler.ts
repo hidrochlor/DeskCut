@@ -27,8 +27,10 @@ export class WindowDropHandler {
       this.actions.setDropActive(true);
     });
     on('dragover', (e) => {
+      // Drags inside the app (a file from the Media panel onto the timeline) are handled where they land.
+      if (!hasFiles(e)) return;
       e.preventDefault();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = hasFiles(e) ? 'copy' : 'none';
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
     });
     on('dragleave', (e) => {
       if (!hasFiles(e)) return;

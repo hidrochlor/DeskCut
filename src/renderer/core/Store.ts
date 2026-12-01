@@ -29,12 +29,16 @@ export class Store<T extends object> {
     return this.state;
   }
 
-  update(action: string, next: (state: Readonly<T>) => T): void {
+  /**
+   * `quiet` skips the dev log; use it for updates that happen many times a second
+   * (the playhead during playback).
+   */
+  update(action: string, next: (state: Readonly<T>) => T, options: { quiet?: boolean } = {}): void {
     const previous = this.state;
     const updated = next(previous);
     if (updated === previous) return;
     this.state = updated;
-    if (this.debug) console.debug(`[action] ${action}`, updated);
+    if (this.debug && !options.quiet) console.debug(`[action] ${action}`, updated);
     for (const listener of [...this.listeners]) listener(updated, previous, action);
   }
 

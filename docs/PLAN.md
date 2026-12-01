@@ -43,15 +43,26 @@ Each phase ends with something you can open and use. Don't start the next phase 
 
 **Done when:** you drop 3 recordings from different sources and see them in the Media panel with "Ready to edit".
 
-### P2 — Timeline & preview
+### P2 — Timeline & preview ✅
 
-- Rows (video, sound, text), clips you can move, trim, split and delete; playhead; zoom with Ctrl + scroll.
-- Preview plays the edit list in sync (picture rows stacked, top row on top).
-- Undo/redo for everything (Command pattern, see ARCHITECTURE.md).
-- Layers panel (screen 12): add/hide/lock/reorder rows.
-- Clip panel (screen 4) for position, size, layout presets, and "Off · hide camera". A camera row is optional: projects without one never show camera options.
+- Rows (video, sound, text), clips you can move (also to another row of the same kind), trim, split and delete; playhead; zoom with Ctrl + scroll, Fit button; snapping to clip edges and the playhead.
+- Preview plays the edit list in sync (picture rows stacked, top row on top), from the editing copies. Click a picture to select it, drag to move, corners to resize.
+- Undo/redo for everything (snapshots of versions, see ARCHITECTURE.md). A whole drag is one undo step.
+- Layers panel (screen 12): add/hide/lock/rename/reorder/delete rows.
+- Clip panel (screen 4): layout presets (Full, Corner, Hide row), size, snap-to grid, volume, split, delete; "More" holds later options.
+- Keyboard: Space, S, Del, Ctrl+Z / Ctrl+Shift+Z, arrows (Shift = 1 s), Home, End, Esc.
 
 **Done when:** you can cut a 10-minute recording down, put a camera clip in the corner, and undo every step.
+
+**Known limits:** volume above 100% needs the audio mixer (P3/P8); sound files the browser engine can't play (e.g. `.wma`) play silent in preview until audio editing copies exist.
+
+### P2b — Save & open projects
+
+- Save to a project folder (`project.json`), Ctrl+S, autosave every few seconds after a change, "Draft · not saved" becomes "Saved".
+- Open recent projects; files that moved are found again by their fingerprint, or the user points to them.
+- Schema version + migrations already exist (`runMigrations`); this phase adds the file I/O and the start screen list.
+
+**Done when:** you close DeskCut mid-edit, reopen it, and continue exactly where you were.
 
 ### P3 — Export v1
 

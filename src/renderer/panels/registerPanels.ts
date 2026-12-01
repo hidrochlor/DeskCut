@@ -1,4 +1,6 @@
-import { AI_PANEL_ID } from '../state/actions';
+import { AI_PANEL_ID, CLIP_PANEL_ID } from '../state/actions';
+import { ClipPanel } from './bodies/ClipPanel';
+import { LayersPanel } from './bodies/LayersPanel';
 import { MediaPanel } from './bodies/MediaPanel';
 import { PlaceholderBody } from './bodies/PlaceholderBody';
 import type { PanelRegistry } from './PanelRegistry';
@@ -22,11 +24,15 @@ export function registerPanels(registry: PanelRegistry): void {
     tone: 'accent',
     placement: 'top-left',
     width: 340,
-    createBody: () =>
-      new PlaceholderBody(
-        'Every timeline row. Add, hide, lock and reorder video, sound and text rows.',
-        'P2',
-      ),
+    createBody: (ctx) => new LayersPanel(ctx),
+  });
+  registry.register({
+    id: CLIP_PANEL_ID,
+    title: 'Clip',
+    tone: 'accent',
+    placement: 'top-right',
+    width: 300,
+    createBody: (ctx) => new ClipPanel(ctx),
   });
   registry.register({
     id: 'transitions',

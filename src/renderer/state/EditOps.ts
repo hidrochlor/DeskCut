@@ -1,0 +1,96 @@
+import { AddClip, DeleteClips, SplitClips } from '@shared/commands/clipCommands';
+import { CommandBundle, type Command } from '@shared/commands/Command';
+import { AddRow } from '@shared/commands/rowCommands';
+import { activeVersion } from '@shared/project/createProject';
+import { clipAt, clipEnd, findRow, rowKindFor, sortClips } from '@shared/timeline/timeline';
+import type { Store } from '../core/Store';
+import type { Actions } from './actions';
+import type { AppState } from './AppState';
+
+/**
+ * Everyday edits that need a little thinking before they become a command
+ * (which row, which clips). Shared by shortcuts, the bottom bar and the panels.
+ */
+export class EditOps {
+  constructor(
+    private readonly store: Store<AppState>,
+    private readonly actions: Actions,
+  ) {}
+
+  /**
+   * Puts a media file on the timeline. Without a row, it goes at the end of the first
+   * unlocked row of the right kind (a sound row is created if there is none).
+   */
+  addMedia(mediaId: string, target: { rowId?: string; atSec?: number } = {}): boolean {
+    const state = this.store.get();
+    const media = state.project.media.find((m) => m.id === mediaId);
+    if (!media) return false;
+    const version = activeVersion(state.project);
+    const kind = rowKindFor(media.kind);
+
+    const requested = target.rowId ? findRow(version, target.rowId) : null;
+    let row = requested && requested.kind === kind && !requested.locked ? requested : null;
+    row ??= version.rows.find((r) => r.kind === kind && !r.locked) ?? null;
+
+    const commands: Command[] = [];
+    let rowId = row?.id;
+    if (!rowId) {
+      const add = new AddRow(kind);
+      commands.push(add);
+      rowId = add.row.id;
+    }
+    const lastEnd = row ? Math.max(0, ...row.clips.map(clipEnd)) : 0;
+    const start = target.atSec ?? lastEnd;
+    const addClip = new AddClip(rowId, mediaId, start);
+    commands.push(addClip);
+
+    const ok = this.actions.execute(
+      commands.length === 1 ? addClip : new CommandBundle('Add clip', commands),
+    );
+    if (ok) this.actions.selectClips([addClip.clipId]);
+    return ok;
+  }
+
+  /** Splits the selected clips at the playhead, or every unlocked clip under it if nothing is selected. */
+  splitAtPlayhead(): boolean {
+    const state = this.store.get();
+    const t = state.editor.playheadSec;
+    const version = activeVersion(state.project);
+    const selected = state.editor.selectedClipIds;
+    const under = version.rows
+      .filter((r) => !r.locked)
+      .map((r) => clipAt(r, t))
+      .filter((c) => c !== null);
+    const ids = selected.length > 0 ? selected : under.map((c) => c.id);
+    if (ids.length === 0) {
+      this.actions.notify('Nothing to split here: put the playhead inside a clip.');
+      return false;
+    }
+    return this.actions.execute(new SplitClips(ids, t));
+  }
+
+  deleteSelection(): boolean {
+    const ids = this.store.get().editor.selectedClipIds;
+    if (ids.length === 0) return false;
+    return this.actions.execute(new DeleteClips(ids));
+  }
+
+  /** True if splitting at the playhead would do something (for enabling the Split button). */
+  canSplit(): boolean {
+    const state = this.store.get();
+    const t = state.editor.playheadSec;
+    return activeVersion(state.project).rows.some((r) => {
+      const c = clipAt(r, t);
+      return c !== null && !r.locked && t > c.startSec + 0.05 && t < clipEnd(c) - 0.05;
+    });
+  }
+
+  /** Start times of every clip edge, sorted, for jumping between cuts. */
+  cutPoints(): number[] {
+    const version = activeVersion(this.store.get().project);
+    const points = new Set<number>([0]);
+    for (const row of version.rows)
+      for (const c of sortClips(row.clips)) points.add(c.startSec).add(clipEnd(c));
+    return [...points].sort((a, b) => a - b);
+  }
+}

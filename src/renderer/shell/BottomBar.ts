@@ -1,9 +1,13 @@
 import { activeVersion } from '@shared/project/createProject';
+import { SetClipTransform } from '@shared/commands/clipCommands';
+import { findClip } from '@shared/timeline/timeline';
+import { CORNER_TRANSFORM } from '@shared/timeline/geometry';
 import type { AspectRatio } from '@shared/types/project';
 import { Component } from '../core/Component';
 import { cx, h } from '../core/dom';
 import { icon, type IconName } from '../core/icons';
 import type { AppContext } from '../state/AppContext';
+import { anchorOf } from './anchor';
 import './BottomBar.css';
 
 const SHAPES: ReadonlyArray<{ aspect: AspectRatio; icon: IconName; label: string }> = [
@@ -12,17 +16,22 @@ const SHAPES: ReadonlyArray<{ aspect: AspectRatio; icon: IconName; label: string
   { aspect: '1:1', icon: 'square', label: 'Square 1:1' },
 ];
 
-const INSERT_TOOLS: ReadonlyArray<{ icon: IconName; label: string }> = [
-  { icon: 'scissors', label: 'Split at playhead' },
-  { icon: 'text', label: 'Add text' },
-  { icon: 'image', label: 'Add image' },
-  { icon: 'diamond', label: 'Add transition' },
-  { icon: 'pip', label: 'Picture in picture' },
+type ToolId = 'split' | 'text' | 'image' | 'transition' | 'pip';
+
+const INSERT_TOOLS: ReadonlyArray<{ id: ToolId; icon: IconName; label: string; later?: string }> = [
+  { id: 'split', icon: 'scissors', label: 'Split at playhead (S)' },
+  { id: 'text', icon: 'text', label: 'Add text', later: 'P6' },
+  { id: 'image', icon: 'image', label: 'Add a video or image from Media' },
+  { id: 'transition', icon: 'diamond', label: 'Add transition', later: 'P5' },
+  { id: 'pip', icon: 'pip', label: 'Picture in picture: move the selected clip to the corner' },
 ];
 
-/** Bottom bar: video shape, insert tools, undo/redo, save state. */
+/** Bottom bar: video shape, insert tools, undo/redo, save state. Tools for later phases stay visible but disabled. */
 export class BottomBar extends Component {
   private readonly shapeButtons = new Map<AspectRatio, HTMLButtonElement>();
+  private readonly toolButtons = new Map<ToolId, HTMLButtonElement>();
+  private undoButton: HTMLButtonElement | null = null;
+  private redoButton: HTMLButtonElement | null = null;
 
   constructor(private readonly ctx: AppContext) {
     super();
@@ -43,21 +52,22 @@ export class BottomBar extends Component {
       return btn;
     });
 
-    const tools = INSERT_TOOLS.map((t) =>
-      h(
+    const tools = INSERT_TOOLS.map((t) => {
+      const title = t.later ? `${t.label} · arrives in ${t.later}` : t.label;
+      const btn = h(
         'button',
         {
           class: 'dc-bottombar__btn',
-          attrs: {
-            type: 'button',
-            'aria-label': t.label,
-            title: `${t.label} · arrives in P2`,
-            disabled: true,
-          },
+          attrs: { type: 'button', 'aria-label': t.label, title, disabled: true },
+          on: { click: () => this.runTool(t.id, btn) },
         },
         icon(t.icon, 16),
-      ),
-    );
+      );
+      this.toolButtons.set(t.id, btn);
+      return btn;
+    });
+    this.undoButton = this.plainButton('undo', 'Undo', () => this.ctx.actions.undo());
+    this.redoButton = this.plainButton('redo', 'Redo', () => this.ctx.actions.redo());
 
     return h(
       'div',
@@ -70,8 +80,8 @@ export class BottomBar extends Component {
       h('div', { class: 'dc-bottombar__spacer' }),
       h('div', { class: 'dc-bottombar__group', attrs: { role: 'group', 'aria-label': 'Insert' } }, ...tools),
       h('div', { class: 'dc-bottombar__spacer' }),
-      this.plainButton('undo', 'Undo'),
-      this.plainButton('redo', 'Redo'),
+      this.undoButton,
+      this.redoButton,
       h('span', { class: 'dc-label' }, 'Draft · not saved'),
     );
   }
@@ -89,14 +99,60 @@ export class BottomBar extends Component {
         },
       ),
     );
+    this.own(this.ctx.store.subscribe(() => this.refreshTools()));
+    this.refreshTools();
   }
 
-  private plainButton(name: IconName, label: string): HTMLButtonElement {
+  private refreshTools(): void {
+    const state = this.ctx.store.get();
+    const version = activeVersion(state.project);
+    const set = (id: ToolId, enabled: boolean): void => {
+      const btn = this.toolButtons.get(id);
+      if (btn) btn.disabled = !enabled;
+    };
+    set('split', this.ctx.edit.canSplit());
+    set('image', true);
+    const ids = state.editor.selectedClipIds;
+    const found = ids.length === 1 ? findClip(version, ids[0]!) : null;
+    set('pip', found !== null && found.row.kind === 'video' && !found.row.locked);
+
+    const { past, future } = state.history;
+    const lastDone = past[past.length - 1];
+    const nextRedo = future[future.length - 1];
+    this.describe(
+      this.undoButton,
+      lastDone ? `Undo ${lastDone.label.toLowerCase()} (Ctrl+Z)` : 'Nothing to undo',
+    );
+    this.describe(
+      this.redoButton,
+      nextRedo ? `Redo ${nextRedo.label.toLowerCase()} (Ctrl+Shift+Z)` : 'Nothing to redo',
+    );
+    if (this.undoButton) this.undoButton.disabled = !lastDone;
+    if (this.redoButton) this.redoButton.disabled = !nextRedo;
+  }
+
+  private describe(btn: HTMLButtonElement | null, text: string): void {
+    if (!btn || btn.title === text) return;
+    btn.title = text;
+    btn.setAttribute('aria-label', text);
+  }
+
+  private runTool(id: ToolId, button: HTMLButtonElement): void {
+    if (id === 'split') this.ctx.edit.splitAtPlayhead();
+    if (id === 'image') this.ctx.actions.openPanel('media', anchorOf(button));
+    if (id === 'pip') {
+      const clipId = this.ctx.store.get().editor.selectedClipIds[0];
+      if (clipId) this.ctx.actions.execute(new SetClipTransform(clipId, CORNER_TRANSFORM));
+    }
+  }
+
+  private plainButton(name: IconName, label: string, onClick: () => void): HTMLButtonElement {
     return h(
       'button',
       {
         class: 'dc-bottombar__plain',
         attrs: { type: 'button', 'aria-label': label, title: label, disabled: true },
+        on: { click: onClick },
       },
       icon(name, 16),
     );

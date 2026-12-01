@@ -7,6 +7,7 @@ import { clear, cx, h } from '../../core/dom';
 import { icon, type IconName } from '../../core/icons';
 import { shallowEqual } from '../../core/Store';
 import { describeMedia, totalFootageSec } from '../../format';
+import { MEDIA_DRAG_TYPE } from '../../timeline/dragTypes';
 import type { AppContext } from '../../state/AppContext';
 import type { AppState } from '../../state/AppState';
 import './MediaPanel.css';
@@ -135,9 +136,33 @@ export class MediaPanel extends Component {
         )
       : null;
 
-    return h(
+    const add = h(
+      'button',
+      {
+        class: 'dc-media__add',
+        attrs: {
+          type: 'button',
+          'aria-label': `Add ${item.name ?? 'file'} to the timeline`,
+          title: 'Add to timeline',
+        },
+        on: { click: () => this.ctx.edit.addMedia(item.id) },
+      },
+      icon('plus', 14, 2.2),
+    );
+    const li = h(
       'li',
-      { class: 'dc-media__row', dataset: { media: item.id, status: status.state } },
+      {
+        class: 'dc-media__row',
+        dataset: { media: item.id, status: status.state },
+        attrs: { draggable: 'true', title: 'Drag onto the timeline, or double-click to add at the end' },
+        on: {
+          dblclick: () => this.ctx.edit.addMedia(item.id),
+          dragstart: (e) => {
+            e.dataTransfer?.setData(MEDIA_DRAG_TYPE, item.id);
+            if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy';
+          },
+        },
+      },
       thumb,
       h(
         'div',
@@ -164,7 +189,9 @@ export class MediaPanel extends Component {
           : null,
       ),
       h('span', { class: cx('dc-media__status', `dc-media__status--${status.state}`) }, status.label),
+      add,
     );
+    return li;
   }
 
   private emptyState(available: boolean): HTMLElement {

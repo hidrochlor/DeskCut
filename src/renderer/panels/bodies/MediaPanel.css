@@ -234,3 +234,24 @@
   background: var(--dc-color-panel-2);
   font-size: var(--dc-text-md);
 }
+
+.dc-media__row[draggable='true'] {
+  cursor: grab;
+}
+
+.dc-media__add {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--dc-color-border);
+  border-radius: var(--dc-radius-sm);
+  background: var(--dc-color-panel-2);
+  color: var(--dc-color-text-soft);
+}
+
+.dc-media__add:hover {
+  color: var(--dc-color-text);
+  border-color: var(--dc-color-accent);
+}

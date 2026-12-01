@@ -1,3 +1,4 @@
+import { emptyHistory, type HistoryState } from '@shared/commands/history';
 import type { AppInfo, AppSettings } from '@shared/ipc';
 import type { MediaJobs } from '@shared/media/mediaStatus';
 import { createProject } from '@shared/project/createProject';
@@ -47,10 +48,28 @@ export interface MediaState {
   skipped: SkippedFile[];
 }
 
+/** Timeline and preview state. Not saved with the project. */
+export interface EditorState {
+  playheadSec: number;
+  playing: boolean;
+  /** Playback speed: 0.5, 1, 1.5, 2. */
+  rate: number;
+  muted: boolean;
+  /** Timeline zoom in pixels per second. */
+  zoom: number;
+  selectedClipIds: string[];
+  /** A short message after an edit that couldn't happen (e.g. the row is locked). */
+  notice: string | null;
+}
+
+export const DEFAULT_ZOOM = 40;
+
 export interface AppState {
   ui: UiState;
   ai: AiState;
   project: Project;
+  editor: EditorState;
+  history: HistoryState;
   media: MediaState;
   settings: AppSettings | null;
   appInfo: AppInfo | null;
@@ -61,6 +80,16 @@ export function createInitialState(): AppState {
     ui: { openPanel: null, anchor: null, dropActive: false },
     ai: { status: 'disconnected', clientName: null, unread: 0 },
     project: createProject('Untitled project'),
+    editor: {
+      playheadSec: 0,
+      playing: false,
+      rate: 1,
+      muted: false,
+      zoom: DEFAULT_ZOOM,
+      selectedClipIds: [],
+      notice: null,
+    },
+    history: emptyHistory(),
     media: { available: false, jobs: {}, skipped: [] },
     settings: null,
     appInfo: null,

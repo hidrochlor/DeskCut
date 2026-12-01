@@ -7,7 +7,8 @@ import type { AppContext } from '../state/AppContext';
 import { BottomBar } from './BottomBar';
 import { Canvas } from './Canvas';
 import { Rail } from './Rail';
-import { Timeline } from './Timeline';
+import { TimelineView } from '../timeline/TimelineView';
+import { Toast } from './Toast';
 import { TopBar } from './TopBar';
 import './Shell.css';
 
@@ -52,9 +53,10 @@ export class Shell extends Component {
     frame.append(work, dialogHost);
 
     this.child(new Canvas(ctx), work);
-    this.child(new Timeline(ctx), work);
+    this.child(new TimelineView(ctx), work);
     this.child(new BottomBar(ctx), work);
     work.append(floatingHost);
+    this.child(new Toast(ctx), work);
     if (this.dropOverlay) work.append(this.dropOverlay);
 
     this.panelManager = new PanelManager(ctx, floatingHost, dialogHost);

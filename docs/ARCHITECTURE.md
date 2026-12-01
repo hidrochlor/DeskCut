@@ -41,7 +41,8 @@ deskcut/
       types/                 Project, Version, Row, Clip, Transition, TextStyle, BrandKit
       schema/                runtime checks for all of the above
       capabilities.ts        what the editor can do (transitions, layouts, text styles)
-      commands/              Command classes (see below)
+      commands/              Command classes and undo history (see below)
+      timeline/              timeline maths, frameAt (what plays at time t), picture geometry
       Validator.ts           checks every edit, user or AI
     main/
       index.ts               starts services, window, IPC
@@ -60,11 +61,12 @@ deskcut/
       core/                  Component base class, Store, h() DOM helper, icons
       state/                 AppState shape, initial state, named actions
       styles/                tokens.css (design tokens), base.css
-      shell/                 Shell, TopBar, Rail, Canvas, Timeline, BottomBar
+      shell/                 Shell, TopBar, Rail, Canvas, BottomBar, Toast
       panels/                FloatingPanel, PanelManager, panel registry, one file per panel body
-      preview/PreviewEngine.ts            (P2)
-      timeline/TimelineView.ts, ClipView.ts, WaveformCanvas.ts   (P2)
-      History.ts             undo/redo stack of Commands     (P2)
+      preview/PreviewEngine.ts   plays the timeline in the frame; follows the playhead
+      timeline/              TimelineView (ruler, rows, clips, drag/trim/drop), waveforms
+      services/              Playback (master clock), Shortcuts, MediaBridge, WindowDropHandler
+      state/EditOps.ts       everyday edits that pick rows/clips before running a Command
     mcp-bridge/
       index.ts               MCP server: tools + resources, forwards to BridgeServer
 ```
@@ -110,12 +112,21 @@ The project folder: `project.json`, `proxies/`, `waveforms/`, `frames/` (cache).
 
 ## Commands and undo
 
-Every change is a `Command` object with `apply(project)` and `revert(project)`:
-`AddClip`, `MoveClip`, `TrimClip`, `SplitClip`, `DeleteRange`, `AddTransition`, `SetClipTransform`, `AddRow`, `SetStyleOverride`, …
+Every change is a `Command` with `label` and `apply(version, context) → version`. `apply` is pure: it returns a new version and never changes the old one. If the edit can't happen it throws a `CommandError` with a sentence for the user ("Video 1 is locked. Unlock it first.").
+
+`AddClip`, `MoveClip`, `TrimClip`, `SplitClips`, `DeleteClips`, `SetClipTransform`, `SetClipVolume`, `AddRow`, `RemoveRow`, `RenameRow`, `SetRowFlag`, `MoveRow`, `SetAspect`, and `CommandBundle` (several commands as one step; all apply or none).
+
+Undo stores the versions before and after each step (`shared/commands/history.ts`). Unchanged rows and clips are shared between snapshots, so this costs little memory, and undo can never get out of step the way hand-written `revert` code can. Media is not part of undo.
 
 - User actions create one Command.
+- A drag sends many commands with the same `mergeKey`; they merge into one undo step (within 1.5 s of each other).
 - An AI proposal is a list of Commands. Applying it pushes one bundle, so one undo removes the whole proposal.
-- The `Validator` checks a Command before it runs: does the clip exist, is the time inside the video, is the transition type in `capabilities.ts`?
+- The `Validator` (P4) checks AI edits before they become Commands: does the clip exist, is the time inside the video, is the transition type in `capabilities.ts`?
+- History keeps the last 200 steps and is not saved with the project.
+
+## Playback
+
+`Playback` is the only clock. While playing it moves `editor.playheadSec` every animation frame. `PreviewEngine` reads the playhead, asks `frameAt` what should be visible and audible, and makes each video/audio element match: while playing it only corrects drift over 0.25 s; while paused it seeks exactly. Clips starting within 1.5 s are loaded ahead (hidden) so cuts don't flash black.
 
 ## Preview vs export
 

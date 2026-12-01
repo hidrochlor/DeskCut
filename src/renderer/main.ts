@@ -9,6 +9,7 @@ import '@fontsource/space-grotesk/600.css';
 import '@fontsource/space-grotesk/700.css';
 import './styles/tokens.css';
 import './styles/base.css';
+import { startShortcuts } from './services/Shortcuts';
 import { Shell } from './shell/Shell';
 import { createAppContext } from './state/AppContext';
 
@@ -18,6 +19,8 @@ if (!root) throw new Error('Missing #app element in index.html');
 const api = window.deskcut;
 const ctx = createAppContext({ debug: import.meta.env.DEV, ...(api ? { api } : {}) });
 ctx.media.start();
+ctx.playback.start();
+startShortcuts(ctx);
 new Shell(ctx).mount(root);
 
 // Only inside Electron; the UI also runs in a plain browser for quick design checks.
