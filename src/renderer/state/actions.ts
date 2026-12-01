@@ -1,7 +1,10 @@
-import type { AppInfo } from '@shared/ipc';
-import type { AspectRatio } from '@shared/types/project';
+import type { AppInfo, AppSettings } from '@shared/ipc';
+import type { PrepareJob } from '@shared/types/media';
+import type { AspectRatio, MediaItem } from '@shared/types/project';
 import type { Store } from '../core/Store';
 import type { AiStatus, AppState, PanelAnchor, PanelId } from './AppState';
+
+const SKIPPED_KEPT = 5;
 
 /** The AI panel's id; opening it marks AI activity as seen. */
 export const AI_PANEL_ID = 'ai';
@@ -62,5 +65,53 @@ export class Actions {
 
   setAppInfo(info: AppInfo): void {
     this.store.update('app/info', (s) => ({ ...s, appInfo: info }));
+  }
+
+  setSettings(settings: AppSettings): void {
+    this.store.update('settings/set', (s) => ({ ...s, settings }));
+  }
+
+  setMediaAvailable(available: boolean): void {
+    this.store.update('media/available', (s) => ({ ...s, media: { ...s.media, available } }));
+  }
+
+  setDropActive(active: boolean): void {
+    if (this.store.get().ui.dropActive === active) return;
+    this.store.update('ui/drop-active', (s) => ({ ...s, ui: { ...s.ui, dropActive: active } }));
+  }
+
+  mediaAdded(item: MediaItem): void {
+    this.store.update('media/added', (s) => {
+      if (s.project.media.some((m) => m.id === item.id)) return s;
+      return { ...s, project: { ...s.project, media: [...s.project.media, item] } };
+    });
+  }
+
+  mediaUpdated(id: string, patch: Partial<MediaItem>): void {
+    this.store.update('media/updated', (s) => ({
+      ...s,
+      project: { ...s.project, media: s.project.media.map((m) => (m.id === id ? { ...m, ...patch } : m)) },
+    }));
+  }
+
+  mediaJob(job: PrepareJob): void {
+    this.store.update('media/job', (s) => ({
+      ...s,
+      media: {
+        ...s.media,
+        jobs: { ...s.media.jobs, [job.mediaId]: { ...s.media.jobs[job.mediaId], [job.step]: job } },
+      },
+    }));
+  }
+
+  mediaSkipped(path: string, reason: string): void {
+    this.store.update('media/skipped', (s) => ({
+      ...s,
+      media: { ...s.media, skipped: [{ path, reason }, ...s.media.skipped].slice(0, SKIPPED_KEPT) },
+    }));
+  }
+
+  clearSkipped(): void {
+    this.store.update('media/clear-skipped', (s) => ({ ...s, media: { ...s.media, skipped: [] } }));
   }
 }

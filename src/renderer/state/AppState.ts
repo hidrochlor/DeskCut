@@ -1,4 +1,5 @@
-import type { AppInfo } from '@shared/ipc';
+import type { AppInfo, AppSettings } from '@shared/ipc';
+import type { MediaJobs } from '@shared/media/mediaStatus';
 import { createProject } from '@shared/project/createProject';
 import type { Project } from '@shared/types/project';
 
@@ -19,6 +20,8 @@ export type AiStatus = 'disconnected' | 'waiting' | 'connected';
 export interface UiState {
   openPanel: PanelId | null;
   anchor: PanelAnchor | null;
+  /** Files are being dragged over the window. */
+  dropActive: boolean;
 }
 
 export interface AiState {
@@ -29,18 +32,37 @@ export interface AiState {
   unread: number;
 }
 
+export interface SkippedFile {
+  path: string;
+  reason: string;
+}
+
+/** Runtime state of importing; the media items themselves live in project.media. */
+export interface MediaState {
+  /** False when the UI runs outside the app (plain browser) and can't reach files. */
+  available: boolean;
+  /** Preparation jobs per media id. */
+  jobs: Record<string, MediaJobs>;
+  /** Most recent files that couldn't be imported, newest first. */
+  skipped: SkippedFile[];
+}
+
 export interface AppState {
   ui: UiState;
   ai: AiState;
   project: Project;
+  media: MediaState;
+  settings: AppSettings | null;
   appInfo: AppInfo | null;
 }
 
 export function createInitialState(): AppState {
   return {
-    ui: { openPanel: null, anchor: null },
+    ui: { openPanel: null, anchor: null, dropActive: false },
     ai: { status: 'disconnected', clientName: null, unread: 0 },
     project: createProject('Untitled project'),
+    media: { available: false, jobs: {}, skipped: [] },
+    settings: null,
     appInfo: null,
   };
 }

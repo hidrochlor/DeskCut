@@ -1,4 +1,5 @@
 import { AI_PANEL_ID } from '../state/actions';
+import { MediaPanel } from './bodies/MediaPanel';
 import { PlaceholderBody } from './bodies/PlaceholderBody';
 import type { PanelRegistry } from './PanelRegistry';
 
@@ -12,9 +13,8 @@ export function registerPanels(registry: PanelRegistry): void {
     title: 'Media',
     tone: 'yellow',
     placement: 'top-left',
-    width: 440,
-    createBody: () =>
-      new PlaceholderBody('Your imported videos, images and music, and the folder DeskCut watches.', 'P1'),
+    width: 460,
+    createBody: (ctx) => new MediaPanel(ctx),
   });
   registry.register({
     id: 'layers',

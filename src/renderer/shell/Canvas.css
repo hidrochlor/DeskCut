@@ -75,6 +75,15 @@
   color: var(--dc-color-text);
 }
 
+.dc-frame__empty-text {
+  font-size: var(--dc-text-md);
+  color: var(--dc-color-text-muted);
+}
+
+.dc-frame__empty-text:empty {
+  display: none;
+}
+
 .dc-frame__import {
   height: 34px;
   padding: 0 14px;

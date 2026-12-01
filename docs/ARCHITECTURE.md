@@ -44,16 +44,15 @@ deskcut/
       commands/              Command classes (see below)
       Validator.ts           checks every edit, user or AI
     main/
-      App.ts                 windows, lifecycle
-      ProjectStore.ts        load/save project folders
-      BrandKitStore.ts       global kit in the app data folder
-      MediaService.ts        probe, constant frame rate, proxies, waveforms
-      FolderWatcher.ts       watched recordings folder (any source)
-      AnalysisService.ts     silences, loudness, scene changes, frames
-      ExportService.ts       edit list → FFmpeg command, progress
-      FilterGraphBuilder.ts  the FFmpeg command builder itself
-      BridgeServer.ts        WebSocket for deskcut-mcp, key check
-      ProposalService.ts     receives AI proposals, validates, stores for Review
+      index.ts               starts services, window, IPC
+      ffmpeg/                FfmpegLocator (finds bundled FFmpeg), runProcess (no shell, cancellable, progress)
+      media/                 MediaService (import + prepare), probe, ffmpegArgs, PeakAccumulator, MediaCache
+      jobs/JobQueue.ts       one heavy job at a time, by priority
+      folders/               FolderWatcher, StableFileWaiter (waits until a recording finishes saving)
+      settings/              SettingsStore (versioned JSON in the app data folder)
+      protocol/              deskcut-media:// serves only imported and generated files to the UI
+      ipc/registerIpc.ts     every request the UI can make, inputs checked
+      ExportService.ts, FilterGraphBuilder.ts, BridgeServer.ts, ProposalService.ts   (later phases)
     preload/
       index.ts               the only bridge between UI and main (versioned API)
     renderer/

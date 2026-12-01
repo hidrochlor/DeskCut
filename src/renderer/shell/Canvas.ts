@@ -15,6 +15,10 @@ import './Canvas.css';
 export class Canvas extends Component {
   private labelEl: HTMLElement | null = null;
   private timeEl: HTMLElement | null = null;
+  private emptyTitle: HTMLElement | null = null;
+  private emptyText: HTMLElement | null = null;
+  private countEl: HTMLElement | null = null;
+  private importButton: HTMLButtonElement | null = null;
 
   constructor(private readonly ctx: AppContext) {
     super();
@@ -24,20 +28,24 @@ export class Canvas extends Component {
     this.labelEl = h('span');
     this.timeEl = h('span', { class: 'dc-playback__time' });
 
+    this.countEl = h('span', {}, 'NO CLIPS YET');
+    this.emptyTitle = h('span', { class: 'dc-frame__empty-title' });
+    this.emptyText = h('span', { class: 'dc-frame__empty-text' });
     const importButton = h(
       'button',
       {
         class: 'dc-frame__import',
         attrs: { type: 'button' },
-        on: { click: () => this.ctx.actions.openPanel('media', anchorOf(importButton)) },
+        on: { click: () => this.onImport(importButton) },
       },
       'Import media',
     );
+    this.importButton = importButton;
 
     return h(
       'section',
       { class: 'dc-canvas', attrs: { 'aria-label': 'Preview' } },
-      h('div', { class: 'dc-canvas__row dc-label' }, this.labelEl, h('span', {}, 'NO CLIPS YET')),
+      h('div', { class: 'dc-canvas__row dc-label' }, this.labelEl, this.countEl),
       h(
         'div',
         { class: 'dc-frame' },
@@ -45,7 +53,8 @@ export class Canvas extends Component {
           'div',
           { class: 'dc-frame__empty' },
           icon('upload', 26, 1.8),
-          h('span', { class: 'dc-frame__empty-title' }, 'Drop videos, images or music'),
+          this.emptyTitle,
+          this.emptyText,
           importButton,
         ),
       ),
@@ -91,6 +100,29 @@ export class Canvas extends Component {
         shallowEqual,
       ),
     );
+    this.own(
+      this.ctx.store.select(
+        (s) => s.project.media.length,
+        (count) => {
+          this.emptyTitle?.replaceChildren(
+            count === 0 ? 'Drop videos, images or music' : `${count} file${count === 1 ? '' : 's'} imported`,
+          );
+          this.emptyText?.replaceChildren(count === 0 ? '' : 'Putting clips on the timeline arrives in P2.');
+          this.importButton?.replaceChildren(count === 0 ? 'Import media' : 'Open Media');
+          this.countEl?.replaceChildren(
+            count === 0 ? 'NO CLIPS YET' : `${count} FILE${count === 1 ? '' : 'S'} IN MEDIA`,
+          );
+        },
+      ),
+    );
+  }
+
+  /** First import opens the file picker; once there are files, the button opens the Media panel. */
+  private onImport(button: HTMLButtonElement): void {
+    this.ctx.actions.openPanel('media', anchorOf(button));
+    if (this.ctx.store.get().project.media.length === 0 && this.ctx.store.get().media.available) {
+      void this.ctx.media.pickAndImport().catch((error: unknown) => console.error('Import failed', error));
+    }
   }
 
   private control(name: IconName, label: string): HTMLButtonElement {

@@ -1,6 +1,8 @@
 import { Component } from '../core/Component';
 import { h } from '../core/dom';
+import { icon } from '../core/icons';
 import { PanelManager } from '../panels/PanelManager';
+import { WindowDropHandler } from '../services/WindowDropHandler';
 import type { AppContext } from '../state/AppContext';
 import { BottomBar } from './BottomBar';
 import { Canvas } from './Canvas';
@@ -22,6 +24,7 @@ export class Shell extends Component {
   private dialogHost: HTMLElement | null = null;
   private work: HTMLElement | null = null;
   private frame: HTMLElement | null = null;
+  private dropOverlay: HTMLElement | null = null;
 
   constructor(private readonly ctx: AppContext) {
     super();
@@ -31,6 +34,11 @@ export class Shell extends Component {
     this.work = h('main', { class: 'dc-work' });
     this.floatingHost = h('div', { class: 'dc-work__panels' });
     this.dialogHost = h('div', { class: 'dc-app__dialogs' });
+    this.dropOverlay = h(
+      'div',
+      { class: 'dc-drop', attrs: { hidden: true, 'aria-hidden': 'true' } },
+      h('div', { class: 'dc-drop__card' }, icon('upload', 28, 1.8), h('span', {}, 'Drop to import')),
+    );
     this.frame = h('div', { class: 'dc-app' });
     return this.frame;
   }
@@ -47,9 +55,20 @@ export class Shell extends Component {
     this.child(new Timeline(ctx), work);
     this.child(new BottomBar(ctx), work);
     work.append(floatingHost);
+    if (this.dropOverlay) work.append(this.dropOverlay);
 
     this.panelManager = new PanelManager(ctx, floatingHost, dialogHost);
     this.panelManager.start();
     this.own(() => this.panelManager?.destroy());
+
+    const drop = new WindowDropHandler(ctx.actions, ctx.media);
+    drop.start();
+    this.own(() => drop.stop());
+    this.own(
+      ctx.store.select(
+        (s) => s.ui.dropActive,
+        (active) => this.dropOverlay?.toggleAttribute('hidden', !active),
+      ),
+    );
   }
 }

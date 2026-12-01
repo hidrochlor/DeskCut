@@ -39,3 +39,36 @@
 .dc-app__dialogs {
   z-index: 30;
 }
+
+/* Shown while files are dragged over the window */
+.dc-drop {
+  position: absolute;
+  inset: var(--dc-space-3);
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--dc-color-accent);
+  border-radius: var(--dc-radius-xl);
+  background: rgb(124 77 255 / 0.12);
+  pointer-events: none;
+}
+
+.dc-drop[hidden] {
+  display: none;
+}
+
+.dc-drop__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--dc-space-2);
+  padding: var(--dc-space-5) var(--dc-space-6);
+  border-radius: var(--dc-radius-xl);
+  background: var(--dc-color-panel);
+  color: var(--dc-color-accent-text);
+  font-size: var(--dc-text-lg);
+}
+
+.dc-drop__card span {
+  color: var(--dc-color-text);
+}

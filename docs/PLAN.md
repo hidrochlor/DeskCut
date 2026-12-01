@@ -32,11 +32,14 @@ Each phase ends with something you can open and use. Don't start the next phase 
 
 **Done when:** the empty app looks like screen 3 and each left-bar icon opens and closes an empty floating panel.
 
-### P1 — Media in
+### P1 — Media in ✅
 
 - Import by button, drag-drop and a watched folder (any source: phone, OBS, camera card, screen recorder).
-- On import: read file info (ffprobe), convert variable frame rate to constant, make a light editing copy (proxy, 540p), extract a waveform.
-- Media panel (screen 7) with real stat cards and progress.
+- On import: read file info (ffprobe), make a thumbnail, a waveform and a light editing copy (proxy, short side 540 px).
+- Uneven frame timing (common in phone and screen recordings) is evened out in the editing copy and again at export. Originals are never converted or changed.
+- Generated files are cached per file in the app data folder, so re-importing an unchanged file is instant.
+- Media panel (screen 7) with real stat cards, progress, skipped files and the watched folder.
+- FFmpeg ships inside the app (npm packages `ffmpeg-static`, `ffprobe-static`); users install nothing.
 
 **Done when:** you drop 3 recordings from different sources and see them in the Media panel with "Ready to edit".
 
@@ -97,6 +100,10 @@ Each phase ends with something you can open and use. Don't start the next phase 
 Full transitions library (incl. the build-it-yourself custom transitions), Sound panel extras (noise clean-up), image edit mode, start screen polish, an in-app chat with your own API key (any provider) later.
 
 ## Gaps to plan for
+
+- **FFmpeg licence.** The bundled FFmpeg builds are GPL. Running them as a separate program is fine for development; before selling or distributing DeskCut, add the licence notice and source offer, or switch to an LGPL build.
+- **Old ffprobe.** `ffprobe-static` ships ffprobe 4.0 (2018). It reads common files fine; very new formats (e.g. AV1 recordings) may need a newer build. `FfmpegLocator` lets us swap it without code changes elsewhere.
+- **Packaging.** When the installer is added (P3), FFmpeg must be unpacked from the app archive (`asarUnpack`); `FfmpegLocator` already looks there.
 
 - **The model can't hear audio over MCP.** Captions and "find the slow parts by what's said" need a local transcript. Plan: whisper.cpp running locally, transcript exposed to the model as text. On the i5-7200U, use a small model and run it in the background after import.
 - **Laptop power.** Two video rows at once is heavy; proxies are required, not optional. Preview at proxy quality, export from originals.

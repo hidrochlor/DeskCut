@@ -15,11 +15,13 @@ import { createAppContext } from './state/AppContext';
 const root = document.getElementById('app');
 if (!root) throw new Error('Missing #app element in index.html');
 
-const ctx = createAppContext({ debug: import.meta.env.DEV });
+const api = window.deskcut;
+const ctx = createAppContext({ debug: import.meta.env.DEV, ...(api ? { api } : {}) });
+ctx.media.start();
 new Shell(ctx).mount(root);
 
 // Only inside Electron; the UI also runs in a plain browser for quick design checks.
-window.deskcut?.app
+api?.app
   .getInfo()
   .then((info) => ctx.actions.setAppInfo(info))
   .catch((error: unknown) => console.error('Could not read app info', error));
