@@ -1,0 +1,101 @@
+# DeskCut — Build plan
+
+Working name. A PC video editor for solo creators. You talk to it through your own AI app over MCP (Claude Desktop is one example; any MCP-capable app works); the editor stays clean and every advanced control hides in a floating panel.
+
+Design reference: the Design canvas, page "v2 · Studio layout" (screens 1–17).
+
+## Words we use
+
+- **AI app**: the program the user chats in (Claude Desktop, or any other app that supports MCP). In MCP terms it's the *client*.
+- **Model**: the AI model inside that app. DeskCut never assumes which one.
+- **DeskCut's MCP server**: our side of the plug.
+- In the UI, always say **"your AI"** or **"AI"**, never a product name. The connected app's name only appears as connection info ("connected via MCP · Claude Desktop").
+
+## Principles
+
+1. **The canvas is the focus.** Nothing is permanent except the top bar, left bar, timeline and bottom bar. Everything else floats in when you click something, and closes again.
+2. **Common controls visible, advanced ones folded.** Every panel shows the 2–3 things people use most; the rest sits under "More".
+3. **AI proposes, you approve.** The AI never changes the timeline directly. Every AI edit arrives as a proposal in Review.
+4. **One edit list, two renderers.** The project is a list of edits (JSON). The preview plays it live; export turns the same list into an FFmpeg command. Nothing else holds editing state.
+5. **Brand kit is global, the video can differ.** A video starts linked to the brand kit. Changes made in a video stay in that video unless you save them to the brand kit.
+
+## Phases
+
+Each phase ends with something you can open and use. Don't start the next phase until the "done when" line is true.
+
+### P0 — Foundations
+- Repo, Electron + TypeScript + Vite, folder layout from ARCHITECTURE.md.
+- The shell from the design: frame (top bar + left bar with the rounded inner corner), dotted canvas, timeline area, bottom bar.
+- `PanelManager`: opens one floating panel at a time, closes on × or Esc, remembers anchor (next-to-click or fixed spot).
+- Design tokens (colours, fonts, spacing, radius) in one file.
+
+**Done when:** the empty app looks like screen 3 and each left-bar icon opens and closes an empty floating panel.
+
+### P1 — Media in
+- Import by button, drag-drop and a watched folder (any source: phone, OBS, camera card, screen recorder).
+- On import: read file info (ffprobe), convert variable frame rate to constant, make a light editing copy (proxy, 540p), extract a waveform.
+- Media panel (screen 7) with real stat cards and progress.
+
+**Done when:** you drop 3 recordings from different sources and see them in the Media panel with "Ready to edit".
+
+### P2 — Timeline & preview
+- Rows (video, sound, text), clips you can move, trim, split and delete; playhead; zoom with Ctrl + scroll.
+- Preview plays the edit list in sync (picture rows stacked, top row on top).
+- Undo/redo for everything (Command pattern, see ARCHITECTURE.md).
+- Layers panel (screen 12): add/hide/lock/reorder rows.
+- Clip panel (screen 4) for position, size, layout presets, and "Off · hide camera". A camera row is optional: projects without one never show camera options.
+
+**Done when:** you can cut a 10-minute recording down, put a camera clip in the corner, and undo every step.
+
+### P3 — Export v1
+- Build the FFmpeg command from the edit list (cuts, layering, fades, text later).
+- Use Intel Quick Sync (`h264_qsv`) when available, fall back to `libx264`.
+- Export panel (screen 8) with progress and cancel.
+
+**Done when:** the exported MP4 matches what the preview showed.
+
+### P4 — MCP, read-only
+- Bridge server in the app (local WebSocket + project key).
+- `deskcut-mcp`: the small program the AI app starts; forwards tool calls to the running app.
+- Connect screen (screen 2), plug icon status dot, ✦ activity panel (screen 9).
+- Read tools: project summary, timeline, sound levels, frames on request (see MCP.md).
+
+**Done when:** in an AI app (e.g. Claude Desktop) you ask "what's in my project?" and get a correct answer.
+
+### P5 — Proposals & Review
+- `propose_edits` tool; shared validator; Review panel (screen 6) with per-edit checkboxes.
+- "≈ closest match" when the AI translates a request; honest "not supported" + Requested-features log.
+- Apply as one undoable bundle, or "As new version".
+
+**Done when:** "cut the slow parts" in your AI app ends in a hatched preview you can apply or discard.
+
+### P6 — Style
+- Brand kit store (global) + Settings (screens 13, 16).
+- Per-video overrides with Brand / This video tags (screens 14, 15), reset, save-to-brand.
+- Captions: local speech-to-text (see "Gaps") → caption text rows in the kit style.
+- Kit interview: the AI asks about your plans and drafts the brand kit (screen 10).
+
+**Done when:** a new project picks up your brand kit and you can change captions for one video without touching the kit.
+
+### P7 — Versions & Shorts
+- Versions share media, keep their own edit lists.
+- 9:16 Short (screen 11): camera-on-top layout, crop window, app button zones, "bring in changes from Full cut".
+- "Follow the action": the AI proposes crop positions over time.
+
+**Done when:** the AI makes a 60 s Short from the full cut and you can export both.
+
+### P8 — The rest
+Full transitions library (incl. the build-it-yourself custom transitions), Sound panel extras (noise clean-up), image edit mode, start screen polish, an in-app chat with your own API key (any provider) later.
+
+## Gaps to plan for
+
+- **The model can't hear audio over MCP.** Captions and "find the slow parts by what's said" need a local transcript. Plan: whisper.cpp running locally, transcript exposed to the model as text. On the i5-7200U, use a small model and run it in the background after import.
+- **Laptop power.** Two video rows at once is heavy; proxies are required, not optional. Preview at proxy quality, export from originals.
+- **Preview vs export mismatch.** Two renderers can drift. Keep transitions/effects defined once (shared recipes) and add a "render this 5 s exactly" check.
+- **Long videos and frames.** Never send all frames to the model. Send sound levels and scene changes first; the model asks for frames around interesting spots.
+
+## Decisions
+
+1. **TypeScript** (strict). The same types describe the edit list, the validator and the MCP tools.
+2. **UI: class-based components + one shared state store + design tokens.** No UI framework. See `docs/CONVENTIONS.md`.
+3. **Repo:** `hidrochlor/DeskCut`, one commit per step.
