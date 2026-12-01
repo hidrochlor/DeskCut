@@ -1,6 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { FfmpegProgressParser } from '../src/main/ffmpeg/runProcess';
+import { FfmpegProgressParser, ProgramMissingError, runProcess } from '../src/main/ffmpeg/runProcess';
+import { JobQueue as Queue } from '../src/main/jobs/JobQueue';
+import { MediaCache } from '../src/main/media/MediaCache';
+import { MediaService } from '../src/main/media/MediaService';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { JobQueue } from '../src/main/jobs/JobQueue';
 import { StableFileWaiter, type FileStat } from '../src/main/folders/StableFileWaiter';
 import { proxyArgs, proxyFps, proxySize } from '../src/main/media/ffmpegArgs';
@@ -132,5 +138,27 @@ describe('StableFileWaiter', () => {
   it('ignores empty files until they grow', async () => {
     const waiter = new StableFileWaiter(sizes([0, 0, 0, 0]), { timeoutMs: 3000, intervalMs: 1000 }, noSleep);
     await expect(waiter.wait('x')).resolves.toBe(false);
+  });
+});
+
+describe('missing FFmpeg', () => {
+  it('runProcess reports a missing program clearly', async () => {
+    await expect(runProcess('deskcut-no-such-program', [])).rejects.toBeInstanceOf(ProgramMissingError);
+  });
+
+  it('import explains how to fix a missing FFmpeg', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'deskcut-missing-'));
+    const file = join(dir, 'clip.mp4');
+    writeFileSync(file, 'x');
+    const events: Array<{ type: string; reason?: string }> = [];
+    const service = new MediaService({
+      ffmpeg: { ffmpeg: 'deskcut-no-such-ffmpeg', ffprobe: 'deskcut-no-such-ffprobe' },
+      cache: new MediaCache(join(dir, 'cache')),
+      queue: new Queue(1),
+      emit: (e) => events.push(e),
+      allowPath: () => undefined,
+    });
+    await service.importPaths([file], 'import');
+    expect(events[0]).toMatchObject({ type: 'skipped', reason: expect.stringContaining('npm run setup') });
   });
 });

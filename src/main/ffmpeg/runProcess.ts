@@ -25,6 +25,14 @@ export class ProcessError extends Error {
   }
 }
 
+/** The program isn't on this computer (e.g. FFmpeg never finished downloading). */
+export class ProgramMissingError extends Error {
+  override name = 'ProgramMissingError';
+  constructor(readonly command: string) {
+    super(`Program not found: ${command}`);
+  }
+}
+
 export class CancelledError extends Error {
   override name = 'CancelledError';
 }
@@ -62,8 +70,12 @@ export function runProcess(
       stderr = (stderr + chunk.toString('utf8')).slice(-STDERR_LIMIT);
     });
 
-    child.on('error', (error) => {
+    child.on('error', (error: NodeJS.ErrnoException) => {
       options.signal?.removeEventListener('abort', onAbort);
+      if (error.code === 'ENOENT') {
+        reject(new ProgramMissingError(command));
+        return;
+      }
       reject(new ProcessError(`Could not start ${command}: ${error.message}`, null, stderr));
     });
 

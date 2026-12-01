@@ -7,7 +7,13 @@ import { requiredSteps } from '@shared/media/mediaStatus';
 import type { PrepareJob, PrepareStep } from '@shared/types/media';
 import type { MediaItem, MediaKind } from '@shared/types/project';
 import type { FfmpegPaths } from '../ffmpeg/FfmpegLocator';
-import { CancelledError, clamp01, FfmpegProgressParser, runProcess } from '../ffmpeg/runProcess';
+import {
+  CancelledError,
+  clamp01,
+  FfmpegProgressParser,
+  ProgramMissingError,
+  runProcess,
+} from '../ffmpeg/runProcess';
 import type { JobQueue } from '../jobs/JobQueue';
 import { proxyArgs, thumbnailArgs, WAVEFORM_SAMPLE_RATE, waveformArgs } from './ffmpegArgs';
 import { MediaCache } from './MediaCache';
@@ -28,6 +34,7 @@ export interface MediaServiceDeps {
 const PRIORITY: Record<PrepareStep, number> = { thumbnail: 0, waveform: 1, proxy: 2 };
 const PEAKS_PER_SECOND = 50;
 const PROGRESS_INTERVAL_MS = 250;
+const FFMPEG_MISSING = 'FFmpeg is missing. In the project folder, run "npm run setup", then restart DeskCut.';
 
 /**
  * Imports files and prepares them for editing:
@@ -67,6 +74,7 @@ export class MediaService {
       if (this.known.has(fingerprint)) return this.skip(path, 'Already imported.');
       info = await probeFile(this.deps.ffmpeg.ffprobe, path);
     } catch (error) {
+      if (error instanceof ProgramMissingError) return this.skip(path, FFMPEG_MISSING);
       return this.skip(path, `Couldn't read this file (${errorMessage(error)}).`);
     }
 
@@ -134,7 +142,11 @@ export class MediaService {
       .catch((error: unknown) => {
         if (error instanceof CancelledError || (error instanceof Error && error.message === 'Cancelled.'))
           return;
-        report({ state: 'failed', progress: 0, error: errorMessage(error) });
+        report({
+          state: 'failed',
+          progress: 0,
+          error: error instanceof ProgramMissingError ? FFMPEG_MISSING : errorMessage(error),
+        });
       });
   }
 

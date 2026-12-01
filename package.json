@@ -9,8 +9,11 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "setup": "node scripts/ensure-binaries.mjs",
+    "predev": "node scripts/ensure-binaries.mjs",
     "dev": "electron-vite dev",
     "build": "electron-vite build",
+    "prestart": "node scripts/ensure-binaries.mjs",
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.test.json",
     "lint": "eslint .",
@@ -40,5 +43,10 @@
     "@fontsource/space-grotesk": "^5.3.0",
     "ffmpeg-static": "^5.3.0",
     "ffprobe-static": "^3.1.0"
+  },
+  "allowScripts": {
+    "electron": true,
+    "ffmpeg-static": true,
+    "esbuild": true
   }
 }
