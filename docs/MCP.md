@@ -1,6 +1,6 @@
 # DeskCut — MCP design
 
-MCP is the standard plug between an AI app (the MCP *client*: Claude Desktop or any other MCP-capable app) and DeskCut (the MCP *server*). Nothing here assumes a specific model or app. DeskCut describes what it can do as **tools** (actions) and **resources** (documents the AI can read). The AI picks tools; DeskCut checks and runs them.
+MCP is the standard plug between an AI app (the MCP _client_: Claude Desktop or any other MCP-capable app) and DeskCut (the MCP _server_). Nothing here assumes a specific model or app. DeskCut describes what it can do as **tools** (actions) and **resources** (documents the AI can read). The AI picks tools; DeskCut checks and runs them.
 
 ## Connecting
 
@@ -18,23 +18,25 @@ MCP is the standard plug between an AI app (the MCP *client*: Claude Desktop or 
 
 ## Resources (read every session)
 
-| Resource | Content |
-|---|---|
-| `deskcut://project` | name, type, versions, lengths, media list |
-| `deskcut://brand-kit` | global kit: colours, fonts, text styles, editing rules |
-| `deskcut://style` | this video's style = brand kit + overrides, with which items differ |
+| Resource                 | Content                                                                                  |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| `deskcut://project`      | name, type, versions, lengths, media list                                                |
+| `deskcut://brand-kit`    | global kit: colours, fonts, text styles, editing rules                                   |
+| `deskcut://style`        | this video's style = brand kit + overrides, with which items differ                      |
 | `deskcut://capabilities` | every transition, layout, text style and effect the editor supports, with allowed values |
-| `deskcut://transcript` | speech-to-text of sound rows (after P6) |
+| `deskcut://transcript`   | speech-to-text of sound rows (after P6)                                                  |
 
 ## Tools
 
 Read (P4):
+
 - `get_timeline(version)` → rows, clips, transitions, times
 - `get_audio_levels(range, every)` → loudness over time, silences
 - `get_scene_changes(range)` → times where the picture changes a lot
 - `get_frames(times[] | range+every, max 12)` → still images (MCP can return images)
 
 Propose (P5):
+
 - `propose_edits(version, summary, edits[])` → creates a proposal for Review; returns its id and any rejected edits with reasons
 - `update_proposal(id, edits[])` → when the user says "keep the 3rd slow part"
 
@@ -43,14 +45,17 @@ Each edit in `edits[]` is one Command in JSON, e.g.
 `{ "op": "add_transition", "at": 294.0, "type": "smooth", "direction": "left", "duration": 0.6, "requested": "fade in left" }`
 
 Style (P6):
+
 - `propose_style_change(scope: "video" | "brand", changes)` — brand changes always need approval
 - `draft_brand_kit(answers, kit)` — the onboarding interview result (screen 10)
 
 Versions (P7):
+
 - `create_version(from, name, aspect, edits[])` — e.g. the 60 s Short
 - `propose_crop_path(version, clipId, keyframes[])` — "follow the action"
 
 Export:
+
 - `export(version, preset)` — asks for confirmation in the app first
 
 ## What happens with a request the editor can't do

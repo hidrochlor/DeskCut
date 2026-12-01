@@ -2,17 +2,17 @@
 
 ## Stack
 
-| Part | Choice | Why |
-|---|---|---|
-| App shell | Electron | Already used for DeskPlan; full access to files and FFmpeg |
-| Language | TypeScript | One set of types for the edit list, validator and MCP tools |
-| Build | Vite (electron-vite) | Fast reloads |
-| UI | Class-based components, no framework | Same OOP style as DeskPlan; full control of the timeline |
-| Video work | FFmpeg + ffprobe (bundled binaries) | Import, proxies, analysis, export |
-| Preview | Stacked `<video>` elements (proxies) + DOM text, one master clock | Simple and fast enough for v1 |
-| Timeline drawing | DOM for clips, `<canvas>` for waveforms | Waveforms are too many points for DOM |
-| AI | MCP server (`@modelcontextprotocol/sdk`) | Users bring their own AI app |
-| Speech-to-text | whisper.cpp (local, later phase) | Captions without uploading audio |
+| Part             | Choice                                                            | Why                                                         |
+| ---------------- | ----------------------------------------------------------------- | ----------------------------------------------------------- |
+| App shell        | Electron                                                          | Already used for DeskPlan; full access to files and FFmpeg  |
+| Language         | TypeScript                                                        | One set of types for the edit list, validator and MCP tools |
+| Build            | Vite (electron-vite)                                              | Fast reloads                                                |
+| UI               | Class-based components, no framework                              | Same OOP style as DeskPlan; full control of the timeline    |
+| Video work       | FFmpeg + ffprobe (bundled binaries)                               | Import, proxies, analysis, export                           |
+| Preview          | Stacked `<video>` elements (proxies) + DOM text, one master clock | Simple and fast enough for v1                               |
+| Timeline drawing | DOM for clips, `<canvas>` for waveforms                           | Waveforms are too many points for DOM                       |
+| AI               | MCP server (`@modelcontextprotocol/sdk`)                          | Users bring their own AI app                                |
+| Speech-to-text   | whisper.cpp (local, later phase)                                  | Captions without uploading audio                            |
 
 ## Processes
 
