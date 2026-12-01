@@ -1,0 +1,234 @@
+import { createId } from '../id';
+import {
+  clipDuration,
+  clipEnd,
+  defaultClipLength,
+  findClip,
+  findRow,
+  MIN_CLIP_SEC,
+  nearestFreeStart,
+  overlaps,
+  rowKindFor,
+  sourceLength,
+} from '../timeline/timeline';
+import type { Clip, ClipTransform, Version } from '../types/project';
+import {
+  assertUnlocked,
+  CommandError,
+  mapClip,
+  mapRow,
+  mediaById,
+  type Command,
+  type CommandContext,
+} from './Command';
+
+/** Puts a media file on a row. If the spot is taken, the clip goes to the nearest free spot. */
+export class AddClip implements Command {
+  readonly label = 'Add clip';
+  /** Id of the clip this command creates (known before apply, so the UI can select it). */
+  readonly clipId: string;
+
+  constructor(
+    private readonly rowId: string,
+    private readonly mediaId: string,
+    private readonly startSec: number,
+    clipId?: string,
+  ) {
+    this.clipId = clipId ?? createId('clip');
+  }
+
+  apply(version: Version, context: CommandContext): Version {
+    const media = mediaById(context, this.mediaId);
+    if (!media) throw new CommandError('That file is not in this project.');
+    const row = findRow(version, this.rowId);
+    if (!row) throw new CommandError('That row no longer exists.');
+    assertUnlocked(row);
+    if (row.kind !== rowKindFor(media.kind)) {
+      throw new CommandError(
+        media.kind === 'audio' ? 'Sound files go on a sound row.' : 'Videos and images go on a video row.',
+      );
+    }
+    const length = defaultClipLength(media);
+    const start = nearestFreeStart(row, this.startSec, length);
+    const clip: Clip = { id: this.clipId, mediaId: media.id, startSec: start, inSec: 0, outSec: length };
+    return mapRow(version, row.id, (r) => ({ ...r, clips: [...r.clips, clip] }));
+  }
+}
+
+/** Moves a clip in time and/or to another row of the same kind, avoiding overlaps. */
+export class MoveClip implements Command {
+  readonly label = 'Move clip';
+
+  constructor(
+    private readonly clipId: string,
+    private readonly toRowId: string,
+    private readonly startSec: number,
+  ) {}
+
+  apply(version: Version): Version {
+    const found = findClip(version, this.clipId);
+    if (!found) throw new CommandError('That clip no longer exists.');
+    const target = findRow(version, this.toRowId);
+    if (!target) throw new CommandError('That row no longer exists.');
+    assertUnlocked(found.row);
+    assertUnlocked(target);
+    if (target.kind !== found.row.kind)
+      throw new CommandError(`Clips can't move between ${found.row.kind} and ${target.kind} rows.`);
+
+    const duration = clipDuration(found.clip);
+    const start = nearestFreeStart(target, this.startSec, duration, this.clipId);
+    const moved: Clip = { ...found.clip, startSec: start };
+    const without = mapRow(version, found.row.id, (r) => ({
+      ...r,
+      clips: r.clips.filter((c) => c.id !== this.clipId),
+    }));
+    return mapRow(without, target.id, (r) => ({ ...r, clips: [...r.clips, moved] }));
+  }
+}
+
+/**
+ * Changes where a clip begins or ends. Trimming the start keeps the picture in place
+ * (the clip's start moves together with its in-point). Limited by the source length
+ * and by neighbouring clips.
+ */
+export class TrimClip implements Command {
+  readonly label = 'Trim clip';
+
+  constructor(
+    private readonly clipId: string,
+    private readonly edge: 'start' | 'end',
+    /** New timeline time for that edge. */
+    private readonly timeSec: number,
+  ) {}
+
+  apply(version: Version, context: CommandContext): Version {
+    const found = findClip(version, this.clipId);
+    if (!found) throw new CommandError('That clip no longer exists.');
+    const { clip, row } = found;
+    const media = mediaById(context, clip.mediaId);
+    const maxOut = sourceLength(media);
+    const others = row.clips.filter((c) => c.id !== clip.id);
+
+    return mapClip(version, clip.id, (c) => {
+      if (this.edge === 'start') {
+        const prevEnd = Math.max(0, ...others.filter((o) => o.startSec < c.startSec).map(clipEnd));
+        const earliest = Math.max(prevEnd, c.startSec - c.inSec);
+        const latest = clipEnd(c) - MIN_CLIP_SEC;
+        const start = clamp(this.timeSec, earliest, latest);
+        const delta = start - c.startSec;
+        return { ...c, startSec: start, inSec: c.inSec + delta };
+      }
+      const nextStart = Math.min(
+        Number.POSITIVE_INFINITY,
+        ...others.filter((o) => o.startSec >= clipEnd(c) - 1e-6).map((o) => o.startSec),
+      );
+      const end = clamp(
+        this.timeSec,
+        c.startSec + MIN_CLIP_SEC,
+        Math.min(nextStart, c.startSec + (maxOut - c.inSec)),
+      );
+      return { ...c, outSec: c.inSec + (end - c.startSec) };
+    });
+  }
+}
+
+/** Cuts clips in two at a time. Clips the time doesn't fall inside are left alone. */
+export class SplitClips implements Command {
+  readonly label = 'Split clip';
+
+  constructor(
+    private readonly clipIds: readonly string[],
+    private readonly atSec: number,
+  ) {}
+
+  apply(version: Version): Version {
+    let next = version;
+    let split = 0;
+    for (const id of this.clipIds) {
+      const found = findClip(next, id);
+      if (!found) continue;
+      const { clip, row } = found;
+      if (this.atSec <= clip.startSec + MIN_CLIP_SEC || this.atSec >= clipEnd(clip) - MIN_CLIP_SEC) continue;
+      assertUnlocked(row);
+      const cutIn = clip.inSec + (this.atSec - clip.startSec);
+      const left: Clip = { ...clip, outSec: cutIn };
+      const right: Clip = { ...clip, id: createId('clip'), startSec: this.atSec, inSec: cutIn };
+      next = mapRow(next, row.id, (r) => ({
+        ...r,
+        clips: r.clips.flatMap((c) => (c.id === clip.id ? [left, right] : [c])),
+      }));
+      split += 1;
+    }
+    if (split === 0) throw new CommandError('Nothing to split here: put the playhead inside a clip.');
+    return next;
+  }
+}
+
+export class DeleteClips implements Command {
+  readonly label: string;
+
+  constructor(private readonly clipIds: readonly string[]) {
+    this.label = clipIds.length > 1 ? `Delete ${clipIds.length} clips` : 'Delete clip';
+  }
+
+  apply(version: Version): Version {
+    const ids = new Set(this.clipIds);
+    for (const row of version.rows) if (row.clips.some((c) => ids.has(c.id))) assertUnlocked(row);
+    let removed = 0;
+    const rows = version.rows.map((r) => {
+      const clips = r.clips.filter((c) => !ids.has(c.id));
+      removed += r.clips.length - clips.length;
+      return clips.length === r.clips.length ? r : { ...r, clips };
+    });
+    if (removed === 0) throw new CommandError('Nothing selected to delete.');
+    return { ...version, rows };
+  }
+}
+
+export class SetClipTransform implements Command {
+  readonly label = 'Move picture';
+
+  constructor(
+    private readonly clipId: string,
+    private readonly transform: ClipTransform,
+  ) {}
+
+  apply(version: Version): Version {
+    const t = this.transform;
+    const safe: ClipTransform = {
+      x: clamp(t.x, -0.5, 1.5),
+      y: clamp(t.y, -0.5, 1.5),
+      scale: clamp(t.scale, 0.05, 4),
+    };
+    return mapClip(version, this.clipId, (c) => ({ ...c, transform: safe }));
+  }
+}
+
+export class SetClipVolume implements Command {
+  readonly label = 'Change volume';
+
+  constructor(
+    private readonly clipId: string,
+    private readonly volume: number,
+  ) {}
+
+  apply(version: Version): Version {
+    return mapClip(version, this.clipId, (c) => ({ ...c, volume: clamp(this.volume, 0, 2) }));
+  }
+}
+
+/** True if the clip could sit at `start` on `row` without overlapping (used for drag previews). */
+export function fitsAt(
+  version: Version,
+  rowId: string,
+  start: number,
+  duration: number,
+  ignoreId?: string,
+): boolean {
+  const row = findRow(version, rowId);
+  return Boolean(row) && !overlaps(row!, start, duration, ignoreId);
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}

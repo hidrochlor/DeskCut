@@ -44,6 +44,16 @@ export interface MediaItem {
   waveformPath?: string;
 }
 
+/**
+ * Where a picture sits in the frame. x/y are the centre as a fraction of the frame (0..1);
+ * scale is the picture's width as a fraction of the frame width (1 = fills the width).
+ */
+export interface ClipTransform {
+  x: number;
+  y: number;
+  scale: number;
+}
+
 export interface Clip {
   id: string;
   /** Source media; absent for text clips. */
@@ -52,9 +62,15 @@ export interface Clip {
   text?: string;
   /** Where the clip starts on the timeline. */
   startSec: number;
-  /** Part of the source that is used. */
+  /** Part of the source that is used. For images, inSec is 0 and outSec is how long it shows. */
   inSec: number;
   outSec: number;
+
+  // Added in P2. Optional: missing means the default.
+  /** Picture position; default is centred and fitted to the frame. */
+  transform?: ClipTransform;
+  /** 0..2, default 1. */
+  volume?: number;
 }
 
 export interface Row {
