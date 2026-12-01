@@ -6,15 +6,40 @@ import { Component } from '../../core/Component';
 import { clear, cx, h } from '../../core/dom';
 import { icon, type IconName } from '../../core/icons';
 import { shallowEqual } from '../../core/Store';
-import { describeMedia, totalFootageSec } from '../../format';
-import { MEDIA_DRAG_TYPE } from '../../timeline/dragTypes';
+import { describeMedia, shortFolder, totalFootageSec } from '../../format';
 import type { AppContext } from '../../state/AppContext';
 import type { AppState } from '../../state/AppState';
+import { MEDIA_DRAG_TYPE } from '../../timeline/dragTypes';
 import './MediaPanel.css';
 
 const KIND_ICON: Record<MediaItem['kind'], IconName> = { video: 'film', audio: 'volume', image: 'image' };
 
-/** Imported files with their preparation status, the import button and the watched folder. */
+type Tone = 'good' | 'busy' | 'muted' | 'bad';
+
+/** The "+ Import" button in the panel's title bar (screen 7). */
+export function mediaHeaderActions(ctx: AppContext): HTMLElement[] {
+  const available = ctx.store.get().media.available;
+  return [
+    h(
+      'button',
+      {
+        class: 'dc-panel__action dc-media__import',
+        attrs: {
+          type: 'button',
+          disabled: !available,
+          title: available ? 'Choose files to import' : 'Open DeskCut as an app to import files',
+        },
+        on: { click: () => void ctx.media.pickAndImport() },
+      },
+      '+ Import',
+    ),
+  ];
+}
+
+/**
+ * Imported files (screen 7): totals, one row per file with its status, and the drop zone
+ * that also names the watched folder. Drag a row onto the timeline, or double-click it.
+ */
 export class MediaPanel extends Component {
   private content: HTMLElement | null = null;
 
@@ -30,7 +55,12 @@ export class MediaPanel extends Component {
   protected override onMount(): void {
     this.own(
       this.ctx.store.select(
-        (s) => ({ items: s.project.media, media: s.media, settings: s.settings }),
+        (s) => ({
+          items: s.project.media,
+          versions: s.project.versions,
+          media: s.media,
+          settings: s.settings,
+        }),
         () => this.draw(this.ctx.store.get()),
         shallowEqual,
       ),
@@ -41,73 +71,49 @@ export class MediaPanel extends Component {
     const root = this.content;
     if (!root) return;
     clear(root);
-    const items = state.project.media;
-    root.append(this.stats(state), this.actionsRow(state.media.available));
-    root.append(items.length > 0 ? this.list(state) : this.emptyState(state.media.available));
+    root.append(this.stats(state));
+    if (state.project.media.length > 0) root.append(this.list(state));
     if (state.media.skipped.length > 0) root.append(this.skipped(state));
-    root.append(this.watchFolder(state));
+    root.append(this.dropZone(state));
   }
 
   private stats(state: Readonly<AppState>): HTMLElement {
     const items = state.project.media;
     const ready = items.filter((m) => mediaStatus(m, state.media.jobs[m.id]).state === 'ready').length;
-    const card = (value: string, label: string, tone?: 'good'): HTMLElement =>
+    const videos = items.filter((m) => m.kind === 'video').length;
+    const images = items.filter((m) => m.kind === 'image').length;
+    const sounds = items.filter((m) => m.kind === 'audio').length;
+    const card = (value: string, label: string, good = false): HTMLElement =>
       h(
         'div',
         { class: 'dc-media__stat' },
-        h(
-          'div',
-          { class: cx('dc-media__stat-value', tone === 'good' && 'dc-media__stat-value--good') },
-          value,
-        ),
+        h('div', { class: cx('dc-media__stat-value', good && 'dc-media__stat-value--good') }, value),
         h('div', { class: 'dc-media__stat-label' }, label),
       );
+    const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);
     return h(
       'div',
       { class: 'dc-media__stats' },
-      card(String(items.filter((m) => m.kind === 'video').length), 'videos'),
-      card(String(items.filter((m) => m.kind !== 'video').length), 'images & audio'),
-      card(formatTime(totalFootageSec(items)), 'footage'),
-      card(
-        `${ready}/${items.length}`,
-        'ready to edit',
-        items.length > 0 && ready === items.length ? 'good' : undefined,
-      ),
-    );
-  }
-
-  private actionsRow(available: boolean): HTMLElement {
-    return h(
-      'div',
-      { class: 'dc-media__actions' },
-      h(
-        'button',
-        {
-          class: 'dc-media__import',
-          attrs: {
-            type: 'button',
-            disabled: !available,
-            title: available ? 'Choose files to import' : 'Open DeskCut as an app to import files',
-          },
-          on: { click: () => void this.ctx.media.pickAndImport() },
-        },
-        icon('upload', 14, 2.2),
-        'Import',
-      ),
-      h('span', { class: 'dc-media__hint' }, 'or drop files anywhere on the window'),
+      card(String(videos), plural(videos, 'video', 'videos')),
+      sounds > 0
+        ? card(String(images + sounds), 'images & sound')
+        : card(String(images), plural(images, 'image', 'images')),
+      card(formatTime(totalFootageSec(items)), 'raw footage'),
+      card(`${ready}/${items.length}`, 'ready to edit', items.length > 0 && ready === items.length),
     );
   }
 
   private list(state: Readonly<AppState>): HTMLElement {
+    const used = usedMediaIds(state);
     const sorted = [...state.project.media].sort((a, b) => (a.addedAt ?? '').localeCompare(b.addedAt ?? ''));
     return h(
       'ul',
       { class: 'dc-media__list', attrs: { 'aria-label': 'Imported files' } },
-      ...sorted.map((m) => this.row(m, state)),
+      ...sorted.map((m) => this.row(m, state, used.has(m.id))),
     );
   }
 
-  private row(item: MediaItem, state: Readonly<AppState>): HTMLElement {
+  private row(item: MediaItem, state: Readonly<AppState>, onTimeline: boolean): HTMLElement {
     const status = mediaStatus(item, state.media.jobs[item.id]);
     const placeholder = (): HTMLElement =>
       h(
@@ -125,36 +131,24 @@ export class MediaPanel extends Component {
       img.addEventListener('error', () => img.replaceWith(placeholder()), { once: true });
       thumb = img;
     }
-    const evened = item.info?.variableFrameRate
-      ? h(
-          'span',
-          {
-            class: 'dc-media__tag',
-            attrs: { title: 'Uneven frame timing found; editing copy and export even it out' },
-          },
-          'timing fixed',
-        )
-      : null;
 
-    const add = h(
-      'button',
-      {
-        class: 'dc-media__add',
-        attrs: {
-          type: 'button',
-          'aria-label': `Add ${item.name ?? 'file'} to the timeline`,
-          title: 'Add to timeline',
-        },
-        on: { click: () => this.ctx.edit.addMedia(item.id) },
-      },
-      icon('plus', 14, 2.2),
-    );
-    const li = h(
+    let label = status.label;
+    let tone: Tone = 'busy';
+    if (status.state === 'failed') tone = 'bad';
+    if (status.state === 'ready') {
+      label = onTimeline ? 'On timeline' : 'Not used';
+      tone = onTimeline ? 'good' : 'muted';
+    }
+    const meta = item.info?.variableFrameRate
+      ? `${describeMedia(item)} · uneven timing, fixed in the editing copy`
+      : item.path;
+
+    return h(
       'li',
       {
         class: 'dc-media__row',
         dataset: { media: item.id, status: status.state },
-        attrs: { draggable: 'true', title: 'Drag onto the timeline, or double-click to add at the end' },
+        attrs: { draggable: 'true', title: 'Drag onto the timeline, or double-click to add it at the end' },
         on: {
           dblclick: () => this.ctx.edit.addMedia(item.id),
           dragstart: (e) => {
@@ -167,40 +161,10 @@ export class MediaPanel extends Component {
       h(
         'div',
         { class: 'dc-media__info' },
-        h('span', { class: 'dc-media__name', attrs: { title: item.path } }, item.name ?? item.path),
-        h('span', { class: 'dc-media__meta' }, describeMedia(item), evened),
-        status.state === 'preparing'
-          ? h(
-              'div',
-              {
-                class: 'dc-media__bar',
-                attrs: {
-                  role: 'progressbar',
-                  'aria-valuenow': Math.round(status.progress * 100),
-                  'aria-valuemin': 0,
-                  'aria-valuemax': 100,
-                },
-              },
-              h('div', {
-                class: 'dc-media__bar-fill',
-                style: { width: `${Math.round(status.progress * 100)}%` },
-              }),
-            )
-          : null,
+        h('span', { class: 'dc-media__name' }, item.name ?? item.path),
+        h('span', { class: 'dc-media__meta', attrs: { title: meta } }, describeMedia(item)),
       ),
-      h('span', { class: cx('dc-media__status', `dc-media__status--${status.state}`) }, status.label),
-      add,
-    );
-    return li;
-  }
-
-  private emptyState(available: boolean): HTMLElement {
-    return h(
-      'div',
-      { class: 'dc-media__empty' },
-      available
-        ? 'Drop videos, images or music here, or press Import.'
-        : 'Importing works inside the DeskCut app (this preview runs in a browser).',
+      h('span', { class: cx('dc-media__status', `dc-media__status--${tone}`) }, label),
     );
   }
 
@@ -226,44 +190,59 @@ export class MediaPanel extends Component {
         h(
           'div',
           { class: 'dc-media__skipped-row' },
-          h('span', { class: 'dc-media__name' }, s.path.split(/[\\/]/).pop() ?? s.path),
+          h('span', { class: 'dc-media__skipped-name' }, s.path.split(/[\\/]/).pop() ?? s.path),
           ` — ${s.reason}`,
         ),
       ),
     );
   }
 
-  private watchFolder(state: Readonly<AppState>): HTMLElement {
+  /** "Drop videos…" plus where new recordings come from. The folder name changes it. */
+  private dropZone(state: Readonly<AppState>): HTMLElement {
+    if (!state.media.available) {
+      return h(
+        'div',
+        { class: 'dc-media__drop dc-media__empty' },
+        'Importing works inside the DeskCut app (this preview runs in a browser).',
+      );
+    }
     const folder = state.settings?.watchFolder ?? null;
-    const disabled = !state.media.available;
-    const button = (label: string, onClick: () => Promise<void>): HTMLButtonElement =>
+    const link = (
+      text: string,
+      title: string,
+      onClick: () => Promise<void>,
+      cls: string,
+    ): HTMLButtonElement =>
       h(
         'button',
-        {
-          class: 'dc-media__secondary',
-          attrs: { type: 'button', disabled },
-          on: { click: () => void onClick() },
-        },
-        label,
+        { class: cls, attrs: { type: 'button', title }, on: { click: () => void onClick() } },
+        text,
       );
-
+    const choose = (): Promise<void> => this.ctx.media.chooseWatchFolder();
     return h(
-      'section',
-      { class: 'dc-media__watch', attrs: { 'aria-label': 'Watched folder' } },
-      h('span', { class: 'dc-label' }, folder ? 'Watching' : 'Auto-import'),
-      folder
-        ? h('span', { class: 'dc-media__path', attrs: { title: folder } }, folder)
-        : h(
-            'span',
-            { class: 'dc-media__watch-text' },
-            'Pick a folder (phone sync, OBS, camera card…). New recordings there are imported once they finish saving.',
-          ),
-      h(
-        'div',
-        { class: 'dc-media__watch-actions' },
-        button(folder ? 'Change' : 'Choose folder…', () => this.ctx.media.chooseWatchFolder()),
-        folder ? button('Stop', () => this.ctx.media.stopWatching()) : null,
-      ),
+      'div',
+      { class: 'dc-media__drop' },
+      'Drop videos, images or music here.',
+      h('br'),
+      ...(folder
+        ? [
+            'New recordings arrive on their own from ',
+            link(shortFolder(folder), `${folder}\nClick to pick another folder`, choose, 'dc-media__folder'),
+            ' (any folder: camera card, OBS, phone sync…) · ',
+            link('stop', 'Stop watching this folder', () => this.ctx.media.stopWatching(), 'dc-media__link'),
+          ]
+        : [
+            link('Pick a folder', 'Choose a folder to watch', choose, 'dc-media__folder'),
+            ' and new recordings arrive on their own (camera card, OBS, phone sync…)',
+          ]),
     );
   }
+}
+
+/** Media used by any clip in any version. */
+function usedMediaIds(state: Readonly<AppState>): Set<string> {
+  const ids = new Set<string>();
+  for (const v of state.project.versions)
+    for (const r of v.rows) for (const c of r.clips) if (c.mediaId) ids.add(c.mediaId);
+  return ids;
 }

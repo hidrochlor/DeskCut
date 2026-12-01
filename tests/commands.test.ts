@@ -9,7 +9,7 @@ import {
 } from '@shared/commands/clipCommands';
 import { CommandBundle, CommandError, type Command } from '@shared/commands/Command';
 import { emptyHistory, execute, HISTORY_LIMIT, MERGE_WINDOW_MS, redo, undo } from '@shared/commands/history';
-import { AddRow, MoveRow, RemoveRow, SetRowFlag } from '@shared/commands/rowCommands';
+import { AddRow, MoveRow, MoveRowTo, RemoveRow, SetRowFlag } from '@shared/commands/rowCommands';
 import { activeVersion } from '@shared/project/createProject';
 import { clipEnd, findClip } from '@shared/timeline/timeline';
 import type { Project } from '@shared/types/project';
@@ -171,5 +171,16 @@ describe('undo history', () => {
     const p0 = projectWithMedia();
     const r = execute(p0, emptyHistory(), new MoveRow(activeVersion(p0).rows[0]!.id, -1));
     expect(r.history.past).toHaveLength(0);
+  });
+});
+
+describe('MoveRowTo', () => {
+  it('moves to a position but keeps pictures above sound', () => {
+    const p0 = projectWithMedia();
+    const s2 = new AddRow('sound');
+    let p = run(p0, s2, new MoveRowTo(s2.row.id, 0));
+    expect(activeVersion(p).rows.map((r) => r.name)).toEqual(['Text', 'Video 1', 'Sound 2', 'Sound 1']);
+    p = run(p, new MoveRowTo(rowId(activeVersion(p), 'Text'), 99));
+    expect(activeVersion(p).rows.map((r) => r.name)).toEqual(['Video 1', 'Text', 'Sound 2', 'Sound 1']);
   });
 });

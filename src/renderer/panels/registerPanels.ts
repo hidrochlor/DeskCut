@@ -1,7 +1,7 @@
 import { AI_PANEL_ID, CLIP_PANEL_ID } from '../state/actions';
 import { ClipPanel } from './bodies/ClipPanel';
 import { LayersPanel } from './bodies/LayersPanel';
-import { MediaPanel } from './bodies/MediaPanel';
+import { MediaPanel, mediaHeaderActions } from './bodies/MediaPanel';
 import { PlaceholderBody } from './bodies/PlaceholderBody';
 import type { PanelRegistry } from './PanelRegistry';
 
@@ -15,7 +15,8 @@ export function registerPanels(registry: PanelRegistry): void {
     title: 'Media',
     tone: 'yellow',
     placement: 'top-left',
-    width: 460,
+    width: 440,
+    createHeaderActions: mediaHeaderActions,
     createBody: (ctx) => new MediaPanel(ctx),
   });
   registry.register({
@@ -32,6 +33,7 @@ export function registerPanels(registry: PanelRegistry): void {
     tone: 'accent',
     placement: 'top-right',
     width: 300,
+    divider: false,
     createBody: (ctx) => new ClipPanel(ctx),
   });
   registry.register({

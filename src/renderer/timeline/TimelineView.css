@@ -18,24 +18,18 @@
   flex: 1 1 auto;
 }
 
-.dc-tl__hint {
-  color: var(--dc-color-text-faint);
-}
-
-.dc-tl__tool {
-  width: 26px;
-  height: 22px;
-  display: grid;
-  place-items: center;
-  border: none;
-  border-radius: var(--dc-radius-sm);
-  background: transparent;
+.dc-tl__title {
+  font-family: var(--dc-font-mono);
+  font-size: var(--dc-text-sm);
+  letter-spacing: var(--dc-label-tracking);
   color: var(--dc-color-text-muted);
 }
 
-.dc-tl__tool:hover {
-  background: var(--dc-color-panel-2);
-  color: var(--dc-color-text);
+.dc-tl__hint {
+  font-family: var(--dc-font-mono);
+  font-size: var(--dc-text-xs);
+  letter-spacing: 0.06em;
+  color: var(--dc-color-text-faint);
 }
 
 /* Labels on the left stay put; the lanes scroll sideways. Many rows scroll up and down together. */
@@ -74,26 +68,23 @@
 
 .dc-tl__ruler-gap,
 .dc-tl__ruler {
-  height: 16px;
+  height: 14px;
   flex: none;
 }
 
 .dc-tl__ruler {
   position: relative;
   cursor: text;
-  border-bottom: 1px solid var(--dc-color-divider);
 }
 
 .dc-tl__tick {
   position: absolute;
   top: 0;
   bottom: 0;
-  padding-left: 4px;
-  border-left: 1px solid var(--dc-color-border);
   font-family: var(--dc-font-mono);
   font-size: var(--dc-text-xs);
   line-height: 14px;
-  color: var(--dc-color-text-faint);
+  color: var(--dc-color-text-muted);
   pointer-events: none;
   white-space: nowrap;
 }
@@ -117,7 +108,7 @@
   white-space: nowrap;
 }
 
-.dc-tl__label--video {
+.dc-tl__label--main {
   color: var(--dc-color-text);
 }
 
@@ -130,54 +121,20 @@
   flex: none;
   display: flex;
   align-items: center;
-  padding: 0 var(--dc-space-2);
   border-radius: 5px;
   background: var(--dc-color-sunken);
 }
 
-.dc-tl__label--text,
-.dc-tl__lane--text {
-  height: 22px;
-}
-
-.dc-tl__label--video,
-.dc-tl__lane--video {
-  height: 40px;
-}
-
-.dc-tl__label--sound,
-.dc-tl__lane--sound {
-  height: 28px;
-}
-
 .dc-tl__lane--hidden .dc-tl__clip {
-  opacity: 0.4;
-}
-
-.dc-tl__lane--locked {
-  background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgb(255 255 255 / 0.025) 6px 12px);
-}
-
-.dc-tl__lane--drop {
-  outline: 1px dashed var(--dc-color-accent);
-  outline-offset: -1px;
-}
-
-.dc-tl__lane-hint {
-  font-size: var(--dc-text-sm);
-  color: var(--dc-color-text-faint);
-  pointer-events: none;
-}
-
-.dc-tl__clip {
   position: absolute;
-  top: 2px;
-  bottom: 2px;
+  top: 0;
+  bottom: 0;
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   overflow: hidden;
-  border-radius: 4px;
-  border: 1px solid rgb(255 255 255 / 0.08);
+  box-sizing: border-box;
+  border-radius: 5px;
+  border: 1px solid;
   cursor: grab;
   user-select: none;
 }
@@ -186,44 +143,30 @@
   cursor: default;
 }
 
-.dc-tl__clip--video {
-  background-color: var(--dc-color-accent-soft);
-  color: var(--dc-color-accent-text);
-}
-
-.dc-tl__clip--thumbs {
-  background-image: var(--dc-thumb);
-  background-size: auto 100%;
-  background-repeat: repeat-x;
-}
-
-.dc-tl__clip--sound {
-  background-color: #1d2a22;
-  color: var(--dc-color-green);
-}
-
-.dc-tl__clip--text {
-  background-color: #2c2818;
-  color: var(--dc-color-yellow);
-}
-
 .dc-tl__clip--selected {
-  border-color: var(--dc-color-accent);
-  box-shadow: inset 0 0 0 1px var(--dc-color-accent);
+  border: 2px solid var(--dc-color-accent) !important;
 }
 
 .dc-tl__clip-name {
   position: relative;
   max-width: 100%;
-  padding: 1px 5px;
+  padding: 5px 8px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--dc-text-xs);
-  color: var(--dc-color-text);
-  background: rgb(0 0 0 / 0.45);
-  border-top-right-radius: 4px;
+  font-size: var(--dc-text-sm);
   pointer-events: none;
+}
+
+.dc-tl__clip--sound,
+.dc-tl__clip--text {
+  align-items: center;
+}
+
+.dc-tl__clip--sound .dc-tl__clip-name,
+.dc-tl__clip--text .dc-tl__clip-name {
+  padding: 0 8px;
+  font-size: var(--dc-text-xs);
 }
 
 .dc-tl__wave {
@@ -231,7 +174,7 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  opacity: 0.75;
+  opacity: 0.6;
   pointer-events: none;
 }
 
@@ -264,17 +207,8 @@
   width: 2px;
   margin-left: -1px;
   background: var(--dc-color-text);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
   pointer-events: none;
   z-index: 2;
   will-change: transform;
-}
-
-.dc-tl__playhead-head {
-  position: absolute;
-  top: 0;
-  left: -4px;
-  width: 10px;
-  height: 10px;
-  border-radius: 2px 2px 5px 5px;
-  background: var(--dc-color-text);
 }

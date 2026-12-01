@@ -30,33 +30,48 @@
 
 .dc-preview__handle {
   position: absolute;
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
   border-radius: 2px;
   background: var(--dc-color-on-accent);
   border: 2px solid var(--dc-color-accent);
 }
 
+/* "VIDEO 2 · 24%" above the selected picture */
+.dc-preview__badge {
+  position: absolute;
+  left: -2px;
+  top: -26px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--dc-color-accent);
+  color: var(--dc-color-on-accent);
+  font-family: var(--dc-font-mono);
+  font-size: var(--dc-text-xs);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .dc-preview__handle--nw {
-  left: -7px;
-  top: -7px;
+  left: -8px;
+  top: -8px;
   cursor: nwse-resize;
 }
 
 .dc-preview__handle--ne {
-  right: -7px;
-  top: -7px;
+  right: -8px;
+  top: -8px;
   cursor: nesw-resize;
 }
 
 .dc-preview__handle--sw {
-  left: -7px;
-  bottom: -7px;
+  left: -8px;
+  bottom: -8px;
   cursor: nesw-resize;
 }
 
 .dc-preview__handle--se {
-  right: -7px;
-  bottom: -7px;
+  right: -8px;
+  bottom: -8px;
   cursor: nwse-resize;
 }

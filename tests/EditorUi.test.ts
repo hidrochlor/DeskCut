@@ -72,10 +72,9 @@ afterEach(() => {
 });
 
 describe('editing on the timeline', () => {
-  it('adding from the Media panel puts a clip on the timeline and selects it', () => {
+  it('double-clicking a file in Media puts a clip on the timeline and selects it', () => {
     ctx.actions.openPanel('media');
-    const add = q<HTMLButtonElement>('[data-media="m-video"] .dc-media__add');
-    add?.click();
+    q('[data-media="m-video"]')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 
     expect(all('.dc-tl__clip')).toHaveLength(1);
     expect(q('.dc-tl__clip--selected')).toBeTruthy();
@@ -97,7 +96,8 @@ describe('editing on the timeline', () => {
     pointer(clipEl, 'pointerdown');
     pointer(clipEl, 'pointerup');
     expect(q('.dc-panel')?.dataset['panel']).toBe('clip');
-    expect(q('.dc-clip__name')?.textContent).toBe('game.mp4');
+    expect(q('.dc-clip__title')?.textContent).toBe('game');
+    expect(q('.dc-clip__meta')?.textContent).toBe('VIDEO 1 · MAIN PICTURE · 0:00–0:10');
 
     (document.activeElement as HTMLElement | null)?.blur();
     key('Delete');
@@ -139,22 +139,47 @@ describe('editing on the timeline', () => {
 });
 
 describe('Layers panel', () => {
+  const names = (): Array<string | null> => all('.dc-layers__name').map((n) => n.textContent);
+
   it('adds, hides and reorders rows', () => {
     ctx.actions.openPanel('layers');
-    const addVideo = all('.dc-layers__add-btn').find((b) => b.textContent === 'Video row')!;
-    addVideo.click();
-    let names = all('.dc-layers__name').map((n) => n.textContent);
-    expect(names).toEqual(['Text', 'Video 2', 'Video 1', 'Sound 1']);
+    all('.dc-layers__add-btn')
+      .find((b) => b.textContent === '+ Video row')!
+      .click();
+    expect(names()).toEqual(['Text', 'Video 2', 'Video 1', 'Sound 1']);
     expect(all('.dc-tl__lane')).toHaveLength(4);
 
-    const item = q('[data-row] .dc-layers__btn[aria-label="Hide"]');
-    item?.click();
+    q<HTMLButtonElement>('[aria-label="Hide Video 2"]')!.click();
     expect(q('.dc-layers__item--hidden')).toBeTruthy();
 
-    const down = all('.dc-layers__item')[1]!.querySelector<HTMLButtonElement>('[aria-label="Move down"]')!;
-    down.click();
-    names = all('.dc-layers__name').map((n) => n.textContent);
-    expect(names).toEqual(['Text', 'Video 1', 'Video 2', 'Sound 1']);
+    // Keyboard reorder on the drag handle.
+    q('[aria-label^="Move Video 2"]')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
+    expect(names()).toEqual(['Text', 'Video 1', 'Video 2', 'Sound 1']);
+  });
+
+  it('shows what is on each row', () => {
+    ctx.edit.addMedia('m-video');
+    ctx.edit.addMedia('m-song');
+    ctx.actions.openPanel('layers');
+    const sub = (row: string): string | null | undefined =>
+      all('.dc-layers__item')
+        .find((el) => el.querySelector('.dc-layers__name')?.textContent === row)
+        ?.querySelector('.dc-layers__sub')?.textContent;
+    expect(sub('Video 1')).toBe('game.mp4');
+    expect(sub('Sound 1')).toBe('song.mp3');
+    expect(sub('Text')).toBe('Empty');
+  });
+
+  it('right-click offers rename and delete', () => {
+    ctx.actions.openPanel('layers');
+    const sound = all('.dc-layers__item').find((el) => el.textContent?.includes('Sound 1'))!;
+    sound.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    all('.dc-layers__menu-item')
+      .find((b) => b.textContent === 'Delete row')!
+      .click();
+    expect(names()).toEqual(['Text', 'Video 1']);
   });
 });
 

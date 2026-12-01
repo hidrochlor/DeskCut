@@ -109,6 +109,32 @@ export class MoveRow implements Command {
   }
 }
 
+/**
+ * Moves a row to a position in the list (drag and drop in Layers).
+ * Picture rows always stay above sound rows.
+ */
+export class MoveRowTo implements Command {
+  readonly label = 'Reorder rows';
+
+  constructor(
+    private readonly rowId: string,
+    private readonly toIndex: number,
+  ) {}
+
+  apply(version: Version): Version {
+    const index = version.rows.findIndex((r) => r.id === this.rowId);
+    if (index < 0) throw new CommandError('That row no longer exists.');
+    const rows = [...version.rows];
+    const [row] = rows.splice(index, 1);
+    const pictures = rows.filter((r) => r.kind !== 'sound').length;
+    const [min, max] = row!.kind === 'sound' ? [pictures, rows.length] : [0, pictures];
+    const target = Math.min(max, Math.max(min, Math.round(this.toIndex)));
+    if (target === index) return version;
+    rows.splice(target, 0, row!);
+    return { ...version, rows };
+  }
+}
+
 export class SetAspect implements Command {
   readonly label = 'Change video shape';
 

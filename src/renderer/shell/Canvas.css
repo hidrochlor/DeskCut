@@ -172,3 +172,15 @@
 .dc-playback__play:disabled {
   opacity: 0.45;
 }
+
+.dc-playback__btn--strong {
+  color: var(--dc-color-text);
+}
+
+.dc-playback__time {
+  color: var(--dc-color-text);
+}
+
+.dc-playback__total {
+  color: var(--dc-color-text-muted);
+}

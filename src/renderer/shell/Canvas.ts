@@ -2,7 +2,7 @@ import { activeVersion } from '@shared/project/createProject';
 import { versionDuration } from '@shared/timeline/timeline';
 import { formatTime, resolutionFor } from '@shared/project/resolution';
 import { Component } from '../core/Component';
-import { h } from '../core/dom';
+import { cx, h } from '../core/dom';
 import { icon, type IconName } from '../core/icons';
 import { shallowEqual } from '../core/Store';
 import { PreviewEngine } from '../preview/PreviewEngine';
@@ -156,7 +156,10 @@ export class Canvas extends Component {
   }
 
   private showPlayback(v: { t: number; end: number; playing: boolean; rate: number; muted: boolean }): void {
-    this.timeEl?.replaceChildren(`${formatTime(v.t)} / ${formatTime(v.end)}`);
+    this.timeEl?.replaceChildren(
+      formatTime(v.t),
+      h('span', { class: 'dc-playback__total' }, ` / ${formatTime(v.end)}`),
+    );
     for (const btn of this.controls) btn.disabled = v.end <= 0;
     if (this.playButton) {
       this.playButton.replaceChildren(icon(v.playing ? 'pause' : 'play', 14));
@@ -194,7 +197,7 @@ export class Canvas extends Component {
     const btn = h(
       'button',
       {
-        class: 'dc-playback__btn',
+        class: cx('dc-playback__btn', (name === 'back' || name === 'forward') && 'dc-playback__btn--strong'),
         attrs: { type: 'button', 'aria-label': label, title: label },
         on: { click: onClick },
       },

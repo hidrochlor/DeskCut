@@ -21,6 +21,10 @@ export interface PanelDefinition {
   placement: PanelPlacement;
   /** Width in px; each placement has a default. */
   width?: number;
+  /** Line under the title bar. Default true; panels that open with their own title block turn it off. */
+  divider?: boolean;
+  /** Extra buttons in the title bar, left of the close button (e.g. Import in Media). */
+  createHeaderActions?(ctx: AppContext): HTMLElement[];
   /** Builds the panel's content. The frame (dot, title, close) is drawn by FloatingPanel. */
   createBody(ctx: AppContext): Component;
 }

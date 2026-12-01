@@ -1,121 +1,162 @@
+/* Screen 12 · Layers. Values follow the design canvas ("v2 · Studio layout", scene "layers"). */
 .dc-layers {
-  padding: 14px var(--dc-space-4) var(--dc-space-4);
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 14px;
 }
 
-.dc-layers__group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.dc-layers__label {
+  padding: 10px var(--dc-space-4) 0;
+  font-family: var(--dc-font-mono);
+  font-size: var(--dc-text-xs);
+  letter-spacing: var(--dc-label-tracking);
+  color: var(--dc-color-text-muted);
+}
+
+.dc-layers__label--sound {
+  padding-top: var(--dc-space-2);
+  border-top: 1px solid var(--dc-color-border);
+}
+
+.dc-layers__list {
+  list-style: none;
+  margin: 0;
+  padding: var(--dc-space-1) var(--dc-space-2);
 }
 
 .dc-layers__empty {
-  margin: 0;
+  padding: 6px var(--dc-space-2);
   font-size: var(--dc-text-md);
   color: var(--dc-color-text-faint);
 }
 
-.dc-layers__list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
 .dc-layers__item {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 4px;
-  height: 34px;
-  padding: 0 4px 0 8px;
+  gap: var(--dc-space-2);
+  padding: 6px var(--dc-space-2);
   border-radius: var(--dc-radius-md);
-  background: var(--dc-color-sunken);
 }
 
-.dc-layers__item--hidden .dc-layers__name {
-  color: var(--dc-color-text-faint);
+.dc-layers__item:hover {
+  background: rgb(255 255 255 / 0.03);
 }
 
-.dc-layers__kind {
-  width: 18px;
-  height: 18px;
+.dc-layers__item--dragging {
+  opacity: 0.5;
+}
+
+.dc-layers__item--drop-before::before,
+.dc-layers__item--drop-after::after {
+  content: '';
+  position: absolute;
+  left: var(--dc-space-2);
+  right: var(--dc-space-2);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--dc-color-accent);
+}
+
+.dc-layers__item--drop-before::before {
+  top: -1px;
+}
+
+.dc-layers__item--drop-after::after {
+  bottom: -1px;
+}
+
+.dc-layers__grip {
+  width: 14px;
+  height: 28px;
   flex: none;
   display: grid;
   place-items: center;
-  border-radius: 4px;
-  font-family: var(--dc-font-mono);
-  font-size: var(--dc-text-xs);
-  margin-right: 4px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #5a5a64;
+  cursor: grab;
+  touch-action: none;
 }
 
-.dc-layers__kind--video {
-  background: var(--dc-color-accent-soft);
-  color: var(--dc-color-accent-text);
+.dc-layers__grip:hover {
+  color: var(--dc-color-text-muted);
 }
 
-.dc-layers__kind--sound {
-  background: #1d2a22;
-  color: var(--dc-color-green);
+.dc-layers__bar {
+  width: 8px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: 3px;
 }
 
-.dc-layers__kind--text {
-  background: #2c2818;
-  color: var(--dc-color-yellow);
+.dc-layers__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .dc-layers__name {
-  flex: 1 1 auto;
-  min-width: 0;
+  font-size: var(--dc-text-base);
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--dc-text-base);
-  cursor: text;
+}
+
+.dc-layers__sub {
+  font-family: var(--dc-font-mono);
+  font-size: var(--dc-text-xs);
+  color: var(--dc-color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dc-layers__item--hidden .dc-layers__name,
+.dc-layers__item--hidden .dc-layers__bar {
+  opacity: 0.45;
 }
 
 .dc-layers__input {
-  flex: 1 1 auto;
   min-width: 0;
-  height: 24px;
+  height: 22px;
   padding: 0 6px;
   border-radius: var(--dc-radius-sm);
   border: 1px solid var(--dc-color-accent);
-  background: var(--dc-color-panel);
+  background: var(--dc-color-sunken);
   color: var(--dc-color-text);
   font-size: var(--dc-text-base);
 }
 
-.dc-layers__count {
-  min-width: 20px;
-  text-align: center;
-  font-family: var(--dc-font-mono);
-  font-size: var(--dc-text-xs);
-  color: var(--dc-color-text-faint);
-}
-
 .dc-layers__btn {
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   flex: none;
   display: grid;
   place-items: center;
   border: none;
   border-radius: var(--dc-radius-sm);
   background: transparent;
+}
+
+.dc-layers__btn:hover {
+  background: var(--dc-color-panel-2);
+}
+
+.dc-layers__btn--hide {
+  color: #c7c7cf;
+}
+
+.dc-layers__btn--off {
   color: var(--dc-color-text-faint);
 }
 
-.dc-layers__btn:hover:not(:disabled) {
-  background: var(--dc-color-panel-2);
-  color: var(--dc-color-text);
-}
-
-.dc-layers__btn:disabled {
-  opacity: 0.35;
+.dc-layers__btn--lock {
+  color: var(--dc-color-text-faint);
 }
 
 .dc-layers__btn--on {
@@ -125,24 +166,53 @@
 .dc-layers__add {
   display: flex;
   gap: 6px;
-  padding-top: var(--dc-space-3);
-  border-top: 1px solid var(--dc-color-divider);
+  padding: var(--dc-space-3) var(--dc-space-4) var(--dc-space-4);
+  border-top: 1px solid var(--dc-color-border);
 }
 
 .dc-layers__add-btn {
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0 10px;
-  border-radius: var(--dc-radius-pill);
-  border: 1px solid var(--dc-color-border);
-  background: var(--dc-color-panel-2);
-  color: var(--dc-color-text-soft);
+  flex: 1 1 0;
+  height: 34px;
+  border-radius: var(--dc-radius-md);
+  border: 1px dashed #4a4a54;
+  background: transparent;
+  color: var(--dc-color-text);
   font-size: var(--dc-text-md);
 }
 
 .dc-layers__add-btn:hover {
-  color: var(--dc-color-text);
   border-color: var(--dc-color-accent);
+}
+
+.dc-layers__menu {
+  position: absolute;
+  z-index: 5;
+  min-width: 140px;
+  display: flex;
+  flex-direction: column;
+  padding: var(--dc-space-1);
+  border-radius: var(--dc-radius-md);
+  border: 1px solid var(--dc-color-border);
+  background: var(--dc-color-panel-2);
+  box-shadow: var(--dc-shadow-panel);
+}
+
+.dc-layers__menu-item {
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--dc-radius-sm);
+  background: transparent;
+  color: var(--dc-color-text);
+  font-size: var(--dc-text-md);
+  text-align: left;
+}
+
+.dc-layers__menu-item:hover,
+.dc-layers__menu-item:focus-visible {
+  background: var(--dc-color-border);
+}
+
+.dc-layers__menu-item--danger {
+  color: var(--dc-color-red);
 }

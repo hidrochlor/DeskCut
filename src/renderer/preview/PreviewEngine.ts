@@ -43,6 +43,7 @@ export class PreviewEngine extends Component {
   private readonly pictures = new Map<string, Picture>();
   private readonly sounds = new Map<string, HTMLAudioElement>();
   private selection: HTMLElement | null = null;
+  private badge: HTMLElement | null = null;
   private drag: Drag | null = null;
 
   constructor(private readonly ctx: AppContext) {
@@ -53,7 +54,13 @@ export class PreviewEngine extends Component {
     const handles = (['nw', 'ne', 'sw', 'se'] as const).map((corner) =>
       h('span', { class: `dc-preview__handle dc-preview__handle--${corner}`, dataset: { handle: corner } }),
     );
-    this.selection = h('div', { class: 'dc-preview__selection', attrs: { hidden: true } }, ...handles);
+    this.badge = h('span', { class: 'dc-preview__badge' });
+    this.selection = h(
+      'div',
+      { class: 'dc-preview__selection', attrs: { hidden: true } },
+      ...handles,
+      this.badge,
+    );
     const root = h('div', { class: 'dc-preview', attrs: { 'aria-label': 'Preview' } }, this.selection);
     root.addEventListener('pointerdown', (e) => this.onPointerDown(e));
     root.addEventListener('pointermove', (e) => this.onPointerMove(e));
@@ -189,6 +196,9 @@ export class PreviewEngine extends Component {
     sel.style.top = `${box.top * 100}%`;
     sel.style.width = `${box.width * 100}%`;
     sel.style.height = `${box.height * 100}%`;
+    this.badge?.replaceChildren(
+      `${layer.row.name.toUpperCase()} · ${Math.round(layer.transform.scale * 100)}%`,
+    );
   }
 
   /* Selecting, moving and resizing pictures in the frame */

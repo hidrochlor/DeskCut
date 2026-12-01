@@ -77,8 +77,7 @@ describe('Media panel', () => {
     openMedia();
     fake.send({ type: 'added', item, source: 'import' });
     expect(row()?.textContent).toContain('clip one.mp4');
-    expect(row()?.textContent).toContain('4:55 · 1920×1080 · 60 fps');
-    expect(row()?.textContent).toContain('timing fixed');
+    expect(row()?.textContent).toContain('4:55 · 1080p60');
     expect(row()?.dataset['status']).toBe('preparing');
 
     fake.send({ type: 'job', job: { mediaId: 'med_1', step: 'proxy', state: 'running', progress: 0.5 } });
@@ -92,6 +91,9 @@ describe('Media panel', () => {
     expect(row()?.dataset['status']).toBe('ready');
     expect(row()?.querySelector('img')?.getAttribute('src')).toBe('deskcut-media://file/%2Fc%2Ft.jpg');
     expect(root.querySelector('.dc-media__stats')?.textContent).toContain('1/1');
+    expect(row()?.querySelector('.dc-media__status')?.textContent).toBe('Not used');
+    ctx.edit.addMedia('med_1');
+    expect(row()?.querySelector('.dc-media__status')?.textContent).toBe('On timeline');
   });
 
   it('lists files that could not be imported', () => {
@@ -110,8 +112,10 @@ describe('Media panel', () => {
 
   it('choosing a watch folder shows it', async () => {
     openMedia();
-    root.querySelector<HTMLButtonElement>('.dc-media__secondary')?.click();
-    await vi.waitFor(() => expect(root.querySelector('.dc-media__path')?.textContent).toBe('D:\\Recordings'));
+    root.querySelector<HTMLButtonElement>('.dc-media__folder')?.click();
+    await vi.waitFor(() =>
+      expect(root.querySelector('.dc-media__folder')?.textContent).toBe('D: › Recordings'),
+    );
   });
 
   it('dropping files on the window imports them and opens Media', async () => {

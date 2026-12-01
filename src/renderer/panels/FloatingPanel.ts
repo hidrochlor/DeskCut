@@ -43,9 +43,10 @@ export class FloatingPanel extends Component {
       },
       h(
         'header',
-        { class: 'dc-panel__header' },
+        { class: cx('dc-panel__header', def.divider === false && 'dc-panel__header--plain') },
         h('span', { class: cx('dc-panel__dot', `dc-panel__dot--${def.tone}`) }),
         h('span', { class: 'dc-panel__title' }, def.title),
+        ...(def.createHeaderActions?.(this.ctx) ?? []),
         this.closeButton,
       ),
       body,

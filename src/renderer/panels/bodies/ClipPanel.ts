@@ -1,15 +1,18 @@
 import { SetClipTransform, SetClipVolume } from '@shared/commands/clipCommands';
+import { CommandBundle, type Command } from '@shared/commands/Command';
 import { SetRowFlag } from '@shared/commands/rowCommands';
 import { activeVersion } from '@shared/project/createProject';
 import { formatTime } from '@shared/project/resolution';
+import { frameAt } from '@shared/timeline/frameAt';
 import { CORNER_TRANSFORM, pictureBox, snapPosition } from '@shared/timeline/geometry';
-import { clipDuration, DEFAULT_TRANSFORM, findClip, transformOf } from '@shared/timeline/timeline';
+import { clipEnd, DEFAULT_TRANSFORM, findClip, transformOf } from '@shared/timeline/timeline';
 import type { Clip, ClipTransform, MediaItem, Row } from '@shared/types/project';
 import { Component } from '../../core/Component';
 import { clear, cx, h } from '../../core/dom';
 import { icon } from '../../core/icons';
 import type { AppContext } from '../../state/AppContext';
 import type { AppState } from '../../state/AppState';
+import { mainVideoRow } from '../../timeline/rowColors';
 import './ClipPanel.css';
 
 interface Selected {
@@ -18,15 +21,26 @@ interface Selected {
   media: MediaItem | undefined;
 }
 
-/** Ready-made layouts. Corner = small picture in the bottom-right, like a facecam. */
-const LAYOUTS: ReadonlyArray<{ id: string; label: string; transform: ClipTransform }> = [
-  { id: 'full', label: 'Full', transform: DEFAULT_TRANSFORM },
-  { id: 'corner', label: 'Corner', transform: CORNER_TRANSFORM },
+const SIDE_RIGHT: ClipTransform = { x: 0.75, y: 0.5, scale: 0.5 };
+const SIDE_LEFT: ClipTransform = { x: 0.25, y: 0.5, scale: 0.5 };
+const GRID_LABELS = [
+  'Top left',
+  'Top',
+  'Top right',
+  'Left',
+  'Center',
+  'Right',
+  'Bottom left',
+  'Bottom',
+  'Bottom right',
 ];
 
+/** Later options, folded under "More" so the panel stays short (screen 4). */
+const MORE_LATER: ReadonlyArray<string> = ['Crop edges', 'Look — corners, shadow, see-through'];
+
 /**
- * Settings for the selected clip: size and position (pictures), volume (sound),
- * plus split and delete. Common controls are visible; the rest sit under "More".
+ * Settings for the selected clip (screen 4): size, snap position and layout for pictures,
+ * volume for sound, and Delete. Less common options sit under "More".
  *
  * Built once per selected clip and then only updated, so a slider being dragged is never replaced.
  */
@@ -37,8 +51,9 @@ export class ClipPanel extends Component {
   private sizeValue: HTMLElement | null = null;
   private volumeInput: HTMLInputElement | null = null;
   private volumeValue: HTMLElement | null = null;
-  private timing: HTMLElement | null = null;
+  private meta: HTMLElement | null = null;
   private gridButtons: HTMLButtonElement[] = [];
+  private layoutButtons = new Map<string, HTMLButtonElement>();
 
   constructor(private readonly ctx: AppContext) {
     super();
@@ -50,15 +65,14 @@ export class ClipPanel extends Component {
   }
 
   protected override onMount(): void {
-    const update = (state: Readonly<AppState>): void => this.update(state);
-    update(this.ctx.store.get());
+    this.update(this.ctx.store.get());
     let last: unknown[] = [];
     this.own(
       this.ctx.store.subscribe((state) => {
-        const key = [state.project, state.editor.selectedClipIds];
+        const key = [state.project, state.editor.selectedClipIds, state.ai.status];
         if (key.every((v, i) => v === last[i])) return;
         last = key;
-        update(state);
+        this.update(state);
       }),
     );
   }
@@ -68,8 +82,7 @@ export class ClipPanel extends Component {
     return state.editor.selectedClipIds.flatMap((id) => {
       const found = findClip(version, id);
       if (!found) return [];
-      const media = state.project.media.find((m) => m.id === found.clip.mediaId);
-      return [{ ...found, media }];
+      return [{ ...found, media: state.project.media.find((m) => m.id === found.clip.mediaId) }];
     });
   }
 
@@ -77,112 +90,129 @@ export class ClipPanel extends Component {
     const selected = this.selected(state);
     const one = selected.length === 1 ? selected[0]! : null;
     const signature = one
-      ? `${one.clip.id}|${one.row.id}|${one.row.locked}|${one.row.hidden}|${one.media?.id}|${one.media?.info?.hasAudio}`
+      ? [
+          one.clip.id,
+          one.row.id,
+          one.row.locked,
+          one.row.hidden,
+          one.row.name,
+          one.media?.info?.hasAudio,
+          state.ai.status,
+        ].join('|')
       : `many:${selected.length}`;
     if (signature !== this.builtFor) {
       this.builtFor = signature;
       clear(this.body);
       this.sizeInput = this.volumeInput = null;
       this.gridButtons = [];
-      if (one) this.build(one);
+      this.layoutButtons.clear();
+      if (one) this.build(one, state);
       else this.body.append(this.multiple(selected.length));
     }
     if (one) this.refresh(one, state);
   }
 
   private multiple(count: number): HTMLElement {
-    if (count === 0) {
-      return h('p', { class: 'dc-clip__empty' }, 'Click a clip on the timeline or in the preview.');
-    }
     return h(
       'div',
-      { class: 'dc-clip__section' },
-      h('p', { class: 'dc-clip__empty' }, `${count} clips selected.`),
-      this.footer(),
+      {},
+      h(
+        'div',
+        { class: 'dc-clip__head' },
+        h('span', { class: 'dc-clip__title' }, count === 0 ? 'No clip' : `${count} clips`),
+        h(
+          'div',
+          { class: 'dc-clip__meta' },
+          count === 0 ? 'CLICK A CLIP ON THE TIMELINE OR IN THE FRAME' : 'SELECTED TOGETHER',
+        ),
+      ),
+      count > 0 ? this.footer(false) : null,
     );
   }
 
-  private build(sel: Selected): void {
+  private build(sel: Selected, state: Readonly<AppState>): void {
     const { clip, row, media } = sel;
     const picture = row.kind === 'video';
     const hasSound = row.kind === 'sound' || (media?.kind === 'video' && media.info?.hasAudio === true);
     const locked = row.locked;
-    this.timing = h('span', { class: 'dc-clip__timing' });
+    this.meta = h('div', { class: 'dc-clip__meta' });
 
     this.body.append(
       h(
         'div',
         { class: 'dc-clip__head' },
-        h(
-          'span',
-          { class: 'dc-clip__name', attrs: { title: media?.path ?? '' } },
-          media?.name ?? 'Missing file',
-        ),
-        h('span', { class: 'dc-clip__meta' }, row.name, ' · ', this.timing),
+        h('span', { class: 'dc-clip__title', attrs: { title: media?.path ?? '' } }, displayName(clip, media)),
+        this.meta,
+        locked
+          ? h(
+              'p',
+              { class: 'dc-clip__note' },
+              icon('lock', 12),
+              `${row.name} is locked. Unlock it in Layers to edit.`,
+            )
+          : null,
       ),
     );
-    if (locked) {
-      this.body.append(
-        h(
-          'p',
-          { class: 'dc-clip__note' },
-          icon('lock', 12),
-          `"${row.name}" is locked. Unlock it in Layers to edit.`,
-        ),
-      );
-    }
 
     if (picture) {
       this.sizeValue = h('span', { class: 'dc-clip__value' });
       this.sizeInput = h('input', {
         class: 'dc-clip__range',
-        attrs: { type: 'range', min: 5, max: 300, step: 1, disabled: locked, 'aria-label': 'Size' },
-        on: {
-          input: () =>
-            this.setTransform(clip.id, { scale: Number(this.sizeInput?.value ?? 100) / 100 }, 'size'),
-        },
+        attrs: { id: 'dc-clip-size', type: 'range', min: 5, max: 100, step: 1, disabled: locked },
+        on: { input: () => this.setScale(clip.id, Number(this.sizeInput?.value ?? 100) / 100) },
       });
-      const grid = h('div', {
-        class: 'dc-clip__grid',
-        attrs: { role: 'group', 'aria-label': 'Snap position' },
-      });
-      for (let i = 0; i < 9; i += 1) {
+      this.body.append(
+        h(
+          'div',
+          { class: 'dc-clip__section' },
+          h('label', { class: 'dc-clip__label', attrs: { for: 'dc-clip-size' } }, 'Size', this.sizeValue),
+          this.sizeInput,
+        ),
+      );
+
+      const grid = h('div', { class: 'dc-clip__grid', attrs: { role: 'group', 'aria-label': 'Position' } });
+      GRID_LABELS.forEach((label, i) => {
         const btn = h('button', {
           class: 'dc-clip__cell',
-          attrs: { type: 'button', disabled: locked, 'aria-label': `Position ${i + 1} of 9` },
+          attrs: { type: 'button', disabled: locked, 'aria-label': label, 'aria-pressed': 'false' },
           on: { click: () => this.snapTo(clip.id, i) },
         });
         this.gridButtons.push(btn);
         grid.append(btn);
-      }
-      const chips = h(
-        'div',
-        { class: 'dc-clip__chips' },
-        ...LAYOUTS.map((l) =>
-          h(
-            'button',
-            {
-              class: 'dc-clip__chip',
-              attrs: { type: 'button', disabled: locked },
-              on: { click: () => this.ctx.actions.execute(new SetClipTransform(clip.id, l.transform)) },
-            },
-            l.label,
-          ),
-        ),
-        h(
+      });
+      const layout = (id: string, label: string, onClick: () => void, dashed = false): HTMLButtonElement => {
+        const btn = h(
           'button',
           {
-            class: 'dc-clip__chip',
-            attrs: { type: 'button', title: 'Hide or show the whole row' },
-            on: { click: () => this.ctx.actions.execute(new SetRowFlag(row.id, 'hidden', !row.hidden)) },
+            class: cx('dc-clip__layout', dashed && 'dc-clip__layout--dashed'),
+            attrs: { type: 'button', 'aria-pressed': 'false', disabled: locked && id !== 'off' },
+            on: { click: onClick },
           },
-          row.hidden ? 'Show row' : 'Hide row',
-        ),
-      );
+          label,
+        );
+        this.layoutButtons.set(id, btn);
+        return btn;
+      };
       this.body.append(
-        section('Layout', chips),
-        section('Size', h('div', { class: 'dc-clip__slider' }, this.sizeInput, this.sizeValue)),
-        section('Snap to', grid),
+        h(
+          'div',
+          { class: 'dc-clip__section dc-clip__section--split' },
+          h('div', { class: 'dc-clip__col' }, h('span', { class: 'dc-clip__label' }, 'Snap to'), grid),
+          h(
+            'div',
+            { class: 'dc-clip__col dc-clip__col--grow' },
+            h('span', { class: 'dc-clip__label' }, 'Layout'),
+            layout('corner', 'Corner', () => this.run(new SetClipTransform(clip.id, CORNER_TRANSFORM))),
+            layout('side', 'Side by side', () => this.sideBySide(clip.id)),
+            layout('full', 'Full screen', () => this.run(new SetClipTransform(clip.id, DEFAULT_TRANSFORM))),
+            layout(
+              'off',
+              row.hidden ? `Off · show ${row.name}` : `Off · hide ${row.name}`,
+              () => this.run(new SetRowFlag(row.id, 'hidden', !row.hidden)),
+              true,
+            ),
+          ),
+        ),
       );
     }
 
@@ -190,51 +220,78 @@ export class ClipPanel extends Component {
       this.volumeValue = h('span', { class: 'dc-clip__value' });
       this.volumeInput = h('input', {
         class: 'dc-clip__range',
-        attrs: { type: 'range', min: 0, max: 100, step: 1, disabled: locked, 'aria-label': 'Volume' },
+        attrs: { id: 'dc-clip-volume', type: 'range', min: 0, max: 100, step: 1, disabled: locked },
         on: {
           input: () =>
-            this.ctx.actions.execute(
+            this.run(
               new SetClipVolume(clip.id, Number(this.volumeInput?.value ?? 100) / 100),
-              {
-                mergeKey: `volume:${clip.id}`,
-              },
+              `volume:${clip.id}`,
             ),
         },
       });
-      this.body.append(
-        section('Volume', h('div', { class: 'dc-clip__slider' }, this.volumeInput, this.volumeValue)),
-      );
     }
+    const volume = this.volumeInput
+      ? h(
+          'div',
+          { class: 'dc-clip__section dc-clip__section--plain' },
+          h(
+            'label',
+            { class: 'dc-clip__label', attrs: { for: 'dc-clip-volume' } },
+            'Volume',
+            this.volumeValue,
+          ),
+          this.volumeInput,
+        )
+      : null;
+    // Sound clips: volume is the main control. Pictures: it sits under More → Speed & sound.
+    if (!picture && volume) this.body.append(volume);
 
-    this.body.append(
+    const later = (
+      title: string,
+      content: HTMLElement | string = 'Arrives in a later update.',
+    ): HTMLElement =>
       h(
         'details',
+        { class: 'dc-clip__more-item' },
+        h('summary', {}, title),
+        typeof content === 'string' ? h('div', { class: 'dc-clip__soon' }, content) : content,
+      );
+    this.body.append(
+      h(
+        'div',
         { class: 'dc-clip__more' },
-        h('summary', {}, 'More'),
-        h('p', { class: 'dc-clip__soon' }, 'Speed, crop, fade in/out and colour arrive in later updates.'),
+        h('span', { class: 'dc-clip__more-label' }, 'MORE'),
+        ...(picture ? MORE_LATER.map((t) => later(t)) : []),
+        later(
+          picture ? 'Speed & sound' : 'Speed & fades',
+          h(
+            'div',
+            { class: 'dc-clip__more-body' },
+            picture && volume ? volume : null,
+            h(
+              'div',
+              { class: 'dc-clip__soon' },
+              picture
+                ? 'Speed changes arrive in a later update.'
+                : 'Speed and fade in/out arrive in a later update.',
+            ),
+          ),
+        ),
+        ...(picture ? [later('Color fix')] : []),
       ),
-      this.footer(),
+      this.footer(state.ai.status === 'connected'),
     );
   }
 
-  private footer(): HTMLElement {
+  private footer(aiConnected: boolean): HTMLElement {
     return h(
       'div',
       { class: 'dc-clip__footer' },
+      h('span', { class: 'dc-clip__hint' }, aiConnected ? 'or ask your AI “move my camera left”' : ''),
       h(
         'button',
         {
-          class: 'dc-clip__btn',
-          attrs: { type: 'button', title: 'Split at playhead (S)' },
-          on: { click: () => this.ctx.edit.splitAtPlayhead() },
-        },
-        icon('scissors', 14),
-        'Split',
-      ),
-      h(
-        'button',
-        {
-          class: 'dc-clip__btn dc-clip__btn--danger',
+          class: 'dc-clip__delete',
           attrs: { type: 'button', title: 'Delete (Del)' },
           on: { click: () => this.ctx.edit.deleteSelection() },
         },
@@ -245,51 +302,103 @@ export class ClipPanel extends Component {
   }
 
   private refresh(sel: Selected, state: Readonly<AppState>): void {
-    const { clip } = sel;
-    this.timing?.replaceChildren(`${formatTime(clip.startSec)} · ${clipDuration(clip).toFixed(1)}s`);
+    const { clip, row } = sel;
+    const version = activeVersion(state.project);
+    const pictureRows = version.rows.filter((r) => r.kind === 'video');
+    const where =
+      row.kind !== 'video'
+        ? null
+        : row === mainVideoRow(version)
+          ? 'MAIN PICTURE'
+          : row === pictureRows[0]
+            ? 'ON TOP'
+            : null;
+    this.meta?.replaceChildren(
+      [row.name.toUpperCase(), where, `${formatTime(clip.startSec)}–${formatTime(clipEnd(clip))}`]
+        .filter(Boolean)
+        .join(' · '),
+    );
+
     const t = transformOf(clip);
     const scale = Math.round(t.scale * 100);
-    if (this.sizeInput && document.activeElement !== this.sizeInput) this.sizeInput.value = String(scale);
+    if (this.sizeInput && document.activeElement !== this.sizeInput)
+      this.sizeInput.value = String(Math.min(100, scale));
     this.sizeValue?.replaceChildren(`${scale}%`);
     const volume = Math.round(Math.min(1, clip.volume ?? 1) * 100);
     if (this.volumeInput && document.activeElement !== this.volumeInput)
       this.volumeInput.value = String(volume);
     this.volumeValue?.replaceChildren(`${volume}%`);
 
-    if (this.gridButtons.length > 0) {
-      const box = pictureBox(sel.media, activeVersion(state.project).aspect, t);
-      this.gridButtons.forEach((btn, i) => {
-        const p = snapPosition(i, box);
-        const on = Math.abs(p.x - t.x) < 0.005 && Math.abs(p.y - t.y) < 0.005;
-        btn.className = cx('dc-clip__cell', on && 'dc-clip__cell--on');
-      });
-    }
+    const box = pictureBox(sel.media, version.aspect, t);
+    this.gridButtons.forEach((btn, i) => {
+      const p = snapPosition(i, box);
+      press(btn, near(p.x, t.x) && near(p.y, t.y));
+    });
+    const same = (a: ClipTransform): boolean => near(a.x, t.x) && near(a.y, t.y) && near(a.scale, t.scale);
+    const pressed = row.hidden
+      ? 'off'
+      : same(CORNER_TRANSFORM)
+        ? 'corner'
+        : same(SIDE_RIGHT)
+          ? 'side'
+          : same(DEFAULT_TRANSFORM)
+            ? 'full'
+            : '';
+    for (const [id, btn] of this.layoutButtons) press(btn, id === pressed);
   }
 
-  private setTransform(clipId: string, patch: Partial<ClipTransform>, mergeKey: string): void {
-    const found = findClip(activeVersion(this.ctx.store.get().project), clipId);
-    if (!found) return;
-    this.ctx.actions.execute(new SetClipTransform(clipId, { ...transformOf(found.clip), ...patch }), {
-      mergeKey: `${mergeKey}:${clipId}`,
-    });
+  private run(command: Command, mergeKey?: string): void {
+    this.ctx.actions.execute(command, mergeKey ? { mergeKey } : {});
+  }
+
+  private current(clipId: string): { clip: Clip; media: MediaItem | undefined } | null {
+    const state = this.ctx.store.get();
+    const found = findClip(activeVersion(state.project), clipId);
+    if (!found) return null;
+    return { clip: found.clip, media: state.project.media.find((m) => m.id === found.clip.mediaId) };
+  }
+
+  private setScale(clipId: string, scale: number): void {
+    const found = this.current(clipId);
+    if (found)
+      this.run(new SetClipTransform(clipId, { ...transformOf(found.clip), scale }), `size:${clipId}`);
   }
 
   private snapTo(clipId: string, index: number): void {
-    const state = this.ctx.store.get();
-    const found = findClip(activeVersion(state.project), clipId);
+    const found = this.current(clipId);
     if (!found) return;
-    const media = state.project.media.find((m) => m.id === found.clip.mediaId);
     const t = transformOf(found.clip);
-    const box = pictureBox(media, activeVersion(state.project).aspect, t);
-    this.ctx.actions.execute(new SetClipTransform(clipId, { ...t, ...snapPosition(index, box) }));
+    const box = pictureBox(found.media, activeVersion(this.ctx.store.get().project).aspect, t);
+    this.run(new SetClipTransform(clipId, { ...t, ...snapPosition(index, box) }));
+  }
+
+  /** This clip on the right half; the picture under it (if any) on the left half. One undo step. */
+  private sideBySide(clipId: string): void {
+    const state = this.ctx.store.get();
+    const version = activeVersion(state.project);
+    const found = findClip(version, clipId);
+    if (!found) return;
+    const t = state.editor.playheadSec;
+    const at = t >= found.clip.startSec && t < clipEnd(found.clip) ? t : found.clip.startSec;
+    const layers = frameAt(version, state.project.media, at).pictures;
+    const mine = layers.find((l) => l.clip.id === clipId);
+    const below = mine ? layers.filter((l) => l.depth < mine.depth && !l.row.locked).pop() : undefined;
+    const commands: Command[] = [new SetClipTransform(clipId, SIDE_RIGHT)];
+    if (below) commands.push(new SetClipTransform(below.clip.id, SIDE_LEFT));
+    this.run(commands.length === 1 ? commands[0]! : new CommandBundle('Side by side', commands));
   }
 }
 
-function section(title: string, content: HTMLElement): HTMLElement {
-  return h(
-    'div',
-    { class: 'dc-clip__section' },
-    h('span', { class: 'dc-label dc-clip__section-title' }, title),
-    content,
-  );
+function displayName(clip: Clip, media: MediaItem | undefined): string {
+  if (clip.text) return clip.text;
+  const name = media?.name ?? media?.path.split(/[\\/]/).pop();
+  return name ? name.replace(/\.[^.]+$/, '') : 'Missing file';
+}
+
+function near(a: number, b: number): boolean {
+  return Math.abs(a - b) < 0.005;
+}
+
+function press(btn: HTMLButtonElement, on: boolean): void {
+  btn.setAttribute('aria-pressed', String(on));
 }
