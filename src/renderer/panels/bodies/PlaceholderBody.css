@@ -1,0 +1,25 @@
+.dc-placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dc-space-2);
+  padding: var(--dc-space-4);
+}
+
+.dc-placeholder__text {
+  margin: 0;
+  font-size: var(--dc-text-base);
+  line-height: 1.55;
+  color: var(--dc-color-text-soft);
+}
+
+.dc-placeholder__phase {
+  align-self: flex-start;
+  padding: 2px var(--dc-space-2);
+  border-radius: var(--dc-radius-pill);
+  border: 1px dashed var(--dc-color-border);
+  font-family: var(--dc-font-mono);
+  font-size: var(--dc-text-xs);
+  letter-spacing: var(--dc-label-tracking);
+  text-transform: uppercase;
+  color: var(--dc-color-text-muted);
+}

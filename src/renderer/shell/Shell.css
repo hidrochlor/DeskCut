@@ -1,0 +1,41 @@
+.dc-app {
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template-columns: var(--dc-rail-width) 1fr;
+  grid-template-rows: var(--dc-topbar-height) 1fr;
+  grid-template-areas:
+    'top top'
+    'rail work';
+  background: var(--dc-color-frame);
+}
+
+/* The work area sits inside the frame; its rounded top-left corner follows the top bar into the rail. */
+.dc-work {
+  grid-area: work;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  overflow: hidden;
+  background: var(--dc-color-canvas);
+  border-top: 1px solid var(--dc-color-border);
+  border-left: 1px solid var(--dc-color-border);
+  border-top-left-radius: var(--dc-radius-xl);
+}
+
+.dc-work__panels,
+.dc-app__dialogs {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.dc-work__panels {
+  z-index: 10;
+}
+
+.dc-app__dialogs {
+  z-index: 30;
+}

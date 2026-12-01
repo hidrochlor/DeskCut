@@ -1,0 +1,104 @@
+.dc-topbar {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: var(--dc-space-3);
+  height: var(--dc-topbar-height);
+  /* Leave room for the window buttons Electron draws on the right (Windows/Linux). */
+  padding: 0
+    max(var(--dc-space-4), calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px)) 0
+    9px;
+  background: var(--dc-color-frame);
+  -webkit-app-region: drag;
+}
+
+.dc-topbar button,
+.dc-topbar select {
+  -webkit-app-region: no-drag;
+}
+
+.dc-topbar__logo {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 7px;
+  background: var(--dc-color-accent);
+  color: var(--dc-color-on-accent);
+}
+
+.dc-topbar__divider {
+  width: 1px;
+  height: 22px;
+  background: var(--dc-color-border);
+}
+
+.dc-topbar__name {
+  font-family: var(--dc-font-display);
+  font-size: var(--dc-text-xl);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dc-topbar__version {
+  height: 30px;
+  padding: 0 var(--dc-space-2);
+  border-radius: var(--dc-radius-sm);
+  border: 1px solid var(--dc-color-border);
+  background: var(--dc-color-panel);
+  font-family: var(--dc-font-mono);
+  font-size: var(--dc-text-md);
+}
+
+.dc-topbar__drag {
+  flex: 1 1 auto;
+  align-self: stretch;
+}
+
+.dc-topbar__plug {
+  position: relative;
+  width: var(--dc-control-size);
+  height: var(--dc-control-size);
+  display: grid;
+  place-items: center;
+  border-radius: var(--dc-radius-md);
+  border: 1px solid var(--dc-color-border);
+  background: var(--dc-color-panel);
+  color: var(--dc-color-text-soft);
+}
+
+.dc-topbar__plug-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--dc-radius-pill);
+  border: 2px solid var(--dc-color-frame);
+  background: var(--dc-color-text-faint);
+}
+
+.dc-topbar__plug-dot[data-status='waiting'] {
+  background: var(--dc-color-yellow);
+}
+
+.dc-topbar__plug-dot[data-status='connected'] {
+  background: var(--dc-color-green);
+}
+
+.dc-topbar__export {
+  display: flex;
+  align-items: center;
+  gap: var(--dc-space-2);
+  height: var(--dc-control-size);
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--dc-radius-md);
+  background: var(--dc-color-accent);
+  color: var(--dc-color-on-accent);
+  font-size: var(--dc-text-base);
+  font-weight: 600;
+}

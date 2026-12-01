@@ -1,0 +1,127 @@
+.dc-panel {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: var(--dc-panel-width, 320px);
+  max-width: calc(100% - 2 * var(--dc-space-4));
+  max-height: calc(100% - 2 * var(--dc-space-4));
+  background: var(--dc-color-panel);
+  border: 1px solid var(--dc-color-border);
+  border-radius: var(--dc-radius-xl);
+  box-shadow: var(--dc-shadow-panel);
+  pointer-events: auto;
+  animation: dc-panel-in var(--dc-duration-fast) var(--dc-ease);
+}
+
+.dc-panel--top-left,
+.dc-panel--near {
+  top: var(--dc-space-4);
+  left: var(--dc-space-4);
+}
+
+.dc-panel--top-right {
+  top: var(--dc-space-4);
+  right: var(--dc-space-4);
+}
+
+.dc-panel--side {
+  top: var(--dc-space-3);
+  right: var(--dc-space-3);
+  bottom: calc(var(--dc-bottombar-height) + var(--dc-space-3));
+  max-height: none;
+}
+
+.dc-panel--anchored {
+  top: auto;
+}
+
+.dc-panel__header {
+  display: flex;
+  align-items: center;
+  gap: var(--dc-space-2);
+  padding: var(--dc-space-2) var(--dc-space-2) var(--dc-space-2) var(--dc-space-4);
+  border-bottom: 1px solid var(--dc-color-border);
+}
+
+.dc-panel__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--dc-radius-pill);
+  flex: 0 0 auto;
+}
+
+.dc-panel__dot--accent {
+  background: var(--dc-color-accent-text);
+}
+
+.dc-panel__dot--yellow {
+  background: var(--dc-color-yellow);
+}
+
+.dc-panel__dot--green {
+  background: var(--dc-color-green);
+}
+
+.dc-panel__dot--muted {
+  background: var(--dc-color-text-muted);
+}
+
+.dc-panel__title {
+  flex: 1 1 auto;
+  font-family: var(--dc-font-display);
+  font-size: var(--dc-text-lg);
+  font-weight: 600;
+}
+
+.dc-panel__close {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: var(--dc-radius-md);
+  background: transparent;
+  color: var(--dc-color-text-muted);
+}
+
+.dc-panel__close:hover {
+  background: var(--dc-color-panel-2);
+  color: var(--dc-color-text);
+}
+
+.dc-panel__body {
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+/* Dialogs dim the whole app */
+.dc-dialog {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: var(--dc-space-6);
+  background: var(--dc-color-backdrop);
+  pointer-events: auto;
+}
+
+.dc-panel--dialog {
+  position: relative;
+  border-radius: 16px;
+  max-height: 100%;
+}
+
+@keyframes dc-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dc-panel {
+    animation: none;
+  }
+}

@@ -1,0 +1,93 @@
+import { AI_PANEL_ID } from '../state/actions';
+import { PlaceholderBody } from './bodies/PlaceholderBody';
+import type { PanelRegistry } from './PanelRegistry';
+
+/**
+ * Every panel in the app. Each phase swaps a PlaceholderBody for the real body.
+ * Ids are part of the saved UI state and tests; don't rename them.
+ */
+export function registerPanels(registry: PanelRegistry): void {
+  registry.register({
+    id: 'media',
+    title: 'Media',
+    tone: 'yellow',
+    placement: 'top-left',
+    width: 440,
+    createBody: () =>
+      new PlaceholderBody('Your imported videos, images and music, and the folder DeskCut watches.', 'P1'),
+  });
+  registry.register({
+    id: 'layers',
+    title: 'Layers',
+    tone: 'accent',
+    placement: 'top-left',
+    width: 340,
+    createBody: () =>
+      new PlaceholderBody(
+        'Every timeline row. Add, hide, lock and reorder video, sound and text rows.',
+        'P2',
+      ),
+  });
+  registry.register({
+    id: 'transitions',
+    title: 'Transitions',
+    tone: 'accent',
+    placement: 'near',
+    width: 300,
+    createBody: () => new PlaceholderBody('Pick how one clip turns into the next, and for how long.', 'P2'),
+  });
+  registry.register({
+    id: 'text',
+    title: 'Text',
+    tone: 'yellow',
+    placement: 'top-left',
+    width: 360,
+    createBody: () =>
+      new PlaceholderBody(
+        'Fonts, headings and captions, from your brand kit or changed for this video.',
+        'P6',
+      ),
+  });
+  registry.register({
+    id: AI_PANEL_ID,
+    title: 'AI',
+    tone: 'accent',
+    placement: 'side',
+    createBody: () =>
+      new PlaceholderBody('What your AI can see, what it has done, and prompts to try.', 'P4'),
+  });
+  registry.register({
+    id: 'style',
+    title: 'Style',
+    tone: 'yellow',
+    placement: 'side',
+    createBody: () =>
+      new PlaceholderBody('What this video changed from your brand kit, with reset and save.', 'P6'),
+  });
+  registry.register({
+    id: 'export',
+    title: 'Export',
+    tone: 'green',
+    placement: 'top-right',
+    width: 340,
+    createBody: () => new PlaceholderBody('Version, shape and quality, then save the video file.', 'P3'),
+  });
+  registry.register({
+    id: 'settings',
+    title: 'Settings',
+    tone: 'muted',
+    placement: 'dialog',
+    width: 1080,
+    createBody: () =>
+      new PlaceholderBody('This project, plus brand kit, editing rules, AI connection and defaults.', 'P6'),
+  });
+  registry.register({
+    id: 'connect',
+    title: 'Connect your AI',
+    tone: 'accent',
+    placement: 'dialog',
+    width: 560,
+    createBody: () =>
+      new PlaceholderBody('Add DeskCut to your AI app, copy the project key, choose what it may do.', 'P4'),
+  });
+}

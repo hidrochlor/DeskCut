@@ -1,0 +1,82 @@
+/*
+ * Design tokens: the only place raw colours, fonts and sizes live.
+ * Component CSS uses var(--dc-…). Source: the Design canvas, page "v2 · Studio layout".
+ * Add tokens freely; rename only with a search across src/ (they are public to every component).
+ */
+:root {
+  /* Surfaces, darkest to lightest */
+  --dc-color-frame: #0f0f12; /* top bar + left bar (main/index.ts mirrors this) */
+  --dc-color-sunken: #111114; /* timeline lanes, inputs */
+  --dc-color-canvas: #131316; /* work area behind the frame */
+  --dc-color-chrome: #17171b; /* timeline + bottom bar */
+  --dc-color-raised: #18181c; /* side sections inside panels */
+  --dc-color-panel: #1b1b20; /* floating panels */
+  --dc-color-panel-2: #222228; /* chips and secondary buttons */
+
+  /* Lines */
+  --dc-color-border: #2c2c33;
+  --dc-color-divider: #24242a;
+  --dc-color-dot: #2a2a31; /* dotted canvas */
+
+  /* Text */
+  --dc-color-text: #ececef;
+  --dc-color-text-soft: #b5b5be;
+  --dc-color-text-muted: #9c9ca6;
+  --dc-color-text-faint: #6e6e78;
+
+  /* Accent and status */
+  --dc-color-accent: #7c4dff;
+  --dc-color-on-accent: #ffffff;
+  --dc-color-accent-soft: #2a2340;
+  --dc-color-accent-text: #b49cff;
+  --dc-color-notify: #9b7bff;
+  --dc-color-yellow: #e5c04b;
+  --dc-color-green: #4ade80;
+  --dc-color-red: #f07070;
+  --dc-color-backdrop: rgb(8 8 10 / 0.65);
+
+  /* Type */
+  --dc-font-display: 'Bitter', Georgia, serif;
+  --dc-font-body: 'Inter', system-ui, sans-serif;
+  --dc-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --dc-font-kit: 'Space Grotesk', 'Inter', sans-serif;
+
+  --dc-text-xs: 10px;
+  --dc-text-sm: 11px;
+  --dc-text-md: 12px;
+  --dc-text-base: 13px;
+  --dc-text-lg: 14px;
+  --dc-text-xl: 16px;
+  --dc-text-2xl: 22px;
+  --dc-label-tracking: 0.08em;
+
+  /* Space (4px steps) */
+  --dc-space-1: 4px;
+  --dc-space-2: 8px;
+  --dc-space-3: 12px;
+  --dc-space-4: 16px;
+  --dc-space-5: 20px;
+  --dc-space-6: 24px;
+
+  /* Corners */
+  --dc-radius-sm: 6px;
+  --dc-radius-md: 8px;
+  --dc-radius-lg: 10px;
+  --dc-radius-xl: 14px;
+  --dc-radius-pill: 999px;
+
+  /* Layout */
+  --dc-topbar-height: 52px; /* main/index.ts mirrors this */
+  --dc-rail-width: 44px;
+  --dc-bottombar-height: 46px;
+  --dc-frame-max-width: 900px;
+  --dc-control-size: 34px;
+
+  /* Depth */
+  --dc-shadow-panel: 0 18px 48px rgb(0 0 0 / 0.55);
+  --dc-shadow-frame: 0 20px 60px rgb(0 0 0 / 0.5);
+
+  /* Motion */
+  --dc-ease: cubic-bezier(0.2, 0, 0, 1);
+  --dc-duration-fast: 120ms;
+}

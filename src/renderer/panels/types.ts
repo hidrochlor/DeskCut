@@ -1,0 +1,26 @@
+import type { Component } from '../core/Component';
+import type { AppContext } from '../state/AppContext';
+import type { PanelId } from '../state/AppState';
+
+/**
+ * Where a panel appears. Add new placements here (and in FloatingPanel.css); existing panels keep working.
+ *  top-left / top-right  fixed spot on the canvas
+ *  side                  full-height card on the right
+ *  near                  next to the thing that was clicked (falls back to top-left without an anchor)
+ *  dialog                centred, dims the whole app
+ */
+export type PanelPlacement = 'top-left' | 'top-right' | 'side' | 'near' | 'dialog';
+
+/** Colour of the dot next to the panel title; maps to a token in tokens.css. */
+export type PanelTone = 'accent' | 'yellow' | 'green' | 'muted';
+
+export interface PanelDefinition {
+  id: PanelId;
+  title: string;
+  tone: PanelTone;
+  placement: PanelPlacement;
+  /** Width in px; each placement has a default. */
+  width?: number;
+  /** Builds the panel's content. The frame (dot, title, close) is drawn by FloatingPanel. */
+  createBody(ctx: AppContext): Component;
+}
