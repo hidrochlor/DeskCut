@@ -1,9 +1,15 @@
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { AiSnapshot } from '@shared/ipc';
 import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import { IpcChannel } from '@shared/ipc';
 import { FfmpegLocator } from './ffmpeg/FfmpegLocator';
 import { FolderWatcher } from './folders/FolderWatcher';
+import { AiLink } from './bridge/AiLink';
+import { AiTools } from './bridge/AiTools';
+import { BridgeServer } from './bridge/BridgeServer';
 import { ExportService } from './export/ExportService';
+import { broadcastAiEvent, registerAiIpc } from './ipc/registerAiIpc';
 import { applyWatchFolder, broadcastExportEvent, broadcastMediaEvent, registerIpc } from './ipc/registerIpc';
 import { JobQueue } from './jobs/JobQueue';
 import { MediaCache } from './media/MediaCache';
@@ -113,6 +119,52 @@ void app.whenReady().then(() => {
   handleMediaProtocol(access);
   const exporter = new ExportService({ ffmpeg, emit: broadcastExportEvent });
   registerIpc({ media, settings, watcher, projects, exporter });
+
+  // AI apps (MCP): the bridge the MCP program talks to, the tools it runs, the Connect screen.
+  let snapshot: AiSnapshot = { project: null, folder: null, missing: [] };
+  const link = new AiLink(broadcastAiEvent);
+  const tools = new AiTools({
+    ffmpeg: ffmpeg.ffmpeg,
+    tempDir: tmpdir(),
+    snapshot: () => snapshot,
+    log: (text) => link.log(text),
+  });
+  const bridgeFile = join(userData, 'bridge.json');
+  const bridge = new BridgeServer(
+    () => settings.aiKey(),
+    async ({ method, params = {} }) => {
+      link.seen(typeof params['client'] === 'string' ? params['client'] : null);
+      switch (method) {
+        case 'hello':
+          return { ok: true };
+        case 'call_tool':
+          return tools.call(String(params['name']), (params['arguments'] ?? {}) as Record<string, unknown>);
+        case 'read_resource':
+          return tools.read(String(params['uri']));
+        default:
+          throw new Error(`Unknown request: ${method}`);
+      }
+    },
+    bridgeFile,
+  );
+  registerAiIpc({
+    link,
+    launch: () => ({
+      command: process.execPath,
+      script: join(__dirname, 'mcp.js'),
+      bridgeFile,
+      key: settings.aiKey(),
+    }),
+    newKey: () => settings.newAiKey(),
+    setSnapshot: (next) => (snapshot = next),
+  });
+  bridge
+    .start()
+    .then(() => link.start())
+    .catch((error: unknown) => {
+      console.error('AI bridge could not start', error);
+      link.setServing(false);
+    });
   applyWatchFolder(watcher, settings.get());
 
   createMainWindow();
@@ -123,6 +175,8 @@ void app.whenReady().then(() => {
     watcher.stop();
     media.cancelAll();
     exporter.cancel();
+    bridge.stop();
+    link.stop();
   });
 });
 

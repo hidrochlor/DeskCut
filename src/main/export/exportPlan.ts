@@ -19,6 +19,12 @@ export interface ExportPlanOptions {
   output: string;
   /** Checks that a source file is still there (injected so the plan stays testable). */
   exists?: (path: string) => boolean;
+  /** One JPEG of the first frame instead of a video (for get_frames). */
+  still?: boolean;
+  /** Read the light editing copies when there are any (faster, fine for stills). */
+  preferProxy?: boolean;
+  /** Overrides the size from quality. */
+  size?: { width: number; height: number };
 }
 
 export interface ExportPlan {
@@ -69,7 +75,10 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
   }
 
   const fps = Math.max(1, Math.round(project.settings.fps));
-  const { width: W, height: H } = outputSize(project.settings, options.aspect, options.quality);
+  const { width: W, height: H } =
+    options.size ?? outputSize(project.settings, options.aspect, options.quality);
+  const source = (item: MediaItem): string =>
+    options.preferProxy && item.proxyPath ? item.proxyPath : item.path;
   const inputs: string[] = [];
   const filters: string[] = [];
   const sounds: Array<{ input: number; start: number; volume: number }> = [];
@@ -98,6 +107,7 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
 
       if (row.kind === 'sound') {
         if (volume <= 0) continue;
+        if (options.still) continue;
         const input = addInput(['-ss', num(clip.inSec), '-t', num(length), '-i', item.path]);
         sounds.push({ input, start, volume });
         continue;
@@ -106,7 +116,7 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
       const input =
         item.kind === 'image'
           ? addInput(['-loop', '1', '-framerate', String(fps), '-t', num(length), '-i', item.path])
-          : addInput(['-ss', num(clip.inSec), '-t', num(length), '-i', item.path]);
+          : addInput(['-ss', num(clip.inSec), '-t', num(length), '-i', source(item)]);
       const box = pictureBox(item, options.aspect, transformOf(clip));
       const w = Math.max(2, even(box.width * W));
       const h = Math.max(2, even(box.height * H));
@@ -119,7 +129,8 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
         `[${current}][v${input}]overlay=x=${x}:y=${y}:eof_action=pass:enable='between(t,${num(start)},${num(clipEnd(clip))})'[o${input}]`,
       );
       current = `o${input}`;
-      if (item.kind === 'video' && hasSound(item) && volume > 0) sounds.push({ input, start, volume });
+      if (!options.still && item.kind === 'video' && hasSound(item) && volume > 0)
+        sounds.push({ input, start, volume });
     }
   }
   filters.push(`[${current}]trim=0:${num(durationSec)},format=yuv420p[vout]`);
@@ -130,14 +141,36 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
       `[${s.input}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,volume=${num(s.volume)},adelay=${ms}:all=1[a${i}]`,
     );
   });
-  const end = `apad,atrim=0:${num(durationSec)}[aout]`;
-  if (sounds.length === 0) filters.push(`anullsrc=r=48000:cl=stereo,atrim=0:${num(durationSec)}[aout]`);
-  else if (sounds.length === 1) filters.push(`[a0]${end}`);
-  else {
-    const labels = sounds.map((_, i) => `[a${i}]`).join('');
-    filters.push(
-      `${labels}amix=inputs=${sounds.length}:normalize=0:duration=longest:dropout_transition=0,${end}`,
-    );
+  // A still has no sound; a video always has a sound track (silence if nothing is audible).
+  if (!options.still) {
+    const end = `apad,atrim=0:${num(durationSec)}[aout]`;
+    if (sounds.length === 0) filters.push(`anullsrc=r=48000:cl=stereo,atrim=0:${num(durationSec)}[aout]`);
+    else if (sounds.length === 1) filters.push(`[a0]${end}`);
+    else {
+      const labels = sounds.map((_, i) => `[a${i}]`).join('');
+      filters.push(
+        `${labels}amix=inputs=${sounds.length}:normalize=0:duration=longest:dropout_transition=0,${end}`,
+      );
+    }
+  }
+
+  if (options.still) {
+    const args = [
+      '-hide_banner',
+      '-nostdin',
+      '-y',
+      ...inputs,
+      '-filter_complex',
+      filters.join(';'),
+      '-map',
+      '[vout]',
+      '-frames:v',
+      '1',
+      '-q:v',
+      '4',
+      options.output,
+    ];
+    return { args, durationSec, width: W, height: H, fps };
   }
 
   const video =

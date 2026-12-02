@@ -7,6 +7,8 @@ export interface RunOptions {
   signal?: AbortSignal;
   /** Keep the full standard output in the result (for small outputs like ffprobe JSON). */
   collectStdout?: boolean;
+  /** Called with each chunk of error output as text (FFmpeg writes filter results there). */
+  onStderr?: (text: string) => void;
 }
 
 export interface RunResult {
@@ -67,7 +69,9 @@ export function runProcess(
       if (options.collectStdout) stdoutChunks.push(chunk);
     });
     child.stderr.on('data', (chunk: Buffer) => {
-      stderr = (stderr + chunk.toString('utf8')).slice(-STDERR_LIMIT);
+      const text = chunk.toString('utf8');
+      options.onStderr?.(text);
+      stderr = (stderr + text).slice(-STDERR_LIMIT);
     });
 
     child.on('error', (error: NodeJS.ErrnoException) => {

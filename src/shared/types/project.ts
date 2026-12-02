@@ -108,6 +108,22 @@ export interface ProjectSettings {
   fps: number;
 }
 
+/** What a connected AI app may do in this project (Connect screen). */
+export interface AiPermissions {
+  readTimeline: boolean;
+  soundLevels: boolean;
+  frames: boolean;
+  /** Proposals are applied without review (P5). Off by default. */
+  autoApply: boolean;
+}
+
+export const DEFAULT_AI_PERMISSIONS: AiPermissions = {
+  readTimeline: true,
+  soundLevels: true,
+  frames: true,
+  autoApply: false,
+};
+
 export interface Project {
   schemaVersion: typeof PROJECT_SCHEMA_VERSION;
   id: string;
@@ -119,4 +135,6 @@ export interface Project {
   media: MediaItem[];
   versions: Version[];
   activeVersionId: string;
+  /** Added in P4. Missing means the defaults. */
+  ai?: AiPermissions;
 }

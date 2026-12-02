@@ -6,11 +6,12 @@
  *   v2  media.*, settings.*
  *   v3  project.*, app.onBeforeClose / app.readyToClose, settings.recentProjects / projectsFolder
  *   v4  export.*
+ *   v5  ai.* (connection, permissions snapshot, status and activity events)
  */
 import type { PrepareJob } from './types/media';
 import type { AspectRatio, MediaItem, Project, ProjectType } from './types/project';
 
-export const API_VERSION = 4;
+export const API_VERSION = 5;
 
 export const IpcChannel = {
   appInfo: 'app:info',
@@ -34,6 +35,12 @@ export const IpcChannel = {
   exportPickOutput: 'export:pick-output',
   exportDefaultOutput: 'export:default-output',
   exportReveal: 'export:reveal',
+  aiConnection: 'ai:connection',
+  aiNewKey: 'ai:new-key',
+  aiAddToApp: 'ai:add-to-app',
+  aiPublish: 'ai:publish',
+  aiStatus: 'ai:status',
+  aiEvent: 'ai:event',
   appBeforeClose: 'app:before-close',
   appReadyToClose: 'app:ready-to-close',
 } as const;
@@ -110,6 +117,37 @@ export type ExportEvent =
   | { type: 'failed'; error: string }
   | { type: 'cancelled' };
 
+/** An AI app DeskCut knows how to add itself to. */
+export interface AiAppTarget {
+  id: string;
+  name: string;
+  /** The app seems to be installed on this PC. */
+  found: boolean;
+  /** DeskCut is already in its settings (with the current key). */
+  added: boolean;
+}
+
+export interface AiConnectionInfo {
+  /** Secret the MCP program sends with every call. One per PC; works for whichever project is open. */
+  key: string;
+  /** The "mcpServers" entry to paste into any MCP-capable app. */
+  setup: string;
+  apps: AiAppTarget[];
+}
+
+export type AiLinkStatus = 'disconnected' | 'waiting' | 'connected';
+
+export type AiEvent =
+  | { type: 'status'; status: AiLinkStatus; client: string | null }
+  | { type: 'activity'; at: string; text: string };
+
+/** What the app shares with the AI side in main: the open project and session details. */
+export interface AiSnapshot {
+  project: Project | null;
+  folder: string | null;
+  missing: string[];
+}
+
 export interface DeskCutApi {
   readonly apiVersion: number;
   app: {
@@ -150,6 +188,17 @@ export interface DeskCutApi {
     pickOutput(suggested: string): Promise<string | null>;
     /** Shows the file in Explorer / Finder. */
     reveal(path: string): Promise<void>;
+  };
+  ai: {
+    connection(): Promise<AiConnectionInfo>;
+    /** Makes a new key; the old setup stops working. */
+    newKey(): Promise<AiConnectionInfo>;
+    /** Adds DeskCut to a detected AI app's settings. The app must be restarted after. */
+    addToApp(id: string): Promise<AiConnectionInfo>;
+    /** Shares the open project with the AI side (called when it changes). */
+    publish(snapshot: AiSnapshot): void;
+    status(): Promise<{ status: AiLinkStatus; client: string | null }>;
+    onEvent(listener: (event: AiEvent) => void): () => void;
   };
   project: {
     /** Makes a new project folder inside the projects folder (see settings) and opens it. */

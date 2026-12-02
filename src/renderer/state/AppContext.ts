@@ -2,6 +2,7 @@ import type { DeskCutApi } from '@shared/ipc';
 import { Store } from '../core/Store';
 import { PanelRegistry } from '../panels/PanelRegistry';
 import { registerPanels } from '../panels/registerPanels';
+import { AiBridge } from '../services/AiBridge';
 import { ExportBridge } from '../services/ExportBridge';
 import { MediaBridge } from '../services/MediaBridge';
 import { Playback, type Clock } from '../services/Playback';
@@ -20,6 +21,7 @@ export interface AppContext {
   media: MediaBridge;
   session: ProjectSession;
   exporter: ExportBridge;
+  ai: AiBridge;
 }
 
 export interface AppContextOptions {
@@ -46,5 +48,6 @@ export function createAppContext(options: AppContextOptions = {}): AppContext {
     media: new MediaBridge(store, actions, options.api),
     session: new ProjectSession(store, actions, options.api, options.session),
     exporter: new ExportBridge(actions, options.api),
+    ai: new AiBridge(store, actions, options.api),
   };
 }

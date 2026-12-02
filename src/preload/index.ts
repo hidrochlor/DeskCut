@@ -3,6 +3,9 @@ import {
   API_VERSION,
   IpcChannel,
   type AppInfo,
+  type AiConnectionInfo,
+  type AiEvent,
+  type AiLinkStatus,
   type AppSettings,
   type DeskCutApi,
   type ExportCapabilities,
@@ -59,6 +62,19 @@ const api: DeskCutApi = {
     pickOutput: (suggested) =>
       ipcRenderer.invoke(IpcChannel.exportPickOutput, suggested) as Promise<string | null>,
     reveal: (path) => ipcRenderer.invoke(IpcChannel.exportReveal, path) as Promise<void>,
+  },
+  ai: {
+    connection: () => ipcRenderer.invoke(IpcChannel.aiConnection) as Promise<AiConnectionInfo>,
+    newKey: () => ipcRenderer.invoke(IpcChannel.aiNewKey) as Promise<AiConnectionInfo>,
+    addToApp: (id) => ipcRenderer.invoke(IpcChannel.aiAddToApp, id) as Promise<AiConnectionInfo>,
+    publish: (snapshot) => ipcRenderer.send(IpcChannel.aiPublish, snapshot),
+    status: () =>
+      ipcRenderer.invoke(IpcChannel.aiStatus) as Promise<{ status: AiLinkStatus; client: string | null }>,
+    onEvent: (listener) => {
+      const handler = (_event: IpcRendererEvent, payload: AiEvent): void => listener(payload);
+      ipcRenderer.on(IpcChannel.aiEvent, handler);
+      return () => ipcRenderer.removeListener(IpcChannel.aiEvent, handler);
+    },
   },
   project: {
     create: (name, type) =>

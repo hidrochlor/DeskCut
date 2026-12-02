@@ -22,6 +22,7 @@ ctx.media.start();
 ctx.playback.start();
 ctx.session.start();
 ctx.exporter.start();
+ctx.ai.start();
 startShortcuts(ctx);
 new Shell(ctx).mount(root);
 void ctx.session.showStartScreen();

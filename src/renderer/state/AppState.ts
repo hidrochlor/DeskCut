@@ -31,6 +31,8 @@ export interface AiState {
   clientName: string | null;
   /** New things from the AI the user hasn't looked at; drives the dot on the ✦ icon. */
   unread: number;
+  /** What the AI did, newest last (kept short). */
+  activity: Array<{ at: string; text: string }>;
 }
 
 export interface SkippedFile {
@@ -114,7 +116,7 @@ export interface AppState {
 export function createInitialState(): AppState {
   return {
     ui: { openPanel: null, anchor: null, dropActive: false },
-    ai: { status: 'disconnected', clientName: null, unread: 0 },
+    ai: { status: 'disconnected', clientName: null, unread: 0, activity: [] },
     project: createProject('Untitled project'),
     editor: initialEditor(),
     history: emptyHistory(),

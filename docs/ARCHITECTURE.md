@@ -37,7 +37,7 @@ deskcut/
   docs/                      PLAN, ARCHITECTURE, MCP, SCREENS
   CLAUDE.md                  rules for Claude Code
   src/
-    shared/                  used by main, renderer and mcp-bridge
+    shared/                  used by main, renderer and mcp
       types/                 Project, Version, Row, Clip, Transition, TextStyle, BrandKit
       schema/                runtime checks for all of the above
       capabilities.ts        what the editor can do (transitions, layouts, text styles)
@@ -55,7 +55,8 @@ deskcut/
       protocol/              deskcut-media:// serves only imported and generated files to the UI
       ipc/registerIpc.ts     every request the UI can make, inputs checked
       export/                ExportService (runs FFmpeg, progress, cancel, Quick Sync check), exportPlan (edit list → FFmpeg command)
-      BridgeServer.ts, ProposalService.ts   (later phases)
+      bridge/                BridgeServer (127.0.0.1 + key), AiTools (MCP tools on the open project), AiLink (status, activity), aiApps (AI app setup), audioLevels, sceneChanges, frames
+      ProposalService.ts     (P5)
     preload/
       index.ts               the only bridge between UI and main (versioned API)
     renderer/
@@ -69,8 +70,7 @@ deskcut/
       timeline/              TimelineView (ruler, rows, clips, drag/trim/drop), waveforms
       services/              Playback (master clock), ProjectSession (autosave, open, create), Shortcuts, MediaBridge, WindowDropHandler
       state/EditOps.ts       everyday edits that pick rows/clips before running a Command
-    mcp-bridge/
-      index.ts               MCP server: tools + resources, forwards to BridgeServer
+    mcp/                     deskcut-mcp: MCP over stdin/stdout (McpServer), forwards to the app (BridgeClient)
 ```
 
 ## Data model (stored as JSON in the project folder)

@@ -5,7 +5,15 @@ import type { AppInfo, AppSettings, RecentProject } from '@shared/ipc';
 import { activeVersion } from '@shared/project/createProject';
 import { findClip, versionDuration } from '@shared/timeline/timeline';
 import type { PrepareJob } from '@shared/types/media';
-import type { AspectRatio, MediaItem, Project, ProjectSettings, ProjectType } from '@shared/types/project';
+import type {
+  AiPermissions,
+  AspectRatio,
+  MediaItem,
+  Project,
+  ProjectSettings,
+  ProjectType,
+} from '@shared/types/project';
+import { DEFAULT_AI_PERMISSIONS } from '@shared/types/project';
 import { emptyHistory } from '@shared/commands/history';
 import type { Store } from '../core/Store';
 import {
@@ -19,6 +27,7 @@ import {
 } from './AppState';
 
 const SKIPPED_KEPT = 5;
+const AI_ACTIVITY_KEPT = 30;
 export const CLIP_PANEL_ID = 'clip';
 const MIN_ZOOM = 2;
 const MAX_ZOOM = 400;
@@ -257,6 +266,26 @@ export class Actions {
 
   setAiStatus(status: AiStatus, clientName: string | null = null): void {
     this.store.update('ai/status', (s) => ({ ...s, ai: { ...s.ai, status, clientName } }));
+  }
+
+  /** One line from the AI side; counts as unread unless the AI panel is open. */
+  addAiActivity(at: string, text: string): void {
+    this.store.update('ai/activity', (s) => ({
+      ...s,
+      ai: {
+        ...s.ai,
+        activity: [...s.ai.activity, { at, text }].slice(-AI_ACTIVITY_KEPT),
+        unread: s.ui.openPanel === AI_PANEL_ID ? 0 : s.ai.unread + 1,
+      },
+    }));
+  }
+
+  /** What a connected AI may do in this project (Connect screen switches). Saved with the project. */
+  setAiPermissions(patch: Partial<AiPermissions>): void {
+    this.store.update('project/ai', (s) => ({
+      ...s,
+      project: { ...s.project, ai: { ...DEFAULT_AI_PERMISSIONS, ...s.project.ai, ...patch } },
+    }));
   }
 
   addAiUnread(count = 1): void {

@@ -1,5 +1,7 @@
 import { AI_PANEL_ID, CLIP_PANEL_ID } from '../state/actions';
+import { AiPanel } from './bodies/AiPanel';
 import { ClipPanel } from './bodies/ClipPanel';
+import { ConnectPanel } from './bodies/ConnectPanel';
 import { ExportPanel } from './bodies/ExportPanel';
 import { LayersPanel } from './bodies/LayersPanel';
 import { MediaPanel, mediaHeaderActions } from './bodies/MediaPanel';
@@ -63,8 +65,8 @@ export function registerPanels(registry: PanelRegistry): void {
     title: 'AI',
     tone: 'accent',
     placement: 'side',
-    createBody: () =>
-      new PlaceholderBody('What your AI can see, what it has done, and prompts to try.', 'P4'),
+    divider: false,
+    createBody: (ctx) => new AiPanel(ctx),
   });
   registry.register({
     id: 'style',
@@ -98,7 +100,7 @@ export function registerPanels(registry: PanelRegistry): void {
     tone: 'accent',
     placement: 'dialog',
     width: 560,
-    createBody: () =>
-      new PlaceholderBody('Add DeskCut to your AI app, copy the project key, choose what it may do.', 'P4'),
+    divider: false,
+    createBody: (ctx) => new ConnectPanel(ctx),
   });
 }

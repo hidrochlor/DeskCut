@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { AppSettings } from '@shared/ipc';
@@ -59,6 +60,22 @@ export class SettingsStore {
     return this.get();
   }
 
+  /**
+   * The secret an AI app's MCP program must send. Made on first use, kept in this file only
+   * (never sent to the UI as part of the settings).
+   */
+  aiKey(): string {
+    const key = this.data['aiKey'];
+    return typeof key === 'string' && key.startsWith('dk-') ? key : this.newAiKey();
+  }
+
+  newAiKey(): string {
+    const key = makeKey();
+    this.data = { ...this.data, aiKey: key, schemaVersion: SETTINGS_SCHEMA_VERSION };
+    this.write();
+    return key;
+  }
+
   private read(): Record<string, unknown> {
     if (!existsSync(this.file)) return { ...defaultSettings() };
     try {
@@ -77,4 +94,13 @@ export class SettingsStore {
     writeFileSync(temp, JSON.stringify(this.data, null, 2));
     renameSync(temp, this.file);
   }
+}
+
+const KEY_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+/** "dk-7Q4K-M2XP-91LA-ZX3C": 16 random characters, no look-alikes (0/O, 1/I). */
+export function makeKey(): string {
+  const bytes = randomBytes(16);
+  const chars = Array.from(bytes, (b) => KEY_ALPHABET[b % KEY_ALPHABET.length]).join('');
+  return `dk-${chars.match(/.{4}/g)?.join('-') ?? chars}`;
 }

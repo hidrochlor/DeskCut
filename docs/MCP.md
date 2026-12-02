@@ -4,10 +4,13 @@ MCP is the standard plug between an AI app (the MCP _client_: Claude Desktop or 
 
 ## Connecting
 
-1. Start screen → "Create & connect AI" (or the plug icon in the editor).
-2. "Add to an AI app" lists known apps (one-click install where the app supports it, e.g. a Claude Desktop extension) and "Copy setup" for everything else.
-3. Each project has a **project key**. `deskcut-mcp` sends it with every call; the app only accepts calls for the open project with the right key. A key never works for another project and can be regenerated.
-4. The plug icon dot: green = connected, yellow = waiting.
+1. Start screen → "Create & connect AI", or the plug icon in the editor.
+2. "Add to an AI app" lists apps DeskCut can set up itself (Claude Desktop today; it merges into the app's settings and keeps a backup). "Copy setup for other apps" copies the `mcpServers` entry for any MCP-capable app.
+3. The entry starts DeskCut's own executable in Node mode with `out/main/mcp.js`, and passes `DESKCUT_BRIDGE` (where the app writes its address) and `DESKCUT_KEY`.
+4. **One key per PC.** The MCP program sends it with every call; the app refuses calls without it and refuses web pages. The AI only ever sees the project that is open. "New key" invalidates old setups.
+5. The plug icon dot: green = an AI app is connected (it says hello every 20 s), yellow = waiting.
+
+How a call travels: AI app → `deskcut-mcp` (stdin/stdout, MCP JSON-RPC) → HTTP POST to `127.0.0.1:<port>/rpc` → app runs the tool on the open project → result back the same way.
 
 ## Permission switches (Connect screen, stored per project)
 
@@ -21,6 +24,7 @@ MCP is the standard plug between an AI app (the MCP _client_: Claude Desktop or 
 | Resource                 | Content                                                                                  |
 | ------------------------ | ---------------------------------------------------------------------------------------- |
 | `deskcut://project`      | name, type, versions, lengths, media list                                                |
+| `deskcut://timeline`     | rows and clips of the open version (P4)                                                  |
 | `deskcut://brand-kit`    | global kit: colours, fonts, text styles, editing rules                                   |
 | `deskcut://style`        | this video's style = brand kit + overrides, with which items differ                      |
 | `deskcut://capabilities` | every transition, layout, text style and effect the editor supports, with allowed values |
@@ -28,12 +32,13 @@ MCP is the standard plug between an AI app (the MCP _client_: Claude Desktop or 
 
 ## Tools
 
-Read (P4):
+Read (P4, built):
 
-- `get_timeline(version)` → rows, clips, transitions, times
-- `get_audio_levels(range, every)` → loudness over time, silences
-- `get_scene_changes(range)` → times where the picture changes a lot
-- `get_frames(times[] | range+every, max 12)` → still images (MCP can return images)
+- `get_project()` → name, type, versions (length, shape), files, what the AI may do
+- `get_timeline(version?)` → rows top to bottom, clips with start/end, in/out, position, volume
+- `get_audio_levels(version?, from?, to?, every?)` → dB over time of all audible rows, quiet stretches (< −40 dB for ≥ 1 s)
+- `get_scene_changes(version?, from?, to?, sensitivity?)` → times where the picture changes a lot (FFmpeg scene score)
+- `get_frames(version?, times[] | from+to+every)` → up to 12 JPEG stills, rendered with the export code
 
 Propose (P5):
 

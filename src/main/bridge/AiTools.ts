@@ -1,0 +1,215 @@
+import { readFileSync } from 'node:fs';
+import type { AiSnapshot } from '@shared/ipc';
+import { describeCapabilities, describeProject, describeTimeline, findVersion } from '@shared/mcp/describe';
+import { formatTime } from '@shared/project/resolution';
+import { versionDuration } from '@shared/timeline/timeline';
+import type { WaveformData } from '@shared/types/media';
+import {
+  DEFAULT_AI_PERMISSIONS,
+  type AiPermissions,
+  type MediaItem,
+  type Project,
+} from '@shared/types/project';
+import { timelineLevels, type Peaks } from './audioLevels';
+import { frameTimes, renderFrame } from './frames';
+import { findSceneChanges, sceneParts } from './sceneChanges';
+
+export type ToolContent = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
+
+export interface ToolResult {
+  content: ToolContent[];
+  isError?: boolean;
+}
+
+export interface AiToolsDeps {
+  ffmpeg: string;
+  tempDir: string;
+  snapshot: () => AiSnapshot;
+  /** One line for the activity list in the app. */
+  log: (text: string) => void;
+}
+
+/** A reason the AI can read and pass on to the user. */
+class ToolError extends Error {}
+
+const PERMISSION_TEXT: Record<keyof AiPermissions, string> = {
+  readTimeline: 'reading the timeline',
+  soundLevels: 'listening to sound levels',
+  frames: 'looking at still frames',
+  autoApply: 'applying edits',
+};
+
+type Args = Record<string, unknown>;
+
+/** Runs the MCP tools against the project open in the app. Read-only. */
+export class AiTools {
+  private readonly peaks = new Map<string, Peaks | null>();
+
+  constructor(private readonly deps: AiToolsDeps) {}
+
+  async call(name: string, args: Args = {}): Promise<ToolResult> {
+    try {
+      switch (name) {
+        case 'get_project':
+          return this.getProject();
+        case 'get_timeline':
+          return this.getTimeline(args);
+        case 'get_audio_levels':
+          return this.getAudioLevels(args);
+        case 'get_scene_changes':
+          return await this.getSceneChanges(args);
+        case 'get_frames':
+          return await this.getFrames(args);
+        default:
+          throw new ToolError(`DeskCut has no tool called "${name}".`);
+      }
+    } catch (error) {
+      const text =
+        error instanceof ToolError || error instanceof RangeError
+          ? error.message
+          : `Something went wrong in DeskCut: ${error instanceof Error ? error.message : String(error)}`;
+      return { content: [{ type: 'text', text }], isError: true };
+    }
+  }
+
+  read(uri: string): { uri: string; mimeType: string; text: string } {
+    const json = (value: unknown): { uri: string; mimeType: string; text: string } => ({
+      uri,
+      mimeType: 'application/json',
+      text: JSON.stringify(value, null, 2),
+    });
+    switch (uri) {
+      case 'deskcut://capabilities':
+        return json(describeCapabilities());
+      case 'deskcut://project': {
+        const { project, missing } = this.open();
+        this.deps.log('Read the project');
+        return json(describeProject(project, missing));
+      }
+      case 'deskcut://timeline': {
+        const { project } = this.open('readTimeline');
+        this.deps.log('Read the timeline');
+        return json(describeTimeline(project, findVersion(project)));
+      }
+      default:
+        throw new ToolError(`Unknown resource ${uri}.`);
+    }
+  }
+
+  private open(permission?: keyof AiPermissions): { project: Project; missing: string[] } {
+    const { project, missing } = this.deps.snapshot();
+    if (!project)
+      throw new ToolError(
+        'No project is open in DeskCut. Ask the user to open or create one, then try again.',
+      );
+    const allowed = { ...DEFAULT_AI_PERMISSIONS, ...project.ai };
+    if (permission && !allowed[permission]) {
+      throw new ToolError(
+        `The user turned off ${PERMISSION_TEXT[permission]} for this project (DeskCut → plug icon → What it can do).`,
+      );
+    }
+    return { project, missing };
+  }
+
+  private getProject(): ToolResult {
+    const { project, missing } = this.open();
+    this.deps.log('Read the project');
+    return text(describeProject(project, missing));
+  }
+
+  private getTimeline(args: Args): ToolResult {
+    const { project } = this.open('readTimeline');
+    const version = findVersion(project, str(args['version']));
+    this.deps.log(`Read the timeline (${version.name})`);
+    return text(describeTimeline(project, version));
+  }
+
+  private getAudioLevels(args: Args): ToolResult {
+    const { project } = this.open('soundLevels');
+    const version = findVersion(project, str(args['version']));
+    const result = timelineLevels(project, version, (item) => this.peaksFor(item), {
+      ...opt('from', num(args['from'])),
+      ...opt('to', num(args['to'])),
+      ...opt('every', num(args['every'])),
+    });
+    this.deps.log(`Checked sound levels (${formatTime(result.from)}–${formatTime(result.to)})`);
+    return text(result);
+  }
+
+  private async getSceneChanges(args: Args): Promise<ToolResult> {
+    const { project } = this.open('frames');
+    const version = findVersion(project, str(args['version']));
+    const sensitivity = Math.min(0.9, Math.max(0.05, num(args['sensitivity']) ?? 0.35));
+    const parts = sceneParts(project, version, num(args['from']) ?? 0, num(args['to']));
+    const changes = await findSceneChanges(this.deps.ffmpeg, parts, sensitivity);
+    this.deps.log(`Looked for scene changes (found ${changes.length})`);
+    return text({
+      sensitivity,
+      changes,
+      note: 'score: how different the picture is from the one before, 0..1.',
+    });
+  }
+
+  private async getFrames(args: Args): Promise<ToolResult> {
+    const { project } = this.open('frames');
+    const version = findVersion(project, str(args['version']));
+    const times = frameTimes(versionDuration(version), {
+      ...opt(
+        'times',
+        Array.isArray(args['times'])
+          ? args['times'].filter((t): t is number => typeof t === 'number')
+          : undefined,
+      ),
+      ...opt('from', num(args['from'])),
+      ...opt('to', num(args['to'])),
+      ...opt('every', num(args['every'])),
+    });
+    if (times.length === 0) throw new ToolError('Nothing on the timeline to look at yet.');
+    const content: ToolContent[] = [];
+    for (const t of times) {
+      const jpg = await renderFrame(this.deps.ffmpeg, project, version, t, this.deps.tempDir);
+      content.push({
+        type: 'text',
+        text: `Frame at ${t.toFixed(2)} s (${formatTime(t)})${jpg ? '' : ': nothing on screen (black)'}`,
+      });
+      if (jpg) content.push({ type: 'image', data: jpg.toString('base64'), mimeType: 'image/jpeg' });
+    }
+    this.deps.log(`Looked at ${times.length} frame${times.length === 1 ? '' : 's'}`);
+    return { content };
+  }
+
+  /** Waveform peaks from the file made at import; cached per file. */
+  private peaksFor(item: MediaItem): Peaks | null {
+    const path = item.waveformPath;
+    if (!path) return null;
+    if (!this.peaks.has(path)) this.peaks.set(path, readPeaks(path));
+    return this.peaks.get(path) ?? null;
+  }
+}
+
+export function readPeaks(path: string): Peaks | null {
+  try {
+    const w = JSON.parse(readFileSync(path, 'utf8')) as Partial<WaveformData>;
+    if (w.version !== 1 || typeof w.data !== 'string' || !w.peaksPerSecond) return null;
+    return { peaksPerSecond: w.peaksPerSecond, data: new Uint8Array(Buffer.from(w.data, 'base64')) };
+  } catch {
+    return null;
+  }
+}
+
+function text(value: unknown): ToolResult {
+  return { content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] };
+}
+
+function str(v: unknown): string | undefined {
+  return typeof v === 'string' && v.trim() ? v : undefined;
+}
+
+function num(v: unknown): number | undefined {
+  return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+}
+
+/** `{ key: value }` only when value is defined (keeps exactOptionalPropertyTypes happy). */
+function opt<K extends string, V>(key: K, value: V | undefined): { [P in K]?: V } {
+  return (value === undefined ? {} : { [key]: value }) as { [P in K]?: V };
+}

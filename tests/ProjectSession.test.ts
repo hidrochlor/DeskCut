@@ -4,11 +4,13 @@ import { createProject } from '@shared/project/createProject';
 import type { Project } from '@shared/types/project';
 import { startShortcuts } from '@renderer/services/Shortcuts';
 import { Shell } from '@renderer/shell/Shell';
+import { fakeAi } from './helpers/fakeAi';
 import { fakeExport } from './helpers/fakeExport';
 import { createAppContext, type AppContext } from '@renderer/state/AppContext';
 import { MEDIA } from './helpers/project';
 
 function fakeApi() {
+  const aiFake = fakeAi();
   const exporter = fakeExport('Intel Quick Sync');
   const settings: AppSettings = {
     schemaVersion: 1,
@@ -44,6 +46,7 @@ function fakeApi() {
       }),
     },
     export: exporter.api,
+    ai: aiFake.api,
     project: {
       create: vi.fn(async (name: string, type: Project['type']): Promise<OpenedProject> => ({
         folder: `C:\\Videos\\DeskCut\\${name}`,
@@ -71,7 +74,7 @@ function fakeApi() {
       locateMedia: vi.fn(async () => ({ path: 'D:\\music\\song.mp3' })),
     },
   } satisfies DeskCutApi;
-  return { api, saved, exporter, close: () => beforeClose?.() };
+  return { api, saved, exporter, ai: aiFake, close: () => beforeClose?.() };
 }
 
 let fake: ReturnType<typeof fakeApi>;
@@ -94,7 +97,13 @@ beforeEach(async () => {
   root = document.createElement('div');
   document.body.append(root);
   ctx = createAppContext({ api: fake.api, session: { autosaveMs: 5 } });
-  stops.push(ctx.media.start(), ctx.session.start(), ctx.exporter.start(), startShortcuts(ctx));
+  stops.push(
+    ctx.media.start(),
+    ctx.session.start(),
+    ctx.exporter.start(),
+    ctx.ai.start(),
+    startShortcuts(ctx),
+  );
   shell = new Shell(ctx).mount(root);
   await ctx.session.showStartScreen();
 });
@@ -331,5 +340,53 @@ describe('Export panel', () => {
     await flush();
     expect(q<HTMLButtonElement>('.dc-export__primary')?.disabled).toBe(true);
     expect(q('.dc-export__center')?.textContent).toBe('Put something on the timeline first.');
+  });
+});
+
+describe('AI connection', () => {
+  beforeEach(async () => {
+    await ctx.session.create('Ep. 12', 'talking');
+  });
+
+  it('shares the open project with the AI side', async () => {
+    await vi.waitFor(() => expect(fake.ai.snapshots.at(-1)?.project?.name).toBe('Ep. 12'));
+    expect(fake.ai.snapshots.at(-1)?.folder).toBe('C:\\Videos\\DeskCut\\Ep. 12');
+    await ctx.session.showStartScreen();
+    await vi.waitFor(() => expect(fake.ai.snapshots.at(-1)?.project).toBeNull());
+  });
+
+  it('Connect screen: add to an app, copy, switches, status', async () => {
+    q<HTMLButtonElement>('.dc-topbar__plug')!.click();
+    await vi.waitFor(() => expect(q('.dc-connect__key')?.textContent).toBe('dk-AAAA-BBBB-CCCC-DDDD'));
+    expect(q('.dc-connect__status-text')?.textContent).toContain('Waiting for your AI to connect');
+
+    q<HTMLButtonElement>('.dc-connect__primary')!.click();
+    q<HTMLButtonElement>('.dc-connect__menu-item')!.click();
+    await vi.waitFor(() =>
+      expect(q('.dc-connect__message')?.textContent).toBe(
+        'Added to Claude Desktop. Quit and reopen Claude Desktop to finish.',
+      ),
+    );
+
+    const frames = q<HTMLInputElement>('input[aria-label="Look at still frames when it asks"]')!;
+    frames.checked = false;
+    frames.dispatchEvent(new Event('change'));
+    expect(ctx.store.get().project.ai).toMatchObject({ frames: false, readTimeline: true });
+    expect(q<HTMLInputElement>('input[aria-label="Apply edits without asking me"]')!.disabled).toBe(true);
+
+    fake.ai.send({ type: 'status', status: 'connected', client: 'Some AI app' });
+    expect(q('.dc-connect__status-text')?.textContent).toContain('Connected · Some AI app');
+    expect(q('.dc-topbar__plug-dot')?.dataset['status']).toBe('connected');
+  });
+
+  it('activity lights the ✦ dot until the AI panel is opened', () => {
+    fake.ai.send({ type: 'activity', at: '21:14', text: 'Read the timeline' });
+    expect(ctx.store.get().ai.unread).toBe(1);
+    expect(q('.dc-rail__dot')?.hasAttribute('hidden')).toBe(false);
+    ctx.actions.openPanel('ai');
+    expect(ctx.store.get().ai.unread).toBe(0);
+    expect(q('.dc-ai__line')?.textContent).toBe('21:14Read the timeline');
+    fake.ai.send({ type: 'activity', at: '21:15', text: 'Checked sound levels' });
+    expect(ctx.store.get().ai.unread).toBe(0);
   });
 });

@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppSettings, DeskCutApi, MediaEvent } from '@shared/ipc';
 import type { MediaItem } from '@shared/types/project';
 import { Shell } from '@renderer/shell/Shell';
+import { fakeAi } from './helpers/fakeAi';
 import { fakeExport } from './helpers/fakeExport';
 import { createAppContext, type AppContext } from '@renderer/state/AppContext';
 
 function fakeApi() {
+  const aiFake = fakeAi();
   const exporter = fakeExport();
   let listener: ((e: MediaEvent) => void) | null = null;
   let settings: AppSettings = { schemaVersion: 1, watchFolder: null };
@@ -33,6 +35,7 @@ function fakeApi() {
       setProjectsFolder: async (path) => (settings = { ...settings, projectsFolder: path ?? 'V:\\DeskCut' }),
     },
     export: exporter.api,
+    ai: aiFake.api,
     project: {
       create: vi.fn(),
       open: vi.fn(),

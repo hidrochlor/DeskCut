@@ -75,14 +75,17 @@ Each phase ends with something you can open and use. Don't start the next phase 
 
 **Done when:** the exported MP4 matches what the preview showed.
 
-### P4 — MCP, read-only
+### P4 — MCP, read-only ✅
 
-- Bridge server in the app (local WebSocket + project key).
-- `deskcut-mcp`: the small program the AI app starts; forwards tool calls to the running app.
-- Connect screen (screen 2), plug icon status dot, ✦ activity panel (screen 9).
-- Read tools: project summary, timeline, sound levels, frames on request (see MCP.md).
+- Bridge in the app: a small web server on 127.0.0.1 only, with a secret key; refuses web pages. It writes its address to `bridge.json` in the app data folder.
+- `deskcut-mcp` (`src/mcp`, built to `out/main/mcp.js`): the program the AI app starts. It runs with DeskCut's own executable in Node mode (`ELECTRON_RUN_AS_NODE=1`), so users don't need Node.js. It speaks MCP on stdin/stdout and forwards calls to the running app; the tool list works even while DeskCut is closed.
+- Connect screen (screen 2): Add to an AI app (Claude Desktop detected, including the Store version; settings merged, backup kept), Copy setup for other apps, key with Copy / New key, per-project switches (timeline, sound levels, frames; "apply without asking" waits for P5), live status.
+- Plug icon dot (green connected / yellow waiting), ✦ panel (screen 9) with what the AI sees, activity, prompts to try; ✦ dot for new activity.
+- Read tools: `get_project`, `get_timeline`, `get_audio_levels`, `get_scene_changes`, `get_frames` (rendered with the export code, so frames show exactly what the export will). Resources: `deskcut://project`, `deskcut://timeline`, `deskcut://capabilities`.
 
 **Done when:** in an AI app (e.g. Claude Desktop) you ask "what's in my project?" and get a correct answer.
+
+**Changed from the design:** one key per PC instead of one per project. A per-project key would mean editing the AI app's settings for every new project. The key still only reaches the project that's open, and the switches are per project.
 
 ### P5 — Proposals & Review
 

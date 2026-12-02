@@ -1,0 +1,144 @@
+import { activeVersion } from '../project/createProject';
+import { formatTime, resolutionFor } from '../project/resolution';
+import { clipDuration, clipEnd, sortClips, transformOf, versionDuration } from '../timeline/timeline';
+import { DEFAULT_AI_PERMISSIONS, type MediaItem, type Project, type Version } from '../types/project';
+
+/**
+ * Plain, compact descriptions of the project for an AI app. Times are seconds rounded to
+ * 0.01 with an "m:ss" label next to them, so they're easy to read and to quote back.
+ */
+
+export function round(value: number, digits = 2): number {
+  const f = 10 ** digits;
+  return Math.round(value * f) / f;
+}
+
+export function stamp(seconds: number): string {
+  const whole = Math.floor(seconds);
+  const tenths = Math.floor((seconds - whole) * 10);
+  return `${formatTime(whole)}.${tenths}`;
+}
+
+/** Finds a version by id or name (case-insensitive); the open one when not given. */
+export function findVersion(project: Project, ref?: string): Version {
+  if (!ref) return activeVersion(project);
+  const lower = ref.trim().toLowerCase();
+  const found = project.versions.find((v) => v.id === ref || v.name.toLowerCase() === lower);
+  if (!found) {
+    throw new RangeError(
+      `No version "${ref}". Versions: ${project.versions.map((v) => `"${v.name}"`).join(', ')}.`,
+    );
+  }
+  return found;
+}
+
+function fileInfo(m: MediaItem): Record<string, unknown> {
+  const info = m.info;
+  return {
+    id: m.id,
+    name: m.name ?? m.path.split(/[\\/]/).pop(),
+    kind: m.kind,
+    ...(m.durationSec ? { length: round(m.durationSec), lengthLabel: formatTime(m.durationSec) } : {}),
+    ...(info?.width && info.height ? { size: `${info.width}x${info.height}` } : {}),
+    ...(info?.fps ? { fps: round(info.fps, 1) } : {}),
+    ...(m.kind === 'video' ? { hasSound: info?.hasAudio === true } : {}),
+  };
+}
+
+export function describeProject(project: Project, missing: readonly string[] = []): Record<string, unknown> {
+  const used = new Set<string>();
+  for (const v of project.versions)
+    for (const r of v.rows) for (const c of r.clips) if (c.mediaId) used.add(c.mediaId);
+  return {
+    name: project.name,
+    type: project.type,
+    openVersion: activeVersion(project).name,
+    exportSettings: `${project.settings.width}x${project.settings.height} at ${project.settings.fps} fps`,
+    versions: project.versions.map((v) => {
+      const { width, height } = resolutionFor(project.settings, v.aspect);
+      const length = versionDuration(v);
+      return {
+        id: v.id,
+        name: v.name,
+        shape: v.aspect,
+        frame: `${width}x${height}`,
+        length: round(length),
+        lengthLabel: formatTime(length),
+        rows: v.rows.length,
+        clips: v.rows.reduce((n, r) => n + r.clips.length, 0),
+      };
+    }),
+    files: project.media.map((m) => ({
+      ...fileInfo(m),
+      onTimeline: used.has(m.id),
+      ...(missing.includes(m.id) ? { missing: true } : {}),
+    })),
+    aiMay: { ...DEFAULT_AI_PERMISSIONS, ...project.ai },
+  };
+}
+
+export function describeTimeline(project: Project, version: Version): Record<string, unknown> {
+  const media = new Map(project.media.map((m) => [m.id, m]));
+  return {
+    version: version.name,
+    shape: version.aspect,
+    length: round(versionDuration(version)),
+    lengthLabel: formatTime(versionDuration(version)),
+    note: 'Rows top to bottom. Picture rows higher up show on top. x/y = centre of the picture in the frame (0..1), scale 1 = fits the frame.',
+    rows: version.rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      kind: row.kind,
+      ...(row.hidden ? { hidden: true } : {}),
+      ...(row.locked ? { locked: true } : {}),
+      clips: sortClips(row.clips).map((clip) => {
+        const item = clip.mediaId ? media.get(clip.mediaId) : undefined;
+        const t = transformOf(clip);
+        return {
+          id: clip.id,
+          file: clip.text ? undefined : (item?.name ?? 'missing file'),
+          ...(clip.text ? { text: clip.text } : {}),
+          start: round(clip.startSec),
+          end: round(clipEnd(clip)),
+          label: `${stamp(clip.startSec)}–${stamp(clipEnd(clip))}`,
+          length: round(clipDuration(clip)),
+          fileIn: round(clip.inSec),
+          fileOut: round(clip.outSec),
+          ...(row.kind === 'video' && (t.x !== 0.5 || t.y !== 0.5 || t.scale !== 1)
+            ? { x: round(t.x, 3), y: round(t.y, 3), scale: round(t.scale, 3) }
+            : {}),
+          ...(clip.volume !== undefined && clip.volume !== 1 ? { volume: round(clip.volume) } : {}),
+        };
+      }),
+    })),
+  };
+}
+
+/** The menu of what the editor supports today, so an AI keeps its suggestions possible. */
+export function describeCapabilities(): Record<string, unknown> {
+  return {
+    shapes: { '16:9': 'landscape (YouTube)', '9:16': 'vertical (Shorts, Reels, TikTok)', '1:1': 'square' },
+    rows: {
+      video: 'videos and images; rows higher up show on top',
+      sound: 'music, voice and other sound files; all play together',
+      text: 'titles and captions (editing arrives later)',
+    },
+    clip: {
+      cut: 'clips can be split, trimmed at either end, moved and deleted',
+      position: 'x, y = centre of the picture, 0..1 of the frame',
+      scale: '0.05..4, 1 = fits the frame without cropping',
+      volume: '0..2 (2 = twice as loud)',
+    },
+    layouts: {
+      fullScreen: { x: 0.5, y: 0.5, scale: 1 },
+      corner: { x: 0.82, y: 0.8, scale: 0.3 },
+      sideBySide: 'this clip right half (x 0.75, scale 0.5), the one under it left half (x 0.25, scale 0.5)',
+    },
+    transitions: 'not available yet',
+    effects: 'not available yet',
+    export: { formats: ['mp4'], quality: ['720p', '1080p', 'original'] },
+    aiCanEdit: false,
+    aiEditingNote:
+      'Editing through the AI arrives in a later version; describe the edits and the user applies them.',
+  };
+}
