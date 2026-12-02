@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname } from 'node:path';
 import type { AppSettings } from '@shared/ipc';
 import { isRecord, runMigrations, type Migration } from '@shared/schema/migrations';
+import { parseRecent } from '../projects/recentProjects';
 
 export const SETTINGS_SCHEMA_VERSION = 1;
 
@@ -28,7 +29,11 @@ export class SettingsStore {
 
   get(): AppSettings {
     const watchFolder = typeof this.data['watchFolder'] === 'string' ? this.data['watchFolder'] : null;
-    return { schemaVersion: SETTINGS_SCHEMA_VERSION, watchFolder };
+    return {
+      schemaVersion: SETTINGS_SCHEMA_VERSION,
+      watchFolder,
+      recentProjects: parseRecent(this.data['recentProjects']),
+    };
   }
 
   update(patch: Partial<Omit<AppSettings, 'schemaVersion'>>): AppSettings {

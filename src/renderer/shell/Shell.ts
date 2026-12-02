@@ -7,6 +7,7 @@ import type { AppContext } from '../state/AppContext';
 import { BottomBar } from './BottomBar';
 import { Canvas } from './Canvas';
 import { Rail } from './Rail';
+import { StartScreen } from './StartScreen';
 import { TimelineView } from '../timeline/TimelineView';
 import { Toast } from './Toast';
 import { TopBar } from './TopBar';
@@ -50,7 +51,9 @@ export class Shell extends Component {
 
     this.child(new TopBar(ctx), frame);
     this.child(new Rail(ctx), frame);
-    frame.append(work, dialogHost);
+    frame.append(work);
+    this.child(new StartScreen(ctx), frame);
+    frame.append(dialogHost);
 
     this.child(new Canvas(ctx), work);
     this.child(new TimelineView(ctx), work);
@@ -63,7 +66,11 @@ export class Shell extends Component {
     this.panelManager.start();
     this.own(() => this.panelManager?.destroy());
 
-    const drop = new WindowDropHandler(ctx.actions, ctx.media);
+    const drop = new WindowDropHandler(
+      ctx.actions,
+      ctx.media,
+      () => ctx.store.get().session.screen === 'start',
+    );
     drop.start();
     this.own(() => drop.stop());
     this.own(

@@ -37,3 +37,22 @@ export function shortFolder(path: string): string {
 export function totalFootageSec(items: readonly MediaItem[]): number {
   return items.reduce((sum, m) => sum + (m.kind === 'image' ? 0 : (m.durationSec ?? 0)), 0);
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "just now", "12 min ago", "today", "yesterday", "3 days ago", "last week", "Nov 14". */
+export function relativeDay(iso: string, now: Date = new Date()): string {
+  const then = new Date(iso);
+  if (Number.isNaN(then.getTime())) return '';
+  const minutes = Math.round((now.getTime() - then.getTime()) / 60000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const startOfDay = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((startOfDay(now) - startOfDay(then)) / 86_400_000);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 7) return `${days} days ago`;
+  if (days < 14) return 'last week';
+  const label = `${MONTHS[then.getMonth()]} ${then.getDate()}`;
+  return then.getFullYear() === now.getFullYear() ? label : `${label}, ${then.getFullYear()}`;
+}

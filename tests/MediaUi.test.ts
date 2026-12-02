@@ -9,7 +9,11 @@ function fakeApi() {
   let settings: AppSettings = { schemaVersion: 1, watchFolder: null };
   const api: DeskCutApi = {
     apiVersion: 2,
-    app: { getInfo: async () => ({ name: 'DeskCut', version: '0.1.0', platform: 'win32' }) },
+    app: {
+      getInfo: async () => ({ name: 'DeskCut', version: '0.1.0', platform: 'win32' }),
+      onBeforeClose: () => () => undefined,
+      readyToClose: () => undefined,
+    },
     media: {
       pickFiles: vi.fn(async () => ['C:\\Rec\\a.mp4']),
       import: vi.fn(async () => undefined),
@@ -23,6 +27,13 @@ function fakeApi() {
       get: async () => settings,
       pickWatchFolder: async () => 'D:\\Recordings',
       setWatchFolder: async (path) => (settings = { ...settings, watchFolder: path }),
+    },
+    project: {
+      create: vi.fn(),
+      open: vi.fn(),
+      save: vi.fn(),
+      recent: async () => [],
+      locateMedia: vi.fn(),
     },
   };
   return { api, send: (e: MediaEvent) => listener?.(e) };

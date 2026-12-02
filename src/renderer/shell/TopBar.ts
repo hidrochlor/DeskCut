@@ -20,7 +20,11 @@ export class TopBar extends Component {
 
   protected render(): HTMLElement {
     const { actions } = this.ctx;
-    this.nameEl = h('span', { class: 'dc-topbar__name' });
+    this.nameEl = h('span', {
+      class: 'dc-topbar__name',
+      attrs: { title: 'Double-click to rename' },
+      on: { dblclick: () => this.rename() },
+    });
     this.versionSelect = h('select', {
       class: 'dc-topbar__version',
       attrs: { 'aria-label': 'Version' },
@@ -51,7 +55,15 @@ export class TopBar extends Component {
     return h(
       'header',
       { class: 'dc-topbar' },
-      h('div', { class: 'dc-topbar__logo' }, icon('logo', 14, 2.4)),
+      h(
+        'button',
+        {
+          class: 'dc-topbar__logo',
+          attrs: { type: 'button', 'aria-label': 'All projects', title: 'All projects' },
+          on: { click: () => void this.ctx.session.showStartScreen() },
+        },
+        icon('logo', 14, 2.4),
+      ),
       h('span', { class: 'dc-topbar__divider' }),
       this.nameEl,
       this.versionSelect,
@@ -90,6 +102,36 @@ export class TopBar extends Component {
         (ai) => this.showAi(ai),
       ),
     );
+  }
+
+  private rename(): void {
+    const name = this.nameEl;
+    if (!name) return;
+    const input = h('input', {
+      class: 'dc-topbar__name-input',
+      attrs: {
+        type: 'text',
+        value: this.ctx.store.get().project.name,
+        maxlength: 120,
+        'aria-label': 'Project name',
+      },
+    });
+    let done = false;
+    const finish = (save: boolean): void => {
+      if (done) return;
+      done = true;
+      if (save) this.ctx.actions.renameProject(input.value);
+      input.replaceWith(name);
+    };
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') finish(true);
+      if (e.key === 'Escape') finish(false);
+    });
+    input.addEventListener('blur', () => finish(true));
+    name.replaceWith(input);
+    input.focus();
+    input.select();
   }
 
   private showAi(ai: AiState): void {

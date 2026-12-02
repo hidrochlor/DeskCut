@@ -1,11 +1,13 @@
 import { join } from 'node:path';
-import { app, BrowserWindow, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { IpcChannel } from '@shared/ipc';
 import { FfmpegLocator } from './ffmpeg/FfmpegLocator';
 import { FolderWatcher } from './folders/FolderWatcher';
 import { applyWatchFolder, broadcastMediaEvent, registerIpc } from './ipc/registerIpc';
 import { JobQueue } from './jobs/JobQueue';
 import { MediaCache } from './media/MediaCache';
 import { MediaService } from './media/MediaService';
+import { ProjectService } from './projects/ProjectService';
 import { MediaAccess } from './protocol/MediaAccess';
 import { handleMediaProtocol, registerMediaScheme } from './protocol/mediaProtocol';
 import { SettingsStore } from './settings/SettingsStore';
@@ -14,6 +16,8 @@ import { SettingsStore } from './settings/SettingsStore';
 const FRAME_COLOR = '#0F0F12';
 const CONTROLS_COLOR = '#9C9CA6';
 const TOPBAR_HEIGHT = 52;
+/** How long the UI gets to save before the window closes anyway. */
+const CLOSE_TIMEOUT_MS = 4000;
 
 registerMediaScheme();
 
@@ -41,6 +45,27 @@ function createMainWindow(): BrowserWindow {
   });
 
   win.once('ready-to-show', () => win.show());
+
+  // Give the UI a moment to save the project before the window goes away.
+  let mayClose = false;
+  let asked = false;
+  win.on('close', (event) => {
+    if (mayClose) return;
+    event.preventDefault();
+    if (asked) return;
+    asked = true;
+    const close = (): void => {
+      mayClose = true;
+      ipcMain.removeListener(IpcChannel.appReadyToClose, onReady);
+      if (!win.isDestroyed()) win.close();
+    };
+    const onReady = (e: Electron.IpcMainEvent): void => {
+      if (e.sender === win.webContents) close();
+    };
+    ipcMain.on(IpcChannel.appReadyToClose, onReady);
+    setTimeout(close, CLOSE_TIMEOUT_MS);
+    win.webContents.send(IpcChannel.appBeforeClose);
+  });
 
   // Links open in the user's browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -75,8 +100,10 @@ void app.whenReady().then(() => {
   });
   const watcher = new FolderWatcher((path) => void media.importPaths([path], 'watch'));
 
+  const projects = new ProjectService({ root: join(app.getPath('videos'), 'DeskCut'), media, settings });
+
   handleMediaProtocol(access);
-  registerIpc({ media, settings, watcher });
+  registerIpc({ media, settings, watcher, projects });
   applyWatchFolder(watcher, settings.get());
 
   createMainWindow();

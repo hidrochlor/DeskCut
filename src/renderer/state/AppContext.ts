@@ -4,6 +4,7 @@ import { PanelRegistry } from '../panels/PanelRegistry';
 import { registerPanels } from '../panels/registerPanels';
 import { MediaBridge } from '../services/MediaBridge';
 import { Playback, type Clock } from '../services/Playback';
+import { ProjectSession, type ProjectSessionOptions } from '../services/ProjectSession';
 import { Actions } from './actions';
 import { createInitialState, type AppState } from './AppState';
 import { EditOps } from './EditOps';
@@ -16,6 +17,7 @@ export interface AppContext {
   playback: Playback;
   panels: PanelRegistry;
   media: MediaBridge;
+  session: ProjectSession;
 }
 
 export interface AppContextOptions {
@@ -25,6 +27,7 @@ export interface AppContextOptions {
   api?: DeskCutApi;
   /** Replaces the animation-frame clock (tests). */
   clock?: Clock;
+  session?: ProjectSessionOptions;
 }
 
 export function createAppContext(options: AppContextOptions = {}): AppContext {
@@ -39,5 +42,6 @@ export function createAppContext(options: AppContextOptions = {}): AppContext {
     playback: new Playback(store, actions, options.clock),
     panels,
     media: new MediaBridge(store, actions, options.api),
+    session: new ProjectSession(store, actions, options.api, options.session),
   };
 }

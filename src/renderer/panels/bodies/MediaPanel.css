@@ -167,3 +167,12 @@
   font-weight: 500;
   color: var(--dc-color-text);
 }
+
+.dc-media__find {
+  border: none;
+  cursor: pointer;
+}
+
+.dc-media__find:hover {
+  background: rgb(240 112 112 / 0.15);
+}

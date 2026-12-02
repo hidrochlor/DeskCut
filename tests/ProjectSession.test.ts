@@ -1,0 +1,231 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DeskCutApi, OpenedProject } from '@shared/ipc';
+import { createProject } from '@shared/project/createProject';
+import type { Project } from '@shared/types/project';
+import { startShortcuts } from '@renderer/services/Shortcuts';
+import { Shell } from '@renderer/shell/Shell';
+import { createAppContext, type AppContext } from '@renderer/state/AppContext';
+import { MEDIA } from './helpers/project';
+
+function fakeApi() {
+  let beforeClose: (() => void) | null = null;
+  const saved: Project[] = [];
+  const api = {
+    apiVersion: 3,
+    app: {
+      getInfo: async () => ({ name: 'DeskCut', version: '0.1.0', platform: 'win32' }),
+      onBeforeClose: (l: () => void) => {
+        beforeClose = l;
+        return () => (beforeClose = null);
+      },
+      readyToClose: vi.fn(),
+    },
+    media: {
+      pickFiles: vi.fn(async () => ['C:\\Rec\\a.mp4', 'C:\\Rec\\b.mp4']),
+      import: vi.fn(async () => undefined),
+      pathForFile: (f: File) => `C:\\Drop\\${f.name}`,
+      onEvent: () => () => undefined,
+    },
+    settings: {
+      get: async () => ({ schemaVersion: 1 as const, watchFolder: null }),
+      pickWatchFolder: async () => null,
+      setWatchFolder: async () => ({ schemaVersion: 1 as const, watchFolder: null }),
+    },
+    project: {
+      create: vi.fn(async (name: string, type: Project['type']): Promise<OpenedProject> => ({
+        folder: `C:\\Videos\\DeskCut\\${name}`,
+        project: createProject(name, type),
+        missing: [],
+      })),
+      open: vi.fn(async (): Promise<OpenedProject | null> => ({
+        folder: 'C:\\Videos\\DeskCut\\Old',
+        project: { ...createProject('Old'), media: MEDIA.map((m) => ({ ...m })) },
+        missing: ['m-song'],
+      })),
+      save: vi.fn(async (_folder: string, project: Project) => {
+        saved.push(project);
+        return { savedAt: new Date().toISOString() };
+      }),
+      recent: vi.fn(async () => [
+        {
+          folder: 'C:\\P\\Ep 11',
+          name: 'Weekly upload — Ep. 11',
+          type: 'talking' as const,
+          durationSec: 580,
+          updatedAt: new Date().toISOString(),
+        },
+      ]),
+      locateMedia: vi.fn(async () => ({ path: 'D:\\music\\song.mp3' })),
+    },
+  } satisfies DeskCutApi;
+  return { api, saved, close: () => beforeClose?.() };
+}
+
+let fake: ReturnType<typeof fakeApi>;
+let ctx: AppContext;
+let shell: Shell;
+let root: HTMLElement;
+const stops: Array<() => void> = [];
+const q = <T extends Element = HTMLElement>(s: string): T | null => root.querySelector<T>(s);
+const all = (s: string): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>(s));
+const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+
+beforeAll(() => {
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
+});
+
+beforeEach(async () => {
+  fake = fakeApi();
+  root = document.createElement('div');
+  document.body.append(root);
+  ctx = createAppContext({ api: fake.api, session: { autosaveMs: 5 } });
+  stops.push(ctx.media.start(), ctx.session.start(), startShortcuts(ctx));
+  shell = new Shell(ctx).mount(root);
+  await ctx.session.showStartScreen();
+});
+
+afterEach(() => {
+  for (const stop of stops.splice(0)) stop();
+  shell.destroy();
+  root.remove();
+});
+
+describe('Start screen', () => {
+  it('shows the new-project form and recent projects', () => {
+    expect(q('.dc-start')?.hidden).toBe(false);
+    expect(all('.dc-start__kind').map((k) => k.textContent)).toEqual([
+      'Talking / vlog',
+      'Gaming / streams',
+      'Tutorial / lecture',
+      'Event',
+      'Other',
+    ]);
+    expect(q('.dc-start__recent-name')?.textContent).toBe('Weekly upload — Ep. 11');
+    expect(q('.dc-start__recent-meta')?.textContent).toBe('9:40 · just now');
+  });
+
+  it('creates a project with the chosen name and type, then imports picked files', async () => {
+    q<HTMLInputElement>('.dc-start__name')!.value = 'Ep. 12';
+    all('.dc-start__kind')
+      .find((k) => k.textContent === 'Gaming / streams')!
+      .click();
+    q<HTMLButtonElement>('.dc-start__browse')!.click();
+    await flush();
+    expect(q('.dc-start__drop-title')?.textContent).toBe('2 files ready to import');
+
+    all('.dc-start__create-plain')[0]!.click();
+    await flush();
+    await flush();
+    expect(fake.api.project.create).toHaveBeenCalledWith('Ep. 12', 'gaming');
+    expect(fake.api.media.import).toHaveBeenCalledWith(['C:\\Rec\\a.mp4', 'C:\\Rec\\b.mp4']);
+    expect(q('.dc-start')?.hidden).toBe(true);
+    expect(ctx.store.get().session).toMatchObject({
+      screen: 'editor',
+      folder: 'C:\\Videos\\DeskCut\\Ep. 12',
+      save: 'saved',
+    });
+    expect(q('.dc-topbar__name')?.textContent).toBe('Ep. 12');
+  });
+
+  it('"Create & connect AI" opens the connect dialog', async () => {
+    q<HTMLButtonElement>('.dc-start__create')!.click();
+    await flush();
+    await flush();
+    expect(q('.dc-panel')?.dataset['panel']).toBe('connect');
+  });
+
+  it('editing keys do nothing on the Start screen', () => {
+    const before = ctx.store.get();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space' }));
+    expect(ctx.store.get().editor.playing).toBe(before.editor.playing);
+  });
+
+  it('files dropped on the Start screen wait for the new project', () => {
+    const drop = new Event('drop', { cancelable: true }) as DragEvent;
+    Object.defineProperty(drop, 'dataTransfer', {
+      value: { files: [new File(['x'], 'cam.mp4')], types: ['Files'] },
+    });
+    window.dispatchEvent(drop);
+    expect(ctx.store.get().session.pending).toEqual(['C:\\Drop\\cam.mp4']);
+    expect(fake.api.media.import).not.toHaveBeenCalled();
+  });
+});
+
+describe('saving', () => {
+  beforeEach(async () => {
+    await ctx.session.create('Ep. 12', 'talking');
+  });
+
+  it('saves by itself shortly after a change, and the bottom bar says so', async () => {
+    const label = (): string | null | undefined => q('.dc-bottombar__save')?.textContent;
+    expect(label()).toBe('SAVED');
+    ctx.actions.setAspect('9:16');
+    expect(label()).toBe('EDITED');
+    await new Promise((r) => setTimeout(r, 30));
+    expect(fake.saved).toHaveLength(1);
+    expect(fake.saved[0]!.versions[0]!.aspect).toBe('9:16');
+    expect(label()).toBe('SAVED');
+  });
+
+  it('Ctrl+S saves at once; nothing is written when nothing changed', async () => {
+    await ctx.session.saveNow();
+    expect(fake.saved).toHaveLength(0);
+    ctx.actions.renameProject('Ep. 12 final');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true }));
+    await flush();
+    expect(fake.saved.map((p) => p.name)).toEqual(['Ep. 12 final']);
+  });
+
+  it('a failed save is shown and can be retried', async () => {
+    fake.api.project.save.mockRejectedValueOnce(
+      new Error("Error invoking remote method 'project:save': Error: Disk full"),
+    );
+    ctx.actions.setAspect('1:1');
+    await ctx.session.saveNow();
+    expect(ctx.store.get().session).toMatchObject({ save: 'failed', saveError: 'Disk full' });
+    expect(q('.dc-bottombar__save')?.textContent).toContain("COULDN'T SAVE");
+    q<HTMLButtonElement>('.dc-bottombar__save')!.click();
+    await flush();
+    expect(ctx.store.get().session.save).toBe('saved');
+  });
+
+  it('closing the window saves first, then lets it close', async () => {
+    ctx.actions.setAspect('9:16');
+    fake.close();
+    await flush();
+    await flush();
+    expect(fake.saved).toHaveLength(1);
+    expect(fake.api.app.readyToClose).toHaveBeenCalled();
+  });
+});
+
+describe('opening', () => {
+  it('opens a project with fresh undo history and flags missing files', async () => {
+    await ctx.session.open();
+    const state = ctx.store.get();
+    expect(state.project.name).toBe('Old');
+    expect(state.history.past).toHaveLength(0);
+    expect(state.session.missing).toEqual(['m-song']);
+    expect(q('.dc-toast')?.textContent).toMatch(/1 file couldn't be found/);
+
+    ctx.actions.openPanel('media');
+    const find = q<HTMLButtonElement>('[data-media="m-song"] .dc-media__find')!;
+    expect(find.textContent).toBe('Missing · find');
+    find.click();
+    await flush();
+    expect(ctx.store.get().session.missing).toEqual([]);
+    expect(ctx.store.get().project.media.find((m) => m.id === 'm-song')?.path).toBe('D:\\music\\song.mp3');
+  });
+
+  it('the logo goes back to the Start screen after saving', async () => {
+    await ctx.session.create('A', 'other');
+    ctx.actions.setAspect('1:1');
+    q<HTMLButtonElement>('.dc-topbar__logo')!.click();
+    await flush();
+    await flush();
+    expect(fake.saved).toHaveLength(1);
+    expect(ctx.store.get().session.screen).toBe('start');
+  });
+});

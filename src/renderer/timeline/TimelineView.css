@@ -212,3 +212,9 @@
   z-index: 2;
   will-change: transform;
 }
+
+.dc-tl__clip--missing {
+  background: repeating-linear-gradient(135deg, #3a2226 0 6px, #2a1a1d 6px 12px) !important;
+  border-color: var(--dc-color-red) !important;
+  color: var(--dc-color-red) !important;
+}

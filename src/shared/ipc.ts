@@ -4,11 +4,12 @@
  * Versioned: add new calls and bump API_VERSION; never change the shape of an existing call.
  *   v1  app.getInfo
  *   v2  media.*, settings.*
+ *   v3  project.*, app.onBeforeClose / app.readyToClose, settings.recentProjects
  */
 import type { PrepareJob } from './types/media';
-import type { MediaItem } from './types/project';
+import type { MediaItem, Project, ProjectType } from './types/project';
 
-export const API_VERSION = 2;
+export const API_VERSION = 3;
 
 export const IpcChannel = {
   appInfo: 'app:info',
@@ -18,6 +19,13 @@ export const IpcChannel = {
   settingsGet: 'settings:get',
   settingsPickWatchFolder: 'settings:pick-watch-folder',
   settingsSetWatchFolder: 'settings:set-watch-folder',
+  projectCreate: 'project:create',
+  projectOpen: 'project:open',
+  projectSave: 'project:save',
+  projectRecent: 'project:recent',
+  projectLocateMedia: 'project:locate-media',
+  appBeforeClose: 'app:before-close',
+  appReadyToClose: 'app:ready-to-close',
 } as const;
 
 export interface AppInfo {
@@ -31,6 +39,28 @@ export interface AppSettings {
   schemaVersion: 1;
   /** Folder whose new recordings are imported automatically; null = off. */
   watchFolder: string | null;
+  /** Added in v3 (optional, so older settings files still load). Newest first. */
+  recentProjects?: RecentProject[];
+}
+
+/** One entry in the Start screen's Recent list. */
+export interface RecentProject {
+  /** The project folder (holds project.json). */
+  folder: string;
+  name: string;
+  type: ProjectType;
+  /** Length of the active version when it was last saved. */
+  durationSec: number;
+  /** ISO time of the last save. */
+  updatedAt: string;
+}
+
+/** A project that was just created or opened. */
+export interface OpenedProject {
+  folder: string;
+  project: Project;
+  /** Media ids whose files couldn't be found (moved, renamed or on a missing drive). */
+  missing: string[];
 }
 
 export type ImportSource = 'import' | 'watch';
@@ -46,6 +76,10 @@ export interface DeskCutApi {
   readonly apiVersion: number;
   app: {
     getInfo(): Promise<AppInfo>;
+    /** Called when the window is about to close, so unsaved work can be written first. */
+    onBeforeClose(listener: () => void): () => void;
+    /** Tells the app it may close now. */
+    readyToClose(): void;
   };
   media: {
     /** Opens the system file picker; resolves to the chosen paths (empty if cancelled). */
@@ -61,5 +95,16 @@ export interface DeskCutApi {
     /** Opens a folder picker; resolves to the folder or null if cancelled. */
     pickWatchFolder(): Promise<string | null>;
     setWatchFolder(path: string | null): Promise<AppSettings>;
+  };
+  project: {
+    /** Makes a new project folder (Videos/DeskCut/<name>) and opens it. */
+    create(name: string, type: ProjectType): Promise<OpenedProject>;
+    /** Opens a project folder; without one, asks the user to pick it. Null if cancelled. */
+    open(folder?: string): Promise<OpenedProject | null>;
+    /** Writes project.json in a folder that was created or opened in this session. */
+    save(folder: string, project: Project): Promise<{ savedAt: string }>;
+    recent(): Promise<RecentProject[]>;
+    /** Asks the user where a missing file went. Resolves to the changes to apply, or null if cancelled. */
+    locateMedia(item: MediaItem): Promise<Partial<MediaItem> | null>;
   };
 }

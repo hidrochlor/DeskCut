@@ -6,7 +6,9 @@ import type { AspectRatio } from '@shared/types/project';
 import { Component } from '../core/Component';
 import { cx, h } from '../core/dom';
 import { icon, type IconName } from '../core/icons';
+import { shallowEqual } from '../core/Store';
 import type { AppContext } from '../state/AppContext';
+import type { SaveState } from '../state/AppState';
 import { anchorOf } from './anchor';
 import './BottomBar.css';
 
@@ -31,6 +33,11 @@ export class BottomBar extends Component {
   private readonly shapeButtons = new Map<AspectRatio, HTMLButtonElement>();
   private readonly toolButtons = new Map<ToolId, HTMLButtonElement>();
   private undoButton: HTMLButtonElement | null = null;
+  private readonly saveLabel = h('button', {
+    class: 'dc-bottombar__save',
+    attrs: { type: 'button' },
+    on: { click: () => void this.ctx.session.saveNow() },
+  });
   private redoButton: HTMLButtonElement | null = null;
 
   constructor(private readonly ctx: AppContext) {
@@ -82,7 +89,7 @@ export class BottomBar extends Component {
       h('div', { class: 'dc-bottombar__spacer' }),
       this.undoButton,
       this.redoButton,
-      h('span', { class: 'dc-label' }, 'Draft · not saved'),
+      this.saveLabel,
     );
   }
 
@@ -100,6 +107,13 @@ export class BottomBar extends Component {
       ),
     );
     this.own(this.ctx.store.subscribe(() => this.refreshTools()));
+    this.own(
+      this.ctx.store.select(
+        (s) => ({ save: s.session.save, folder: s.session.folder, error: s.session.saveError }),
+        ({ save, folder, error }) => this.showSave(save, folder, error),
+        shallowEqual,
+      ),
+    );
     this.refreshTools();
   }
 
@@ -129,6 +143,22 @@ export class BottomBar extends Component {
     );
     if (this.undoButton) this.undoButton.disabled = !lastDone;
     if (this.redoButton) this.redoButton.disabled = !nextRedo;
+  }
+
+  private showSave(save: SaveState, folder: string | null, error: string | null): void {
+    const [text, title] = !folder
+      ? ['DRAFT · NOT SAVED', 'This project only lives in this window.']
+      : save === 'saved'
+        ? ['SAVED', `Saved in ${folder}`]
+        : save === 'saving'
+          ? ['SAVING…', `Saving to ${folder}`]
+          : save === 'failed'
+            ? ["COULDN'T SAVE · RETRY", error ?? 'Saving failed.']
+            : ['EDITED', 'Saves by itself in a moment (Ctrl+S saves now).'];
+    this.saveLabel.textContent = text;
+    this.saveLabel.title = title;
+    this.saveLabel.dataset['state'] = folder ? save : 'draft';
+    this.saveLabel.disabled = !folder;
   }
 
   private describe(btn: HTMLButtonElement | null, text: string): void {

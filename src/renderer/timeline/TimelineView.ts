@@ -106,7 +106,13 @@ export class TimelineView extends Component {
 
     this.own(
       this.ctx.store.select(
-        (s) => [activeVersion(s.project), s.project.media, s.editor.zoom, s.editor.selectedClipIds],
+        (s) => [
+          activeVersion(s.project),
+          s.project.media,
+          s.editor.zoom,
+          s.editor.selectedClipIds,
+          s.session.missing,
+        ],
         () => this.draw(this.ctx.store.get()),
         shallowEqual,
       ),

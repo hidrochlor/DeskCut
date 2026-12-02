@@ -132,6 +132,7 @@ export class MediaPanel extends Component {
       thumb = img;
     }
 
+    const missing = state.session.missing.includes(item.id);
     let label = status.label;
     let tone: Tone = 'busy';
     if (status.state === 'failed') tone = 'bad';
@@ -147,7 +148,7 @@ export class MediaPanel extends Component {
       'li',
       {
         class: 'dc-media__row',
-        dataset: { media: item.id, status: status.state },
+        dataset: { media: item.id, status: missing ? 'missing' : status.state },
         attrs: { draggable: 'true', title: 'Drag onto the timeline, or double-click to add it at the end' },
         on: {
           dblclick: () => this.ctx.edit.addMedia(item.id),
@@ -164,7 +165,17 @@ export class MediaPanel extends Component {
         h('span', { class: 'dc-media__name' }, item.name ?? item.path),
         h('span', { class: 'dc-media__meta', attrs: { title: meta } }, describeMedia(item)),
       ),
-      h('span', { class: cx('dc-media__status', `dc-media__status--${tone}`) }, label),
+      missing
+        ? h(
+            'button',
+            {
+              class: 'dc-media__status dc-media__status--bad dc-media__find',
+              attrs: { type: 'button', title: `Not found at ${item.path}. Click to point to it.` },
+              on: { click: () => void this.ctx.session.locate(item.id) },
+            },
+            'Missing · find',
+          )
+        : h('span', { class: cx('dc-media__status', `dc-media__status--${tone}`) }, label),
     );
   }
 

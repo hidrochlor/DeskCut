@@ -59,6 +59,58 @@ export class MediaService {
     this.deps.queue.cancelAll();
   }
 
+  /**
+   * Switches to another project's files: forgets the previous project's imports (so the same
+   * file can be imported into the new project), lets the UI load these files, and remakes any
+   * thumbnail, waveform or editing copy that is no longer in the cache.
+   * `missing` are media ids whose original can't be found; they're left alone.
+   * Returns the items with paths to generated files that no longer exist removed.
+   */
+  useProject(items: readonly MediaItem[], missing: ReadonlySet<string> = new Set()): MediaItem[] {
+    this.deps.queue.cancelAll();
+    this.known.clear();
+    const { cache } = this.deps;
+    const checked = items.map((original) => {
+      const item: MediaItem = { ...original };
+      for (const key of ['thumbnailPath', 'waveformPath', 'proxyPath'] as const) {
+        const path = item[key];
+        if (path && !cache.existing(path)) delete item[key];
+      }
+      return item;
+    });
+    for (const item of checked) {
+      if (missing.has(item.id)) continue;
+      if (item.fingerprint) this.known.set(item.fingerprint, item);
+      this.deps.allowPath(item.path);
+    }
+    // After the caller has replied to the UI, so the UI knows these items before job events arrive.
+    setTimeout(() => {
+      for (const item of checked) if (!missing.has(item.id)) this.prepare(item);
+    }, 0);
+    return checked;
+  }
+
+  /**
+   * Points a media item at a file in a new place (after the user found a moved file).
+   * Keeps its fingerprint, so editing copies made earlier are still used.
+   */
+  async relink(item: MediaItem, path: string): Promise<Partial<MediaItem>> {
+    const full = resolve(path);
+    const kind = kindFromExtension(full);
+    const expected = item.kind === 'audio' ? 'audio' : item.kind === 'image' ? 'image' : 'video';
+    if (kind !== expected && !(expected === 'video' && kind === 'audio')) {
+      throw new Error(`That doesn't look like the same kind of file (expected ${expected}).`);
+    }
+    const st = await stat(full);
+    if (!st.isFile()) throw new Error('Not a file.');
+    const patch: Partial<MediaItem> = { path: full, name: fileNameOf(full), sizeBytes: st.size };
+    const updated: MediaItem = { ...item, ...patch };
+    if (updated.fingerprint) this.known.set(updated.fingerprint, updated);
+    this.deps.allowPath(full);
+    setTimeout(() => this.prepare(updated), 0);
+    return patch;
+  }
+
   private async importOne(path: string, source: ImportSource): Promise<MediaItem | null> {
     const guess = kindFromExtension(path);
     if (!guess) return this.skip(path, 'Not a supported file type.');

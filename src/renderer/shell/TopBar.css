@@ -23,6 +23,8 @@
   display: grid;
   place-items: center;
   flex: 0 0 auto;
+  border: none;
+  padding: 0;
   border-radius: 7px;
   background: var(--dc-color-accent);
   color: var(--dc-color-on-accent);
@@ -34,7 +36,22 @@
   background: var(--dc-color-border);
 }
 
+.dc-topbar__name-input {
+  -webkit-app-region: no-drag;
+  width: 280px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--dc-radius-md);
+  border: 1px solid var(--dc-color-accent);
+  background: var(--dc-color-sunken);
+  color: var(--dc-color-text);
+  font-family: var(--dc-font-display);
+  font-size: var(--dc-text-xl);
+  font-weight: 600;
+}
+
 .dc-topbar__name {
+  -webkit-app-region: no-drag;
   font-family: var(--dc-font-display);
   font-size: var(--dc-text-xl);
   font-weight: 600;

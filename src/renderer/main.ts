@@ -20,8 +20,10 @@ const api = window.deskcut;
 const ctx = createAppContext({ debug: import.meta.env.DEV, ...(api ? { api } : {}) });
 ctx.media.start();
 ctx.playback.start();
+ctx.session.start();
 startShortcuts(ctx);
 new Shell(ctx).mount(root);
+void ctx.session.showStartScreen();
 
 // Only inside Electron; the UI also runs in a plain browser for quick design checks.
 api?.app

@@ -1,13 +1,21 @@
 import { CommandError, type Command } from '@shared/commands/Command';
 import { execute, redo, undo, type ExecuteOptions } from '@shared/commands/history';
 import { SetAspect } from '@shared/commands/rowCommands';
-import type { AppInfo, AppSettings } from '@shared/ipc';
+import type { AppInfo, AppSettings, RecentProject } from '@shared/ipc';
 import { activeVersion } from '@shared/project/createProject';
 import { findClip, versionDuration } from '@shared/timeline/timeline';
 import type { PrepareJob } from '@shared/types/media';
-import type { AspectRatio, MediaItem } from '@shared/types/project';
+import type { AspectRatio, MediaItem, Project } from '@shared/types/project';
+import { emptyHistory } from '@shared/commands/history';
 import type { Store } from '../core/Store';
-import type { AiStatus, AppState, PanelAnchor, PanelId } from './AppState';
+import {
+  initialEditor,
+  type AiStatus,
+  type AppState,
+  type PanelAnchor,
+  type PanelId,
+  type SaveState,
+} from './AppState';
 
 const SKIPPED_KEPT = 5;
 export const CLIP_PANEL_ID = 'clip';
@@ -153,6 +161,79 @@ export class Actions {
       ...s,
       project: { ...s.project, activeVersionId: versionId },
     }));
+  }
+
+  /* Projects: open, save state, Start screen */
+
+  /** Shows a project in the editor, with fresh undo history and playhead. */
+  openProject(project: Project, folder: string | null, missing: readonly string[] = []): void {
+    this.store.update('session/open', (s) => ({
+      ...s,
+      project,
+      history: emptyHistory(),
+      editor: initialEditor(),
+      ui: { ...s.ui, openPanel: null, anchor: null },
+      media: { ...s.media, jobs: {}, skipped: [] },
+      session: {
+        ...s.session,
+        screen: 'editor',
+        folder,
+        save: folder ? 'saved' : 'unsaved',
+        saveError: null,
+        missing: [...missing],
+        pending: [],
+      },
+    }));
+  }
+
+  showStart(): void {
+    this.store.update('session/start', (s) => ({
+      ...s,
+      ui: { ...s.ui, openPanel: null, anchor: null },
+      editor: { ...s.editor, playing: false },
+      session: { ...s.session, screen: 'start' },
+    }));
+  }
+
+  setSaveState(save: SaveState, error: string | null = null): void {
+    this.store.update(
+      'session/save',
+      (s) =>
+        s.session.save === save && s.session.saveError === error
+          ? s
+          : { ...s, session: { ...s.session, save, saveError: error } },
+      { quiet: save === 'saving' || save === 'saved' },
+    );
+  }
+
+  setRecent(recent: RecentProject[]): void {
+    this.store.update('session/recent', (s) => ({ ...s, session: { ...s.session, recent } }));
+  }
+
+  addPending(paths: readonly string[]): void {
+    this.store.update('session/pending', (s) => ({
+      ...s,
+      session: { ...s.session, pending: [...new Set([...s.session.pending, ...paths])] },
+    }));
+  }
+
+  clearPending(): void {
+    this.store.update('session/pending-clear', (s) => ({ ...s, session: { ...s.session, pending: [] } }));
+  }
+
+  /** A missing file was found again. */
+  mediaFound(id: string, patch: Partial<MediaItem>): void {
+    this.mediaUpdated(id, patch);
+    this.store.update('session/found', (s) => ({
+      ...s,
+      session: { ...s.session, missing: s.session.missing.filter((m) => m !== id) },
+    }));
+  }
+
+  renameProject(name: string): void {
+    const clean = name.trim().slice(0, 120);
+    if (!clean) return;
+    this.store.update('project/rename', (s) => ({ ...s, project: { ...s.project, name: clean } }));
   }
 
   setAiStatus(status: AiStatus, clientName: string | null = null): void {

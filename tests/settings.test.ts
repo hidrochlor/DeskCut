@@ -9,7 +9,11 @@ const tempFile = (): string => join(mkdtempSync(join(tmpdir(), 'deskcut-settings
 
 describe('SettingsStore', () => {
   it('starts with defaults when there is no file', () => {
-    expect(new SettingsStore(tempFile()).get()).toEqual({ schemaVersion: 1, watchFolder: null });
+    expect(new SettingsStore(tempFile()).get()).toEqual({
+      schemaVersion: 1,
+      watchFolder: null,
+      recentProjects: [],
+    });
   });
 
   it('saves and reloads', () => {

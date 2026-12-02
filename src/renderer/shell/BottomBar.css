@@ -49,3 +49,22 @@
   width: 32px;
   color: var(--dc-color-text-muted);
 }
+
+.dc-bottombar__save {
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-family: var(--dc-font-mono);
+  font-size: var(--dc-text-sm);
+  letter-spacing: var(--dc-label-tracking);
+  color: var(--dc-color-text-muted);
+  white-space: nowrap;
+}
+
+.dc-bottombar__save:disabled {
+  cursor: default;
+}
+
+.dc-bottombar__save[data-state='failed'] {
+  color: var(--dc-color-red);
+}

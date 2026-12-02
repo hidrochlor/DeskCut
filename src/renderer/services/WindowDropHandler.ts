@@ -12,6 +12,8 @@ export class WindowDropHandler {
   constructor(
     private readonly actions: Actions,
     private readonly media: MediaBridge,
+    /** On the Start screen dropped files wait until the project is created. */
+    private readonly holdFiles: () => boolean = () => false,
   ) {}
 
   start(target: Window = window): void {
@@ -42,7 +44,9 @@ export class WindowDropHandler {
       this.depth = 0;
       this.actions.setDropActive(false);
       const files = Array.from(e.dataTransfer?.files ?? []);
-      if (files.length > 0) {
+      if (files.length > 0 && this.holdFiles()) {
+        this.actions.addPending(this.media.pathsOf(files));
+      } else if (files.length > 0) {
         this.actions.openPanel('media');
         void this.media.importFiles(files).catch((error: unknown) => console.error('Import failed', error));
       }

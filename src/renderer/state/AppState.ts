@@ -1,5 +1,5 @@
 import { emptyHistory, type HistoryState } from '@shared/commands/history';
-import type { AppInfo, AppSettings } from '@shared/ipc';
+import type { AppInfo, AppSettings, RecentProject } from '@shared/ipc';
 import type { MediaJobs } from '@shared/media/mediaStatus';
 import { createProject } from '@shared/project/createProject';
 import type { Project } from '@shared/types/project';
@@ -64,12 +64,33 @@ export interface EditorState {
 
 export const DEFAULT_ZOOM = 40;
 
+export type Screen = 'start' | 'editor';
+
+/** unsaved = changes not written yet · saving · saved · failed = the last write went wrong */
+export type SaveState = 'unsaved' | 'saving' | 'saved' | 'failed';
+
+/** Which project is open and whether it's saved. */
+export interface SessionState {
+  screen: Screen;
+  /** The project's folder on disk; null when it isn't saved anywhere (browser preview, tests). */
+  folder: string | null;
+  save: SaveState;
+  saveError: string | null;
+  /** Media ids whose original files couldn't be found. */
+  missing: string[];
+  /** Start screen list, newest first. */
+  recent: RecentProject[];
+  /** Files picked or dropped on the Start screen; imported once the project exists. */
+  pending: string[];
+}
+
 export interface AppState {
   ui: UiState;
   ai: AiState;
   project: Project;
   editor: EditorState;
   history: HistoryState;
+  session: SessionState;
   media: MediaState;
   settings: AppSettings | null;
   appInfo: AppInfo | null;
@@ -80,18 +101,31 @@ export function createInitialState(): AppState {
     ui: { openPanel: null, anchor: null, dropActive: false },
     ai: { status: 'disconnected', clientName: null, unread: 0 },
     project: createProject('Untitled project'),
-    editor: {
-      playheadSec: 0,
-      playing: false,
-      rate: 1,
-      muted: false,
-      zoom: DEFAULT_ZOOM,
-      selectedClipIds: [],
-      notice: null,
-    },
+    editor: initialEditor(),
     history: emptyHistory(),
+    session: {
+      screen: 'editor',
+      folder: null,
+      save: 'unsaved',
+      saveError: null,
+      missing: [],
+      recent: [],
+      pending: [],
+    },
     media: { available: false, jobs: {}, skipped: [] },
     settings: null,
     appInfo: null,
+  };
+}
+
+export function initialEditor(): EditorState {
+  return {
+    playheadSec: 0,
+    playing: false,
+    rate: 1,
+    muted: false,
+    zoom: DEFAULT_ZOOM,
+    selectedClipIds: [],
+    notice: null,
   };
 }

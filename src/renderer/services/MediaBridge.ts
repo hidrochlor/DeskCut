@@ -53,9 +53,18 @@ export class MediaBridge {
   }
 
   async importFiles(files: readonly File[]): Promise<void> {
-    if (!this.api) return;
-    const paths = files.map((f) => this.api?.media.pathForFile(f) ?? '').filter(Boolean);
-    if (paths.length > 0) await this.api.media.import(paths);
+    const paths = this.pathsOf(files);
+    if (this.api && paths.length > 0) await this.api.media.import(paths);
+  }
+
+  /** Paths of dropped files (empty outside the app). */
+  pathsOf(files: readonly File[]): string[] {
+    return files.map((f) => this.api?.media.pathForFile(f) ?? '').filter(Boolean);
+  }
+
+  /** File picker only, no import (the Start screen imports once the project exists). */
+  async pickFiles(): Promise<string[]> {
+    return this.api ? this.api.media.pickFiles() : [];
   }
 
   async chooseWatchFolder(): Promise<void> {

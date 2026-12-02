@@ -6,13 +6,22 @@ import {
   type AppSettings,
   type DeskCutApi,
   type MediaEvent,
+  type OpenedProject,
+  type RecentProject,
 } from '@shared/ipc';
+import type { MediaItem } from '@shared/types/project';
 
 /** The only door between the UI and the rest of the computer. Keep it small and typed. */
 const api: DeskCutApi = {
   apiVersion: API_VERSION,
   app: {
     getInfo: () => ipcRenderer.invoke(IpcChannel.appInfo) as Promise<AppInfo>,
+    onBeforeClose: (listener) => {
+      const handler = (): void => listener();
+      ipcRenderer.on(IpcChannel.appBeforeClose, handler);
+      return () => ipcRenderer.removeListener(IpcChannel.appBeforeClose, handler);
+    },
+    readyToClose: () => ipcRenderer.send(IpcChannel.appReadyToClose),
   },
   media: {
     pickFiles: () => ipcRenderer.invoke(IpcChannel.mediaPick) as Promise<string[]>,
@@ -29,6 +38,17 @@ const api: DeskCutApi = {
     pickWatchFolder: () => ipcRenderer.invoke(IpcChannel.settingsPickWatchFolder) as Promise<string | null>,
     setWatchFolder: (path) =>
       ipcRenderer.invoke(IpcChannel.settingsSetWatchFolder, path) as Promise<AppSettings>,
+  },
+  project: {
+    create: (name, type) =>
+      ipcRenderer.invoke(IpcChannel.projectCreate, name, type) as Promise<OpenedProject>,
+    open: (folder) =>
+      ipcRenderer.invoke(IpcChannel.projectOpen, folder ?? null) as Promise<OpenedProject | null>,
+    save: (folder, project) =>
+      ipcRenderer.invoke(IpcChannel.projectSave, folder, project) as Promise<{ savedAt: string }>,
+    recent: () => ipcRenderer.invoke(IpcChannel.projectRecent) as Promise<RecentProject[]>,
+    locateMedia: (item) =>
+      ipcRenderer.invoke(IpcChannel.projectLocateMedia, item) as Promise<Partial<MediaItem> | null>,
   },
 };
 

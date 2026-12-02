@@ -21,6 +21,12 @@ export const SHORTCUTS: readonly Shortcut[] = [
     run: (c) => c.playback.toggle(),
   },
   {
+    keys: 'Ctrl+S',
+    description: 'Save now (saving also happens by itself)',
+    matches: (e) => ctrl(e) && !e.shiftKey && e.key.toLowerCase() === 's',
+    run: (c) => void c.session.saveNow(),
+  },
+  {
     keys: 'S',
     description: 'Split at playhead',
     matches: (e) => e.key.toLowerCase() === 's' && !ctrl(e),
@@ -93,6 +99,8 @@ function isTyping(target: EventTarget | null): boolean {
 export function startShortcuts(ctx: AppContext, target: Window = window): () => void {
   const onKey = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || isTyping(event.target)) return;
+    // Editing keys only work in the editor, not on the Start screen.
+    if (ctx.store.get().session.screen !== 'editor') return;
     // A focused button handles Space/Enter itself.
     if ((event.code === 'Space' || event.key === ' ') && event.target instanceof HTMLButtonElement) return;
     const shortcut = SHORTCUTS.find((s) => s.matches(event));

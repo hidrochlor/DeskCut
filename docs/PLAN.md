@@ -56,11 +56,13 @@ Each phase ends with something you can open and use. Don't start the next phase 
 
 **Known limits:** volume above 100% needs the audio mixer (P3/P8); sound files the browser engine can't play (e.g. `.wma`) play silent in preview until audio editing copies exist.
 
-### P2b — Save & open projects
+### P2b — Save & open projects ✅
 
-- Save to a project folder (`project.json`), Ctrl+S, autosave every few seconds after a change, "Draft · not saved" becomes "Saved".
-- Open recent projects; files that moved are found again by their fingerprint, or the user points to them.
-- Schema version + migrations already exist (`runMigrations`); this phase adds the file I/O and the start screen list.
+- Start screen (screen 1): name, what you're making, files to bring in, auto-import folder, Create & connect AI / Create without AI, Recent projects, Open another project.
+- Each project is a folder in `Videos/DeskCut/<name>/` with `project.json` (previous version kept as `project.json.bak`). Original media stays where it is.
+- Saves by itself about a second after each change; Ctrl+S saves at once; closing the window waits for the last save. Bottom bar shows SAVED / SAVING… / EDITED / COULDN'T SAVE · RETRY.
+- Opening: files that moved are found next to the project or in the watched folder; the rest show as "Missing · find" in Media and striped red on the timeline. Thumbnails and editing copies missing from the cache are made again.
+- Logo in the top bar goes back to the Start screen; double-click the project name to rename it.
 
 **Done when:** you close DeskCut mid-edit, reopen it, and continue exactly where you were.
 

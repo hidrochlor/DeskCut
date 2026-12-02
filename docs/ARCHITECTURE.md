@@ -50,7 +50,8 @@ deskcut/
       media/                 MediaService (import + prepare), probe, ffmpegArgs, PeakAccumulator, MediaCache
       jobs/JobQueue.ts       one heavy job at a time, by priority
       folders/               FolderWatcher, StableFileWaiter (waits until a recording finishes saving)
-      settings/              SettingsStore (versioned JSON in the app data folder)
+      settings/              SettingsStore (versioned JSON in the app data folder; also the Recent list)
+      projects/              ProjectService (create/open/save), projectFiles (safe names, atomic writes, moved files)
       protocol/              deskcut-media:// serves only imported and generated files to the UI
       ipc/registerIpc.ts     every request the UI can make, inputs checked
       ExportService.ts, FilterGraphBuilder.ts, BridgeServer.ts, ProposalService.ts   (later phases)
@@ -65,7 +66,7 @@ deskcut/
       panels/                FloatingPanel, PanelManager, panel registry, one file per panel body
       preview/PreviewEngine.ts   plays the timeline in the frame; follows the playhead
       timeline/              TimelineView (ruler, rows, clips, drag/trim/drop), waveforms
-      services/              Playback (master clock), Shortcuts, MediaBridge, WindowDropHandler
+      services/              Playback (master clock), ProjectSession (autosave, open, create), Shortcuts, MediaBridge, WindowDropHandler
       state/EditOps.ts       everyday edits that pick rows/clips before running a Command
     mcp-bridge/
       index.ts               MCP server: tools + resources, forwards to BridgeServer
@@ -123,6 +124,12 @@ Undo stores the versions before and after each step (`shared/commands/history.ts
 - An AI proposal is a list of Commands. Applying it pushes one bundle, so one undo removes the whole proposal.
 - The `Validator` (P4) checks AI edits before they become Commands: does the clip exist, is the time inside the video, is the transition type in `capabilities.ts`?
 - History keeps the last 200 steps and is not saved with the project.
+
+## Projects and saving
+
+A project is a folder (`Videos/DeskCut/<name>/project.json`). The renderer owns the open project in the store; `ProjectSession` writes it through `project.save` about a second after each change (writes never overlap), on Ctrl+S, and before the window closes (main asks with `app:before-close` and waits up to 4 s for `app:ready-to-close`). Main writes `project.json` atomically (temporary file, then rename) and keeps the previous file as `project.json.bak`. Main only writes into folders it created or opened in this session.
+
+Opening a project calls `MediaService.useProject`: it forgets the previous project's imports, allows the new project's files in the media protocol, drops cache paths that no longer exist and queues their preparation again. Files not found at their path are looked for next to the project and in the watched folder (same name and size); the rest are reported as missing and can be pointed to from the Media panel (`project.locateMedia`).
 
 ## Playback
 
