@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DeskCutApi, OpenedProject } from '@shared/ipc';
+import type { AppSettings, DeskCutApi, OpenedProject } from '@shared/ipc';
 import { createProject } from '@shared/project/createProject';
 import type { Project } from '@shared/types/project';
 import { startShortcuts } from '@renderer/services/Shortcuts';
@@ -8,6 +8,11 @@ import { createAppContext, type AppContext } from '@renderer/state/AppContext';
 import { MEDIA } from './helpers/project';
 
 function fakeApi() {
+  const settings: AppSettings = {
+    schemaVersion: 1,
+    watchFolder: null,
+    projectsFolder: 'C:\\Videos\\DeskCut',
+  };
   let beforeClose: (() => void) | null = null;
   const saved: Project[] = [];
   const api = {
@@ -27,9 +32,14 @@ function fakeApi() {
       onEvent: () => () => undefined,
     },
     settings: {
-      get: async () => ({ schemaVersion: 1 as const, watchFolder: null }),
+      get: async (): Promise<AppSettings> => ({ ...settings }),
       pickWatchFolder: async () => null,
-      setWatchFolder: async () => ({ schemaVersion: 1 as const, watchFolder: null }),
+      setWatchFolder: async () => ({ ...settings }),
+      pickProjectsFolder: vi.fn(async (): Promise<string | null> => 'D:\\Edits'),
+      setProjectsFolder: vi.fn(async (path: string | null): Promise<AppSettings> => {
+        settings.projectsFolder = path ?? 'C:\\Videos\\DeskCut';
+        return { ...settings };
+      }),
     },
     project: {
       create: vi.fn(async (name: string, type: Project['type']): Promise<OpenedProject> => ({
@@ -227,5 +237,33 @@ describe('opening', () => {
     await flush();
     expect(fake.saved).toHaveLength(1);
     expect(ctx.store.get().session.screen).toBe('start');
+  });
+});
+
+describe('Settings', () => {
+  it('on the Start screen opens at Import & folders and changes the projects folder', async () => {
+    q<HTMLButtonElement>('.dc-start__gear')!.click();
+    expect(q('.dc-settings__title')?.textContent).toBe('Import & folders');
+    expect(all('.dc-settings__nav-item').map((b) => b.textContent)).not.toContain('This project');
+    await vi.waitFor(() => expect(q('.dc-settings__path')?.textContent).toBe('C:\\Videos\\DeskCut'));
+    all('.dc-settings__btn')
+      .find((b) => b.textContent === 'Change')!
+      .click();
+    await vi.waitFor(() => expect(q('.dc-settings__path')?.textContent).toBe('D:\\Edits'));
+    expect(fake.api.settings.setProjectsFolder).toHaveBeenCalledWith('D:\\Edits');
+  });
+
+  it('in the editor shows this project and changes its resolution and frame rate', async () => {
+    await ctx.session.create('Ep. 12', 'talking');
+    ctx.actions.openPanel('settings');
+    expect(q('.dc-settings__title')?.textContent).toBe('This project');
+    const res = q<HTMLSelectElement>('#dc-set-res')!;
+    res.value = '2560x1440';
+    res.dispatchEvent(new Event('change'));
+    const fps = q<HTMLSelectElement>('#dc-set-fps')!;
+    fps.value = '60';
+    fps.dispatchEvent(new Event('change'));
+    expect(ctx.store.get().project.settings).toMatchObject({ width: 2560, height: 1440, fps: 60 });
+    expect(q('.dc-settings__saved')?.textContent).toBe('SAVED IN · C:\\Videos\\DeskCut\\Ep. 12');
   });
 });

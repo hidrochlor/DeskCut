@@ -90,7 +90,9 @@ void app.whenReady().then(() => {
   const userData = app.getPath('userData');
   const cache = new MediaCache(join(userData, 'media-cache'));
   const access = new MediaAccess(cache);
-  const settings = new SettingsStore(join(userData, 'settings.json'));
+  const settings = new SettingsStore(join(userData, 'settings.json'), {
+    projectsFolder: join(app.getPath('videos'), 'DeskCut'),
+  });
   const media = new MediaService({
     ffmpeg: new FfmpegLocator().locate(),
     cache,
@@ -100,7 +102,11 @@ void app.whenReady().then(() => {
   });
   const watcher = new FolderWatcher((path) => void media.importPaths([path], 'watch'));
 
-  const projects = new ProjectService({ root: join(app.getPath('desktop'), 'DeskCut'), media, settings });
+  const projects = new ProjectService({
+    root: () => settings.get().projectsFolder ?? join(app.getPath('videos'), 'DeskCut'),
+    media,
+    settings,
+  });
 
   handleMediaProtocol(access);
   registerIpc({ media, settings, watcher, projects });

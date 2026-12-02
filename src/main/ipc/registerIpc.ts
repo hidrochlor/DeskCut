@@ -80,6 +80,23 @@ export function registerIpc({ media, settings, watcher, projects }: IpcDeps): vo
     return next;
   });
 
+  ipcMain.handle(IpcChannel.settingsPickProjectsFolder, async (event): Promise<string | null> => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const options = {
+      properties: ['openDirectory', 'createDirectory'] as Array<'openDirectory' | 'createDirectory'>,
+      title: 'Folder for new DeskCut projects',
+      defaultPath: settings.get().projectsFolder,
+    };
+    const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+    return result.canceled ? null : (result.filePaths[0] ?? null);
+  });
+
+  ipcMain.handle(IpcChannel.settingsSetProjectsFolder, (_event, folder: unknown): AppSettings => {
+    if (folder !== null && typeof folder !== 'string')
+      throw new Error('Projects folder must be a path or null.');
+    return settings.update({ projectsFolder: folder });
+  });
+
   ipcMain.handle(IpcChannel.projectCreate, (_event, name: unknown, type: unknown): OpenedProject => {
     if (typeof name !== 'string' || name.length > 200) throw new Error('Project name must be text.');
     const kind = PROJECT_TYPES.includes(type as ProjectType) ? (type as ProjectType) : 'other';

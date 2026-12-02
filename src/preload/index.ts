@@ -38,6 +38,10 @@ const api: DeskCutApi = {
     pickWatchFolder: () => ipcRenderer.invoke(IpcChannel.settingsPickWatchFolder) as Promise<string | null>,
     setWatchFolder: (path) =>
       ipcRenderer.invoke(IpcChannel.settingsSetWatchFolder, path) as Promise<AppSettings>,
+    pickProjectsFolder: () =>
+      ipcRenderer.invoke(IpcChannel.settingsPickProjectsFolder) as Promise<string | null>,
+    setProjectsFolder: (path) =>
+      ipcRenderer.invoke(IpcChannel.settingsSetProjectsFolder, path) as Promise<AppSettings>,
   },
   project: {
     create: (name, type) =>

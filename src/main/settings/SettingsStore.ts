@@ -20,10 +20,18 @@ export function defaultSettings(): AppSettings {
 }
 
 /** App-wide settings in one JSON file. Unknown fields from newer versions are kept on save. */
+export interface SettingsDefaults {
+  /** Used while the user hasn't picked a projects folder. */
+  projectsFolder: string;
+}
+
 export class SettingsStore {
   private data: Record<string, unknown>;
 
-  constructor(private readonly file: string) {
+  constructor(
+    private readonly file: string,
+    private readonly defaults: SettingsDefaults = { projectsFolder: 'DeskCut' },
+  ) {
     this.data = this.read();
   }
 
@@ -33,10 +41,19 @@ export class SettingsStore {
       schemaVersion: SETTINGS_SCHEMA_VERSION,
       watchFolder,
       recentProjects: parseRecent(this.data['recentProjects']),
+      projectsFolder:
+        typeof this.data['projectsFolder'] === 'string' && this.data['projectsFolder']
+          ? this.data['projectsFolder']
+          : this.defaults.projectsFolder,
     };
   }
 
-  update(patch: Partial<Omit<AppSettings, 'schemaVersion'>>): AppSettings {
+  /** `projectsFolder: null` goes back to the default. */
+  update(
+    patch: Partial<Omit<AppSettings, 'schemaVersion' | 'projectsFolder'>> & {
+      projectsFolder?: string | null;
+    },
+  ): AppSettings {
     this.data = { ...this.data, ...patch, schemaVersion: SETTINGS_SCHEMA_VERSION };
     this.write();
     return this.get();

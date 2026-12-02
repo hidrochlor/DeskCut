@@ -11,5 +11,3 @@ Thumbs.db
 *.bundle
 _to_delete/
 
-# DeskCut projects saved into this folder (Desktop/DeskCut) while developing here
-/*/project.json*

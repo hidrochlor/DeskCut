@@ -17,8 +17,8 @@ import {
 import { addRecent } from './recentProjects';
 
 export interface ProjectServiceDeps {
-  /** Where new projects go: Desktop/DeskCut. */
-  root: string;
+  /** Where new projects go (the projects folder from settings). */
+  root: () => string;
   media: MediaService;
   settings: SettingsStore;
 }
@@ -34,7 +34,7 @@ export class ProjectService {
   constructor(private readonly deps: ProjectServiceDeps) {}
 
   create(name: string, type: ProjectType): OpenedProject {
-    const folder = uniqueFolder(this.deps.root, name.trim() || 'Untitled project');
+    const folder = uniqueFolder(this.deps.root(), name.trim() || 'Untitled project');
     const project = createProject(name.trim() || 'Untitled project', type);
     writeProjectFile(folder, project);
     this.writable.add(resolve(folder));

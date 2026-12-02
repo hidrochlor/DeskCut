@@ -5,7 +5,7 @@ import type { AppInfo, AppSettings, RecentProject } from '@shared/ipc';
 import { activeVersion } from '@shared/project/createProject';
 import { findClip, versionDuration } from '@shared/timeline/timeline';
 import type { PrepareJob } from '@shared/types/media';
-import type { AspectRatio, MediaItem, Project } from '@shared/types/project';
+import type { AspectRatio, MediaItem, Project, ProjectSettings, ProjectType } from '@shared/types/project';
 import { emptyHistory } from '@shared/commands/history';
 import type { Store } from '../core/Store';
 import {
@@ -234,6 +234,18 @@ export class Actions {
     const clean = name.trim().slice(0, 120);
     if (!clean) return;
     this.store.update('project/rename', (s) => ({ ...s, project: { ...s.project, name: clean } }));
+  }
+
+  setProjectType(type: ProjectType): void {
+    this.store.update('project/type', (s) => ({ ...s, project: { ...s.project, type } }));
+  }
+
+  /** Resolution and frame rate used for export. */
+  setProjectSettings(patch: Partial<ProjectSettings>): void {
+    this.store.update('project/settings', (s) => ({
+      ...s,
+      project: { ...s.project, settings: { ...s.project.settings, ...patch } },
+    }));
   }
 
   setAiStatus(status: AiStatus, clientName: string | null = null): void {

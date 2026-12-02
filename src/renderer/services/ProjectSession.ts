@@ -123,6 +123,18 @@ export class ProjectSession {
     return this.chain;
   }
 
+  /** Picks where new projects are made. */
+  async chooseProjectsFolder(): Promise<void> {
+    if (!this.api?.settings.pickProjectsFolder) return;
+    const folder = await this.api.settings.pickProjectsFolder();
+    if (folder) this.actions.setSettings(await this.api.settings.setProjectsFolder(folder));
+  }
+
+  async resetProjectsFolder(): Promise<void> {
+    if (!this.api?.settings.setProjectsFolder) return;
+    this.actions.setSettings(await this.api.settings.setProjectsFolder(null));
+  }
+
   /** Asks where a missing file went and points the project at it. */
   async locate(mediaId: string): Promise<void> {
     const item = this.store.get().project.media.find((m) => m.id === mediaId);

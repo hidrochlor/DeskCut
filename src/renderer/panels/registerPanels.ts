@@ -3,6 +3,7 @@ import { ClipPanel } from './bodies/ClipPanel';
 import { LayersPanel } from './bodies/LayersPanel';
 import { MediaPanel, mediaHeaderActions } from './bodies/MediaPanel';
 import { PlaceholderBody } from './bodies/PlaceholderBody';
+import { SettingsPanel } from './bodies/SettingsPanel';
 import type { PanelRegistry } from './PanelRegistry';
 
 /**
@@ -86,8 +87,8 @@ export function registerPanels(registry: PanelRegistry): void {
     tone: 'muted',
     placement: 'dialog',
     width: 1080,
-    createBody: () =>
-      new PlaceholderBody('This project, plus brand kit, editing rules, AI connection and defaults.', 'P6'),
+    frameless: true,
+    createBody: (ctx) => new SettingsPanel(ctx),
   });
   registry.register({
     id: 'connect',

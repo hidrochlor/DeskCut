@@ -59,7 +59,7 @@ Each phase ends with something you can open and use. Don't start the next phase 
 ### P2b — Save & open projects ✅
 
 - Start screen (screen 1): name, what you're making, files to bring in, auto-import folder, Create & connect AI / Create without AI, Recent projects, Open another project.
-- Each project is a folder in `Desktop/DeskCut/<name>/` with `project.json` (previous version kept as `project.json.bak`). Original media stays where it is.
+- Each project is a folder inside the projects folder (Settings → Import & folders; default `Videos/DeskCut`) with `project.json` (previous version kept as `project.json.bak`). Original media stays where it is.
 - Saves by itself about a second after each change; Ctrl+S saves at once; closing the window waits for the last save. Bottom bar shows SAVED / SAVING… / EDITED / COULDN'T SAVE · RETRY.
 - Opening: files that moved are found next to the project or in the watched folder; the rest show as "Missing · find" in Media and striped red on the timeline. Thumbnails and editing copies missing from the cache are made again.
 - Logo in the top bar goes back to the Start screen; double-click the project name to rename it.

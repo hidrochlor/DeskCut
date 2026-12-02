@@ -19,6 +19,8 @@ export const IpcChannel = {
   settingsGet: 'settings:get',
   settingsPickWatchFolder: 'settings:pick-watch-folder',
   settingsSetWatchFolder: 'settings:set-watch-folder',
+  settingsPickProjectsFolder: 'settings:pick-projects-folder',
+  settingsSetProjectsFolder: 'settings:set-projects-folder',
   projectCreate: 'project:create',
   projectOpen: 'project:open',
   projectSave: 'project:save',
@@ -41,6 +43,8 @@ export interface AppSettings {
   watchFolder: string | null;
   /** Added in v3 (optional, so older settings files still load). Newest first. */
   recentProjects?: RecentProject[];
+  /** Where new projects are made (each gets its own folder inside). Always filled in by the app. */
+  projectsFolder?: string;
 }
 
 /** One entry in the Start screen's Recent list. */
@@ -95,9 +99,13 @@ export interface DeskCutApi {
     /** Opens a folder picker; resolves to the folder or null if cancelled. */
     pickWatchFolder(): Promise<string | null>;
     setWatchFolder(path: string | null): Promise<AppSettings>;
+    /** Folder picker for where new projects go; null if cancelled. */
+    pickProjectsFolder(): Promise<string | null>;
+    /** null goes back to the default (Videos/DeskCut). */
+    setProjectsFolder(path: string | null): Promise<AppSettings>;
   };
   project: {
-    /** Makes a new project folder (Desktop/DeskCut/<name>) and opens it. */
+    /** Makes a new project folder inside the projects folder (see settings) and opens it. */
     create(name: string, type: ProjectType): Promise<OpenedProject>;
     /** Opens a project folder; without one, asks the user to pick it. Null if cancelled. */
     open(folder?: string): Promise<OpenedProject | null>;

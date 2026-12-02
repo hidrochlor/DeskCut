@@ -27,6 +27,8 @@ function fakeApi() {
       get: async () => settings,
       pickWatchFolder: async () => 'D:\\Recordings',
       setWatchFolder: async (path) => (settings = { ...settings, watchFolder: path }),
+      pickProjectsFolder: async () => 'D:\\Edits',
+      setProjectsFolder: async (path) => (settings = { ...settings, projectsFolder: path ?? 'V:\\DeskCut' }),
     },
     project: {
       create: vi.fn(),

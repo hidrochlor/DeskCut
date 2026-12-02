@@ -13,7 +13,18 @@ describe('SettingsStore', () => {
       schemaVersion: 1,
       watchFolder: null,
       recentProjects: [],
+      projectsFolder: 'DeskCut',
     });
+  });
+
+  it('uses the default projects folder until one is picked, and can go back to it', () => {
+    const file = tempFile();
+    const store = new SettingsStore(file, { projectsFolder: 'C:\\Users\\me\\Videos\\DeskCut' });
+    expect(store.get().projectsFolder).toBe('C:\\Users\\me\\Videos\\DeskCut');
+    store.update({ projectsFolder: 'D:\\Edits' });
+    expect(new SettingsStore(file).get().projectsFolder).toBe('D:\\Edits');
+    store.update({ projectsFolder: null });
+    expect(store.get().projectsFolder).toBe('C:\\Users\\me\\Videos\\DeskCut');
   });
 
   it('saves and reloads', () => {

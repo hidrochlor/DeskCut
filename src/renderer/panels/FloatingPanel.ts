@@ -41,14 +41,16 @@ export class FloatingPanel extends Component {
         dataset: { panel: def.id },
         style: def.width ? { '--dc-panel-width': `${def.width}px` } : {},
       },
-      h(
-        'header',
-        { class: cx('dc-panel__header', def.divider === false && 'dc-panel__header--plain') },
-        h('span', { class: cx('dc-panel__dot', `dc-panel__dot--${def.tone}`) }),
-        h('span', { class: 'dc-panel__title' }, def.title),
-        ...(def.createHeaderActions?.(this.ctx) ?? []),
-        this.closeButton,
-      ),
+      def.frameless
+        ? null
+        : h(
+            'header',
+            { class: cx('dc-panel__header', def.divider === false && 'dc-panel__header--plain') },
+            h('span', { class: cx('dc-panel__dot', `dc-panel__dot--${def.tone}`) }),
+            h('span', { class: 'dc-panel__title' }, def.title),
+            ...(def.createHeaderActions?.(this.ctx) ?? []),
+            this.closeButton,
+          ),
       body,
     );
     this.child(def.createBody(this.ctx), body);
@@ -64,7 +66,10 @@ export class FloatingPanel extends Component {
   }
 
   focus(): void {
-    this.closeButton?.focus();
+    const target = this.definition.frameless
+      ? this.card?.querySelector<HTMLElement>('button, input, select')
+      : this.closeButton;
+    target?.focus();
   }
 
   /** For "near" panels: places the card above the anchor, inside the host. */

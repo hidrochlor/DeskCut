@@ -109,7 +109,7 @@ describe('ProjectService', () => {
   it('creates a project folder in the root and lists it as recent', () => {
     const root = tempDir();
     const store = settings();
-    const service = new ProjectService({ root, media: fakeMedia(), settings: store });
+    const service = new ProjectService({ root: () => root, media: fakeMedia(), settings: store });
     const opened = service.create('Ep: 12', 'gaming');
     expect(opened.folder).toBe(join(root, 'Ep 12'));
     expect(readProjectFile(opened.folder).type).toBe('gaming');
@@ -117,7 +117,7 @@ describe('ProjectService', () => {
   });
 
   it('only saves into folders it created or opened', () => {
-    const service = new ProjectService({ root: tempDir(), media: fakeMedia(), settings: settings() });
+    const service = new ProjectService({ root: () => tempDir(), media: fakeMedia(), settings: settings() });
     const { folder, project } = service.create('A', 'other');
     expect(() => service.save(folder, { ...project, name: 'B' })).not.toThrow();
     expect(readProjectFile(folder).name).toBe('B');
@@ -136,7 +136,7 @@ describe('ProjectService', () => {
       emit: (_e: MediaEvent) => undefined,
       allowPath: (p) => allowed.push(p),
     });
-    const first = new ProjectService({ root, media, settings: store });
+    const first = new ProjectService({ root: () => root, media, settings: store });
     const { folder, project } = first.create('Trip', 'event');
     // One file now sits next to the project; the other is gone.
     writeFileSync(join(folder, 'beach.mp4'), 'xx');
@@ -151,7 +151,7 @@ describe('ProjectService', () => {
     const lost: MediaItem = { id: 'm2', kind: 'audio', path: 'Z:\\gone\\song.mp3', name: 'song.mp3' };
     first.save(folder, { ...project, media: [moved, lost] });
 
-    const again = new ProjectService({ root, media, settings: store });
+    const again = new ProjectService({ root: () => root, media, settings: store });
     const opened = again.open(join(folder, 'project.json'));
     expect(opened.missing).toEqual(['m2']);
     const relinked = opened.project.media.find((m) => m.id === 'm1')!;
