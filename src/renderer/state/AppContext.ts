@@ -32,6 +32,8 @@ export interface AppContext {
   text: TextImages;
   speech: SpeechBridge;
   versions: VersionOps;
+  /** The main-process API (absent in a plain browser and some tests). */
+  api?: DeskCutApi;
 }
 
 export interface AppContextOptions {
@@ -72,5 +74,6 @@ export function createAppContext(options: AppContextOptions = {}): AppContext {
     text,
     speech: new SpeechBridge(store, actions, options.api),
     versions: new VersionOps(store, actions, options.api),
+    ...(options.api ? { api: options.api } : {}),
   };
 }

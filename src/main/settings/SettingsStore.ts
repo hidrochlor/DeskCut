@@ -6,7 +6,7 @@ import { isRecord, runMigrations, type Migration } from '@shared/schema/migratio
 import { parseRecent } from '../projects/recentProjects';
 import { parseKit } from '@shared/style/brandKit';
 import { isSpeechLanguage } from '@shared/speech/transcript';
-import type { SpeechSettings } from '@shared/ipc';
+import type { ExportDefaults, SpeechSettings } from '@shared/ipc';
 
 export const SETTINGS_SCHEMA_VERSION = 1;
 
@@ -51,6 +51,7 @@ export class SettingsStore {
           : this.defaults.projectsFolder,
       brandKit: parseKit(this.data['brandKit']),
       speech: parseSpeech(this.data['speech']),
+      exportDefaults: parseExportDefaults(this.data['exportDefaults']),
     };
   }
 
@@ -117,4 +118,11 @@ export function parseSpeech(raw: unknown): SpeechSettings {
     model: r['model'] === 'small' ? 'small' : 'base',
     language: isSpeechLanguage(r['language']) ? r['language'] : 'auto',
   };
+}
+
+/** What the Export panel starts with; unknown values fall back to 1080p with Quick Sync. */
+export function parseExportDefaults(raw: unknown): ExportDefaults {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const quality = r['quality'] === '720p' || r['quality'] === 'original' ? r['quality'] : '1080p';
+  return { quality, hardware: r['hardware'] !== false };
 }

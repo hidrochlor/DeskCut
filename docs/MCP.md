@@ -65,6 +65,12 @@ Versions (P7, built):
 - edits in 9:16 versions: `set_layout {layout: camera-top | no-camera | split}`, `set_focus {clip, x? | keys [{at, x}]}` (where the crop looks; keys use timeline times and make it move)
 - get_project lists each version's shape, layout and what it was made from; get_timeline shows each strip picture's strip and crop
 
+Transitions, sound and look (P8):
+
+- `check_motion(motion)` → tries a motion (a transition you build yourself) and says what is wrong; nothing changes
+- edits: `add_transition {row, at, type | motion, duration?}`, `set_sound {clip, volume?, fadeIn?, fadeOut?, duck?, denoise?}`, `set_look {clip, look?, crop?}` (picture rows only; no crop on Short strips, use `set_focus` there)
+- get_timeline shows each clip's fades, ducking, noise clean-up, look and trimmed edges; `deskcut://capabilities` lists the ranges
+
 Export:
 
 - `export(version, preset)` — asks for confirmation in the app first

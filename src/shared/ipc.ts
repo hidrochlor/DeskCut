@@ -11,6 +11,7 @@
  *   v7  speech.* (local speech-to-text), settings.speech / setSpeech
  *   v8  project.rename / project.remove (Recent list on the Start screen)
  *   v9  media.actionTrack (where the action is, for vertical crops)
+ *   v10 settings.exportDefaults / setExportDefaults
  */
 import type { PrepareJob } from './types/media';
 import type { AspectRatio, MediaItem, Project, ProjectType } from './types/project';
@@ -19,7 +20,7 @@ import type { SpeechModel, Transcript } from './speech/transcript';
 import type { ActionTrack } from './versions/action';
 import type { Proposal } from './types/proposals';
 
-export const API_VERSION = 9;
+export const API_VERSION = 10;
 
 export const IpcChannel = {
   appInfo: 'app:info',
@@ -34,6 +35,7 @@ export const IpcChannel = {
   settingsSetBrandKit: 'settings:set-brand-kit',
   textStore: 'text:store',
   settingsSetSpeech: 'settings:set-speech',
+  settingsSetExportDefaults: 'settings:set-export-defaults',
   speechStatus: 'speech:status',
   speechInstall: 'speech:install',
   speechCancelInstall: 'speech:cancel-install',
@@ -85,6 +87,14 @@ export interface AppSettings {
   brandKit?: BrandKit;
   /** Added in v7: speech-to-text choices. Always filled in by the app. */
   speech?: SpeechSettings;
+  /** Added in v10: what the Export panel starts with. Always filled in by the app. */
+  exportDefaults?: ExportDefaults;
+}
+
+export interface ExportDefaults {
+  quality: ExportQuality;
+  /** Use the PC's video encoder (Intel Quick Sync) when there is one. */
+  hardware: boolean;
 }
 
 export interface SpeechSettings {
@@ -241,6 +251,7 @@ export interface DeskCutApi {
     setProjectsFolder(path: string | null): Promise<AppSettings>;
     setBrandKit(kit: BrandKit): Promise<AppSettings>;
     setSpeech(speech: SpeechSettings): Promise<AppSettings>;
+    setExportDefaults(defaults: ExportDefaults): Promise<AppSettings>;
   };
   speech: {
     status(): Promise<EngineStatus>;

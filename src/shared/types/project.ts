@@ -63,6 +63,8 @@ export interface ClipTransform {
   band?: FrameBand;
   /** P7 "follow the action": where the strip looks over time. Overrides x while set. */
   focus?: FocusKey[];
+  /** P8: edges trimmed off the picture (not used in strips). */
+  crop?: CropEdges;
 }
 
 /** A full-width strip of the frame, as fractions of its height. */
@@ -116,6 +118,41 @@ export interface Clip {
   transform?: ClipTransform;
   /** 0..2, default 1. */
   volume?: number;
+
+  // Added in P8. Optional: missing means off.
+  /** Sound fades in over this many seconds at the start of the clip. */
+  fadeInSec?: number;
+  /** Sound fades out over this many seconds at the end of the clip. */
+  fadeOutSec?: number;
+  /** "Lower it when someone talks": quieter while other rows have speech (music rows). */
+  duck?: boolean;
+  /** Clean up background noise (hiss, fans, hum) in the export. */
+  denoise?: boolean;
+  /** How the picture looks: rounded corners, see-through, colour fix. */
+  look?: ClipLook;
+}
+
+export interface ClipLook {
+  /** Rounded corners: radius as a fraction of the picture's shorter side (0..0.5). */
+  radius?: number;
+  /** 0 = invisible, 1 = solid. */
+  opacity?: number;
+  /** 1 = unchanged. 0.5..1.5. */
+  brightness?: number;
+  /** 1 = unchanged. 0.5..1.5. */
+  contrast?: number;
+  /** 1 = unchanged, 0 = grey. 0..2. */
+  saturation?: number;
+  /** 0 = unchanged; -1 cooler (bluer) .. 1 warmer (more orange). */
+  warmth?: number;
+}
+
+/** Edges trimmed off a picture, as fractions of its width / height. */
+export interface CropEdges {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
 }
 
 export interface Row {

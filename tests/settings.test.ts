@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SettingsStore } from '../src/main/settings/SettingsStore';
+import { parseExportDefaults, SettingsStore } from '../src/main/settings/SettingsStore';
 import { DEFAULT_KIT, parseKit } from '../src/shared/style/brandKit';
 
 const tempFile = (): string => join(mkdtempSync(join(tmpdir(), 'deskcut-settings-')), 'settings.json');
@@ -17,6 +17,7 @@ describe('SettingsStore', () => {
       projectsFolder: 'DeskCut',
       brandKit: DEFAULT_KIT,
       speech: { model: 'base', language: 'auto' },
+      exportDefaults: { quality: '1080p', hardware: true },
     });
   });
 
@@ -40,6 +41,13 @@ describe('SettingsStore', () => {
     expect(new SettingsStore(file).get().projectsFolder).toBe('D:\\Edits');
     store.update({ projectsFolder: null });
     expect(store.get().projectsFolder).toBe('C:\\Users\\me\\Videos\\DeskCut');
+  });
+
+  it('keeps export defaults, falling back for values it does not know', () => {
+    const file = tempFile();
+    new SettingsStore(file).update({ exportDefaults: { quality: '720p', hardware: false } });
+    expect(new SettingsStore(file).get().exportDefaults).toEqual({ quality: '720p', hardware: false });
+    expect(parseExportDefaults({ quality: '8k', hardware: 'yes' })).toEqual({ quality: '1080p', hardware: true });
   });
 
   it('saves and reloads', () => {

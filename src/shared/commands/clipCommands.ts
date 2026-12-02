@@ -10,9 +10,10 @@ import {
   overlaps,
   rowKindFor,
   sourceLength,
+  transformOf,
 } from '../timeline/timeline';
 import type { TextKind } from '../style/brandKit';
-import type { Clip, ClipTransform, Version } from '../types/project';
+import type { Clip, ClipLook, ClipTransform, CropEdges, Version } from '../types/project';
 import {
   assertUnlocked,
   CommandError,
@@ -215,6 +216,120 @@ export class SetClipVolume implements Command {
 
   apply(version: Version): Version {
     return mapClip(version, this.clipId, (c) => ({ ...c, volume: clamp(this.volume, 0, 2) }));
+  }
+}
+
+export interface SoundPatch {
+  fadeInSec?: number;
+  fadeOutSec?: number;
+  duck?: boolean;
+  denoise?: boolean;
+}
+
+/** Fades, "lower it when someone talks" and noise clean-up for a clip's sound (P8). */
+export class SetClipSound implements Command {
+  readonly label: string;
+
+  constructor(
+    private readonly clipId: string,
+    private readonly patch: SoundPatch,
+  ) {
+    this.label =
+      patch.duck !== undefined
+        ? patch.duck
+          ? 'Lower music when someone talks'
+          : 'Stop lowering music'
+        : patch.denoise !== undefined
+          ? 'Clean up noise'
+          : 'Change fades';
+  }
+
+  apply(version: Version): Version {
+    return mapClip(version, this.clipId, (c, row) => {
+      if (row.kind === 'text') throw new CommandError('Text has no sound.');
+      const next: Clip = { ...c };
+      const fade = (key: 'fadeInSec' | 'fadeOutSec', v: number | undefined): void => {
+        if (v === undefined) return;
+        const sec = clamp(v, 0, 10);
+        if (sec > 0) next[key] = Math.round(sec * 100) / 100;
+        else delete next[key];
+      };
+      fade('fadeInSec', this.patch.fadeInSec);
+      fade('fadeOutSec', this.patch.fadeOutSec);
+      for (const key of ['duck', 'denoise'] as const) {
+        const v = this.patch[key];
+        if (v === undefined) continue;
+        if (v) next[key] = true;
+        else delete next[key];
+      }
+      return next;
+    });
+  }
+}
+
+/** Rounded corners, see-through and colour fix for a picture (P8). Values outside range are clamped. */
+export class SetClipLook implements Command {
+  readonly label = 'Change look';
+
+  constructor(
+    private readonly clipId: string,
+    private readonly patch: ClipLook,
+  ) {}
+
+  apply(version: Version): Version {
+    return mapClip(version, this.clipId, (c, row) => {
+      if (row.kind !== 'video') throw new CommandError('Only pictures have a look.');
+      const merged = cleanLook({ ...c.look, ...this.patch });
+      const next: Clip = { ...c };
+      if (merged) next.look = merged;
+      else delete next.look;
+      return next;
+    });
+  }
+}
+
+/** Drops values that are the default, clamps the rest; undefined when nothing is left. */
+export function cleanLook(look: ClipLook | undefined): ClipLook | undefined {
+  if (!look) return undefined;
+  const out: ClipLook = {};
+  const put = (key: keyof ClipLook, lo: number, hi: number, def: number): void => {
+    const v = look[key];
+    if (typeof v !== 'number' || !Number.isFinite(v)) return;
+    const c = Math.round(clamp(v, lo, hi) * 1000) / 1000;
+    if (Math.abs(c - def) > 1e-6) out[key] = c;
+  };
+  put('radius', 0, 0.5, 0);
+  put('opacity', 0, 1, 1);
+  put('brightness', 0.5, 1.5, 1);
+  put('contrast', 0.5, 1.5, 1);
+  put('saturation', 0, 2, 1);
+  put('warmth', -1, 1, 0);
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Trims the edges off a picture (fractions of its size; at least 10% stays in each direction). */
+export class SetClipCrop implements Command {
+  readonly label = 'Crop edges';
+
+  constructor(
+    private readonly clipId: string,
+    private readonly crop: Partial<CropEdges> | null,
+  ) {}
+
+  apply(version: Version): Version {
+    return mapClip(version, this.clipId, (c, row) => {
+      if (row.kind !== 'video') throw new CommandError('Only pictures can be cropped.');
+      const t = transformOf(c);
+      if (t.band) throw new CommandError('Pictures in a vertical layout are cropped by their strip.');
+      const { crop: old, ...rest } = t;
+      if (this.crop === null) return { ...c, transform: rest };
+      const e = { left: 0, right: 0, top: 0, bottom: 0, ...old, ...this.crop };
+      for (const k of ['left', 'right', 'top', 'bottom'] as const) e[k] = clamp(e[k], 0, 0.45);
+      if (e.left + e.right > 0.9) e.right = 0.9 - e.left;
+      if (e.top + e.bottom > 0.9) e.bottom = 0.9 - e.top;
+      const any = e.left + e.right + e.top + e.bottom > 1e-4;
+      return { ...c, transform: any ? { ...rest, crop: e } : rest };
+    });
   }
 }
 

@@ -250,3 +250,14 @@
 .dc-clip__link:hover {
   text-decoration: underline;
 }
+
+/* More → sliders (crop edges, look, colour fix) */
+.dc-clip__slider {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dc-clip__more-body .dc-style__switch {
+  min-height: 32px;
+}

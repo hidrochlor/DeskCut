@@ -133,6 +133,12 @@ export function describeTimeline(project: Project, version: Version): Record<str
             ? { x: round(t.x, 3), y: round(t.y, 3), scale: round(t.scale, 3) }
             : {}),
           ...(clip.volume !== undefined && clip.volume !== 1 ? { volume: round(clip.volume) } : {}),
+          ...(clip.fadeInSec ? { fadeIn: round(clip.fadeInSec) } : {}),
+          ...(clip.fadeOutSec ? { fadeOut: round(clip.fadeOutSec) } : {}),
+          ...(clip.duck ? { duck: true } : {}),
+          ...(clip.denoise ? { denoise: true } : {}),
+          ...(clip.look && Object.keys(clip.look).length ? { look: clip.look } : {}),
+          ...(t.crop ? { cropEdges: t.crop } : {}),
           ...(t.band
             ? {
                 strip: `${Math.round(t.band.top * 100)}–${Math.round((t.band.top + t.band.height) * 100)}% of the frame height`,
@@ -189,6 +195,17 @@ export function describeCapabilities(): Record<string, unknown> {
         appZones:
           'phone apps cover the right 15% (lower two thirds) and the bottom 15%: keep text and faces out of them',
       },
+    },
+    sound: {
+      edit: 'set_sound {clip, volume? 0..2, fadeIn? s, fadeOut? s, duck?, denoise?} in propose_edits',
+      duck: 'turn on for music: it drops to 30% while a mic/camera row has speech, then comes back',
+      denoise: 'cleans steady hiss and hum; for mic and camera sound',
+    },
+    look: {
+      edit: 'set_look {clip, look?, crop?} in propose_edits (picture rows only)',
+      look: 'radius 0..0.5 rounded corners, opacity 0..1, brightness 0.5..1.5, contrast 0.5..1.5, saturation 0..2, warmth -1..1',
+      crop: '{left, right, top, bottom} each 0..0.45 of the picture; not on Short strips (use set_focus there)',
+      notYet: 'shadows and borders are not available yet',
     },
     transitions: {
       add: 'add_transition {row, at, type | motion, duration?} in propose_edits; "at" is a cut between two clips on a picture row, or the first clip start / last clip end',

@@ -45,6 +45,25 @@ export type EditOp =
    * (already cleaned by DeskCut), and then the transition uses it.
    */
   | { op: 'add_transition'; row: string; at: number; type?: string; motion?: MotionSpec; duration?: number }
+  /** P8: a clip's sound: volume 0..2, fades in seconds, lower it while someone talks, clean up noise. */
+  | {
+      op: 'set_sound';
+      clip: string;
+      volume?: number;
+      fadeIn?: number;
+      fadeOut?: number;
+      duck?: boolean;
+      denoise?: boolean;
+    }
+  /** P8: a picture's look and trimmed edges. */
+  | {
+      op: 'set_look';
+      clip: string;
+      look?: Partial<
+        Record<'radius' | 'opacity' | 'brightness' | 'contrast' | 'saturation' | 'warmth', number>
+      >;
+      crop?: Partial<Record<'left' | 'right' | 'top' | 'bottom', number>>;
+    }
   /** Auto captions: DeskCut turns the AI's `add_captions` into this, using the transcript. */
   | { op: 'set_captions'; from: string; phrases: Array<{ start: number; end: number; text: string }> };
 

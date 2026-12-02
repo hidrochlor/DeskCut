@@ -4,7 +4,10 @@ import { mediaUrl } from '@shared/media/mediaUrl';
 import { activeVersion } from '@shared/project/createProject';
 import { poseBox } from '@shared/motion/motionWindows';
 import { frameAt, type ActiveLayer } from '@shared/timeline/frameAt';
-import { APP_ZONES, placement, type Box } from '@shared/timeline/geometry';
+import { APP_ZONES, aspectValue, placement, type Box } from '@shared/timeline/geometry';
+import { colorRecipe, svgMatrix } from '@shared/look/look';
+import { fadeGain, gainAt } from '@shared/sound/sound';
+import { SoundMix } from '../services/SoundMix';
 import { findClip, transformOf } from '@shared/timeline/timeline';
 import type { AspectRatio, ClipTransform } from '@shared/types/project';
 import { Component } from '../core/Component';
@@ -49,6 +52,10 @@ export class PreviewEngine extends Component {
   private selection: HTMLElement | null = null;
   private badge: HTMLElement | null = null;
   private zones: HTMLElement | null = null;
+  /** SVG filters for colour fixes, one per clip that has one. */
+  private readonly defs = svgEl('defs', {});
+  private readonly filters = new Map<string, SVGElement>();
+  private readonly mix = new SoundMix();
   private drag: Drag | null = null;
 
   constructor(private readonly ctx: AppContext) {
@@ -112,6 +119,8 @@ export class PreviewEngine extends Component {
     };
     sync(this.ctx.store.get());
     this.own(this.ctx.store.subscribe((state) => sync(state)));
+    // Sound levels arrived: the music may now dip under speech.
+    this.own(this.mix.onChange(() => this.isMounted && this.sync(this.ctx.store.get())));
     // A text picture finished drawing: show it.
     this.own(this.ctx.text.onDrawn(() => this.isMounted && this.sync(this.ctx.store.get())));
     this.own(() => {
@@ -127,6 +136,10 @@ export class PreviewEngine extends Component {
     const { editor } = state;
     const frame = frameAt(version, media, editor.playheadSec);
     const wantedPictures = new Set<string>();
+    const duck = this.mix.envelope(version, media);
+    // Fades and "lower it when someone talks": the same numbers the export uses.
+    const mixGain = (layer: ActiveLayer): number =>
+      fadeGain(layer.clip, editor.playheadSec) * (layer.clip.duck ? gainAt(duck, editor.playheadSec) : 1);
     if (this.zones) this.zones.hidden = !(version.aspect === '9:16' && (version.vertical?.showZones ?? true));
 
     for (const layer of frame.pictures) {
@@ -145,7 +158,7 @@ export class PreviewEngine extends Component {
       el.style.visibility = 'visible';
       if (el instanceof HTMLVideoElement) {
         const audible = frame.sounds.includes(layer);
-        setVolume(el, audible ? layer.volume : 0, editor.muted);
+        setVolume(el, audible ? layer.volume * mixGain(layer) : 0, editor.muted);
         syncTime(el, layer.sourceSec, editor);
       }
     }
@@ -179,7 +192,7 @@ export class PreviewEngine extends Component {
         el = h('audio', { attrs: { preload: 'auto', src: mediaUrl(layer.media.path) } });
         this.sounds.set(layer.clip.id, el);
       }
-      setVolume(el, layer.volume, editor.muted);
+      setVolume(el, layer.volume * mixGain(layer), editor.muted);
       syncTime(el, layer.sourceSec, editor);
     }
     for (const [id, el] of this.sounds) {
@@ -234,17 +247,66 @@ export class PreviewEngine extends Component {
 
   private place(el: HTMLElement, layer: ActiveLayer, aspect: AspectRatio): void {
     const placed = placement(layer.media, aspect, layer.transform, layer.sourceSec);
-    const { clip } = placed;
-    // A transition may be moving this picture: same maths the export uses (poseBox).
-    // Strips of a vertical layout don't take part in transitions yet.
-    const box = clip ? placed.box : poseBox(placed.box, layer.pose);
-    el.style.opacity = clip || layer.pose.opacity === 1 ? '' : String(layer.pose.opacity);
+    const look = layer.clip.look;
+    let box: Box;
+    let visible: Box | null;
+    if (placed.cut === 'strip') {
+      // Strips of a vertical layout don't take part in transitions yet.
+      box = placed.box;
+      visible = placed.clip;
+    } else {
+      // A transition may be moving this picture: same maths the export uses (poseBox),
+      // applied to the part that shows; cropped edges move along with it.
+      const shown = placed.clip ?? placed.box;
+      const moved = poseBox(shown, layer.pose);
+      const k = shown.width > 0 ? moved.width / shown.width : 1;
+      const kh = shown.height > 0 ? moved.height / shown.height : 1;
+      box = placed.clip
+        ? {
+            left: moved.left - (shown.left - placed.box.left) * k,
+            top: moved.top - (shown.top - placed.box.top) * kh,
+            width: placed.box.width * k,
+            height: placed.box.height * kh,
+          }
+        : moved;
+      visible = placed.clip ? moved : null;
+    }
+    const opacity = (placed.cut === 'strip' ? 1 : layer.pose.opacity) * (look?.opacity ?? 1);
+    el.style.opacity = opacity === 1 ? '' : String(opacity);
     el.style.left = pct(box.left);
     el.style.top = pct(box.top);
     el.style.width = pct(box.width);
     el.style.height = pct(box.height);
-    // A strip shows only its part of the frame.
-    el.style.clipPath = clip ? insetOf(box, clip) : '';
+    // Strips and cropped edges show only their part; rounded corners round that part.
+    const radius = placed.cut === 'strip' ? 0 : (look?.radius ?? 0);
+    el.style.clipPath =
+      visible || radius > 0 ? insetOf(box, visible ?? box, radius, aspectValue(aspect)) : '';
+    el.style.filter = this.colorFilter(layer.clip);
+  }
+
+  /** The SVG filter for a clip's colour fix (same numbers as the export), or ''. */
+  private colorFilter(clip: ActiveLayer['clip']): string {
+    const recipe = colorRecipe(clip.look);
+    if (!recipe) return '';
+    const id = `dc-look-${clip.id}`;
+    const key = `${svgMatrix(recipe)}|${recipe.contrast}`;
+    let filter = this.filters.get(id);
+    if (!filter || filter.dataset['key'] !== key) {
+      filter?.remove();
+      filter = svgEl('filter', { id, 'color-interpolation-filters': 'sRGB' });
+      filter.dataset['key'] = key;
+      filter.append(svgEl('feColorMatrix', { type: 'matrix', values: svgMatrix(recipe) }));
+      if (recipe.contrast !== 1) {
+        const transfer = svgEl('feComponentTransfer', {});
+        const intercept = String(0.5 * (1 - recipe.contrast));
+        for (const f of ['feFuncR', 'feFuncG', 'feFuncB'])
+          transfer.append(svgEl(f, { type: 'linear', slope: String(recipe.contrast), intercept }));
+        filter.append(transfer);
+      }
+      this.defs.append(filter);
+      this.filters.set(id, filter);
+    }
+    return `url(#${id})`;
   }
 
   private showSelection(state: Readonly<AppState>, pictures: readonly ActiveLayer[]): void {
@@ -265,13 +327,13 @@ export class PreviewEngine extends Component {
     const box = placed.clip ?? placed.box;
     sel.hidden = false;
     sel.dataset['clip'] = layer.clip.id;
-    sel.classList.toggle('dc-preview__selection--strip', placed.clip !== null);
+    sel.classList.toggle('dc-preview__selection--strip', placed.cut === 'strip');
     sel.style.left = pct(box.left);
     sel.style.top = pct(box.top);
     sel.style.width = pct(box.width);
     sel.style.height = pct(box.height);
     this.badge?.replaceChildren(
-      placed.clip
+      placed.cut === 'strip'
         ? `${layer.row.name.toUpperCase()} · ${layer.transform.focus?.length ? 'FOLLOWING' : 'DRAG TO MOVE THE CROP'}`
         : `${layer.row.name.toUpperCase()} · ${Math.round(layer.transform.scale * 100)}%`,
     );
@@ -399,11 +461,25 @@ function pct(v: number): string {
   return `${v * 100}%`;
 }
 
-/** CSS clip-path that cuts an element (placed at `box`) down to `clip`; both in frame fractions. */
-function insetOf(box: Box, clip: Box): string {
+/**
+ * CSS clip-path that cuts an element (placed at `box`) down to `clip`, both in frame fractions,
+ * with corners rounded by `radius` × the clip's shorter side (frame is `frame` wide, 1 high).
+ */
+function insetOf(box: Box, clip: Box, radius = 0, frame = 1): string {
   const top = Math.max(0, (clip.top - box.top) / box.height);
   const bottom = Math.max(0, (box.top + box.height - (clip.top + clip.height)) / box.height);
   const left = Math.max(0, (clip.left - box.left) / box.width);
   const right = Math.max(0, (box.left + box.width - (clip.left + clip.width)) / box.width);
-  return `inset(${top * 100}% ${right * 100}% ${bottom * 100}% ${left * 100}%)`;
+  let round = '';
+  if (radius > 0) {
+    const r = radius * Math.min(clip.width * frame, clip.height);
+    round = ` round ${(r / (box.width * frame)) * 100}% / ${(r / box.height) * 100}%`;
+  }
+  return `inset(${top * 100}% ${right * 100}% ${bottom * 100}% ${left * 100}%${round})`;
+}
+
+function svgEl(tag: string, attrs: Record<string, string>): SVGElement {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
 }

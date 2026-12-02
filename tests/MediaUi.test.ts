@@ -37,6 +37,7 @@ function fakeApi() {
       setProjectsFolder: async (path) => (settings = { ...settings, projectsFolder: path ?? 'V:\\DeskCut' }),
       setBrandKit: async (brandKit) => (settings = { ...settings, brandKit }),
       setSpeech: async (speech) => (settings = { ...settings, speech }),
+      setExportDefaults: async (exportDefaults) => (settings = { ...settings, exportDefaults }),
     },
     speech: fakeSpeech().api,
     text: { store: async (key) => `C:\\cache\\${key}.png` },

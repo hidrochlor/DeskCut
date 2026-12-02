@@ -136,9 +136,27 @@ Each phase ends with something you can open and use. Don't start the next phase 
 
 **Changed from the design:** closing the Version card just closes it (the design's ✕ went back to the Full cut; the shape buttons and the dropdown do that now).
 
-### P8 — The rest
+### P8 — The rest (in progress)
 
-Full transitions library (incl. the build-it-yourself custom transitions), Sound panel extras (noise clean-up), image edit mode, start screen polish, an in-app chat with your own API key (any provider) later.
+**Part 1 — Transitions (built by Victor):**
+
+- Transitions are motions: an "out" on the clip before a cut and an "in" on the clip after, each a short move of position, size and see-through (`shared/motion/*`). Built-ins (fade, slides, zoom) and your own motions use the same format.
+- Transitions panel, a strip on the timeline showing each motion, drag to place. Preview poses the picture (`poseBox`); export uses the same numbers (`motionFilters`).
+- AI: `check_motion` (try a motion, nothing changes) and the `add_transition` edit. AI permissions moved to Settings → This project.
+
+**P8a — Sound, look, settings ✅**
+
+- Sound panel (opens for clips on sound rows): volume, fades (In & out / In / Out / None, 1 s), "Lower it when someone talks", MORE: noise clean-up.
+- Ducking: speech levels come from the import waveforms; music drops to 30% while another row talks (short pauses bridged), with smooth slopes (`shared/sound/sound.ts`). The preview and the export use the same curve.
+- Clip MORE: crop edges, rounded corners, see-through, colour fix (brightness, contrast, colour, warmth), fades and noise clean-up for clips with sound.
+- Colour fix is one recipe (`shared/look/look.ts`): an SVG filter in the preview, `colorchannelmixer` + `lutrgb` in the export.
+- Settings: export defaults (quality, faster export on Intel graphics) and the AI switches.
+- AI: `set_sound`, `set_look` edits; get_timeline shows each clip's fades, ducking, look and crop.
+- Versions: bringing in changes keeps transitions added only in the Short.
+
+**Not yet:** noise clean-up is heard in the export only (the preview plays the original); shadows and borders; speed changes.
+
+**Still to do in P8:** image edit mode, speed and pitch, logo / intro / outro, start screen polish, an in-app chat with your own API key (any provider).
 
 ## Gaps to plan for
 

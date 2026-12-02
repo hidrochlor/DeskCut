@@ -1,4 +1,11 @@
-import { SetClipText, SetClipTransform, SetClipVolume } from '@shared/commands/clipCommands';
+import {
+  SetClipCrop,
+  SetClipLook,
+  SetClipText,
+  SetClipTransform,
+  SetClipVolume,
+} from '@shared/commands/clipCommands';
+import { denoiseSwitch, fadeChips } from './soundControls';
 import { SetFocus } from '@shared/versions/versions';
 import type { TextKind } from '@shared/style/brandKit';
 import { CommandBundle, type Command } from '@shared/commands/Command';
@@ -8,7 +15,7 @@ import { formatTime } from '@shared/project/resolution';
 import { frameAt } from '@shared/timeline/frameAt';
 import { CORNER_TRANSFORM, pictureBox, snapPosition } from '@shared/timeline/geometry';
 import { clipEnd, DEFAULT_TRANSFORM, findClip, transformOf } from '@shared/timeline/timeline';
-import type { Clip, ClipTransform, MediaItem, Row } from '@shared/types/project';
+import type { Clip, ClipLook, ClipTransform, CropEdges, MediaItem, Row } from '@shared/types/project';
 import { Component } from '../../core/Component';
 import { clear, cx, h } from '../../core/dom';
 import { icon } from '../../core/icons';
@@ -45,7 +52,6 @@ const GRID_LABELS = [
 ];
 
 /** Later options, folded under "More" so the panel stays short (screen 4). */
-const MORE_LATER: ReadonlyArray<string> = ['Crop edges', 'Look — corners, shadow, see-through'];
 
 /**
  * Settings for the selected clip (screen 4): size, snap position and layout for pictures,
@@ -63,6 +69,13 @@ export class ClipPanel extends Component {
   private meta: HTMLElement | null = null;
   private titleEl: HTMLElement | null = null;
   private cropText: HTMLElement | null = null;
+  /** More → sliders, kept in step with the clip after undo / AI edits. */
+  private sliders: Array<{
+    input: HTMLInputElement;
+    value: HTMLElement;
+    read: (c: Clip) => number;
+    show: (v: number) => string;
+  }> = [];
   private gridButtons: HTMLButtonElement[] = [];
   private layoutButtons = new Map<string, HTMLButtonElement>();
   private textInput: HTMLTextAreaElement | null = null;
@@ -113,6 +126,9 @@ export class ClipPanel extends Component {
           one.media?.info?.hasAudio,
           state.ai.status,
           Boolean(one.clip.transform?.band),
+          one.clip.fadeInSec,
+          one.clip.fadeOutSec,
+          one.clip.denoise,
         ].join('|')
       : `many:${selected.length}`;
     if (signature !== this.builtFor) {
@@ -122,6 +138,7 @@ export class ClipPanel extends Component {
       this.textInput = null;
       this.cropText = null;
       this.gridButtons = [];
+      this.sliders = [];
       this.layoutButtons.clear();
       this.kindButtons.clear();
       if (one) this.build(one, state);
@@ -278,38 +295,159 @@ export class ClipPanel extends Component {
     // Sound clips: volume is the main control. Pictures: it sits under More → Speed & sound.
     if (!picture && volume) this.body.append(volume);
 
-    const later = (
-      title: string,
-      content: HTMLElement | string = 'Arrives in a later update.',
-    ): HTMLElement =>
+    const more = (title: string, content: HTMLElement | string = 'Arrives in a later update.'): HTMLElement =>
       h(
         'details',
         { class: 'dc-clip__more-item' },
         h('summary', {}, title),
         typeof content === 'string' ? h('div', { class: 'dc-clip__soon' }, content) : content,
       );
+    const body = (...children: Array<HTMLElement | null>): HTMLElement =>
+      h('div', { class: 'dc-clip__more-body' }, ...children);
+    const strip = Boolean(clip.transform?.band);
+    const look = (patch: ClipLook, key: string): void =>
+      void this.ctx.actions.execute(new SetClipLook(clip.id, patch), { mergeKey: `${key}:${clip.id}` });
+    const crop = (side: keyof CropEdges, v: number): void =>
+      void this.ctx.actions.execute(new SetClipCrop(clip.id, { [side]: v }), {
+        mergeKey: `crop-${side}:${clip.id}`,
+      });
+    const signed = (v: number): string => (v > 0 ? `+${Math.round(v * 100)}` : String(Math.round(v * 100)));
+    const sound = hasSound ? [fadeChips(this.ctx, clip, locked), denoiseSwitch(this.ctx, clip, locked)] : [];
     this.body.append(
       h(
         'div',
         { class: 'dc-clip__more' },
         h('span', { class: 'dc-clip__more-label' }, 'MORE'),
-        ...(picture ? MORE_LATER.map((t) => later(t)) : []),
-        later(
+        ...(picture && !strip
+          ? [
+              more(
+                'Crop edges',
+                body(
+                  h('span', { class: 'dc-clip__soon' }, 'Trim each side of the picture.'),
+                  ...(['left', 'right', 'top', 'bottom'] as const).map((side) =>
+                    this.slider(
+                      `crop-${side}`,
+                      side[0]!.toUpperCase() + side.slice(1),
+                      0,
+                      45,
+                      (c) => (c.transform?.crop?.[side] ?? 0) * 100,
+                      (v) => crop(side, v / 100),
+                      (v) => `${Math.round(v)}%`,
+                      locked,
+                    ),
+                  ),
+                ),
+              ),
+            ]
+          : []),
+        ...(picture
+          ? [
+              more(
+                'Look — corners, shadow, see-through',
+                body(
+                  strip
+                    ? null
+                    : this.slider(
+                        'radius',
+                        'Rounded corners',
+                        0,
+                        50,
+                        (c) => (c.look?.radius ?? 0) * 100,
+                        (v) => look({ radius: v / 100 }, 'radius'),
+                        (v) => `${Math.round(v)}%`,
+                        locked,
+                      ),
+                  this.slider(
+                    'opacity',
+                    'See-through',
+                    0,
+                    90,
+                    (c) => (1 - (c.look?.opacity ?? 1)) * 100,
+                    (v) => look({ opacity: 1 - v / 100 }, 'opacity'),
+                    (v) => `${Math.round(v)}%`,
+                    locked,
+                  ),
+                  h('span', { class: 'dc-clip__soon' }, 'Shadows arrive in a later update.'),
+                ),
+              ),
+            ]
+          : []),
+        more(
           picture ? 'Speed & sound' : 'Speed & fades',
-          h(
-            'div',
-            { class: 'dc-clip__more-body' },
+          body(
             picture && volume ? volume : null,
-            h(
-              'div',
-              { class: 'dc-clip__soon' },
-              picture
-                ? 'Speed changes arrive in a later update.'
-                : 'Speed and fade in/out arrive in a later update.',
-            ),
+            ...sound,
+            h('div', { class: 'dc-clip__soon' }, 'Speed changes arrive in a later update.'),
           ),
         ),
-        ...(picture ? [later('Color fix')] : []),
+        ...(picture
+          ? [
+              more(
+                'Color fix',
+                body(
+                  this.slider(
+                    'brightness',
+                    'Brightness',
+                    -50,
+                    50,
+                    (c) => ((c.look?.brightness ?? 1) - 1) * 100,
+                    (v) => look({ brightness: 1 + v / 100 }, 'brightness'),
+                    (v) => signed(v / 100),
+                    locked,
+                  ),
+                  this.slider(
+                    'contrast',
+                    'Contrast',
+                    -50,
+                    50,
+                    (c) => ((c.look?.contrast ?? 1) - 1) * 100,
+                    (v) => look({ contrast: 1 + v / 100 }, 'contrast'),
+                    (v) => signed(v / 100),
+                    locked,
+                  ),
+                  this.slider(
+                    'saturation',
+                    'Colour',
+                    -100,
+                    100,
+                    (c) => ((c.look?.saturation ?? 1) - 1) * 100,
+                    (v) => look({ saturation: 1 + v / 100 }, 'saturation'),
+                    (v) => signed(v / 100),
+                    locked,
+                  ),
+                  this.slider(
+                    'warmth',
+                    'Warmth',
+                    -100,
+                    100,
+                    (c) => (c.look?.warmth ?? 0) * 100,
+                    (v) => look({ warmth: v / 100 }, 'warmth'),
+                    (v) => signed(v / 100),
+                    locked,
+                  ),
+                  h(
+                    'button',
+                    {
+                      class: 'dc-clip__link',
+                      attrs: { type: 'button', disabled: locked },
+                      on: {
+                        click: () =>
+                          void this.ctx.actions.execute(
+                            new SetClipLook(clip.id, {
+                              brightness: 1,
+                              contrast: 1,
+                              saturation: 1,
+                              warmth: 0,
+                            }),
+                          ),
+                      },
+                    },
+                    'Reset colour',
+                  ),
+                ),
+              ),
+            ]
+          : []),
       ),
       this.footer(state.ai.status === 'connected'),
     );
@@ -397,6 +535,32 @@ export class ClipPanel extends Component {
           ),
         ),
       ),
+    );
+  }
+
+  /** One More → slider: label with value, range input; its value follows the clip. */
+  private slider(
+    id: string,
+    label: string,
+    min: number,
+    max: number,
+    read: (c: Clip) => number,
+    write: (v: number) => void,
+    show: (v: number) => string,
+    disabled: boolean,
+  ): HTMLElement {
+    const value = h('span', { class: 'dc-clip__value' });
+    const input = h('input', {
+      class: 'dc-clip__range',
+      attrs: { id: `dc-clip-${id}`, type: 'range', min, max, step: 1, disabled },
+      on: { input: () => write(Number(input.value)) },
+    });
+    this.sliders.push({ input, value, read, show });
+    return h(
+      'div',
+      { class: 'dc-clip__slider' },
+      h('label', { class: 'dc-clip__label', attrs: { for: `dc-clip-${id}` } }, label, value),
+      input,
     );
   }
 
@@ -493,6 +657,11 @@ export class ClipPanel extends Component {
         : 'Fixed. Drag the picture in the frame to choose what shows.',
     );
     this.sizeValue?.replaceChildren(`${scale}%`);
+    for (const sl of this.sliders) {
+      const v = sl.read(clip);
+      if (document.activeElement !== sl.input) sl.input.value = String(Math.round(v));
+      sl.value.replaceChildren(sl.show(v));
+    }
     const volume = Math.round(Math.min(1, clip.volume ?? 1) * 100);
     if (this.volumeInput && document.activeElement !== this.volumeInput)
       this.volumeInput.value = String(volume);

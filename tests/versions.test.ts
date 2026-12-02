@@ -191,6 +191,17 @@ describe('making a Short from the Full cut', () => {
     expect(rowNamed(fresh, 'Video 1').clips[0]!.transform?.x).toBe(0.25);
     expect(rowNamed(fresh, 'Hook').clips[0]!.text).toBe('Wait for it');
     expect(fresh.source!.at).toBe('2026-12-03T00:00:00Z');
+    // A transition added only in the Short survives bringing in changes.
+    const withFade: Version = {
+      ...short,
+      transitions: [
+        { id: 'tr1', rowId: rowNamed(short, 'Video 1').id, atSec: 0, type: 'fade', durationSec: 0.5 },
+      ],
+    };
+    const again = rebuildFrom(withFade, now);
+    expect(again.transitions).toEqual([
+      { id: 'tr1', rowId: rowNamed(again, 'Video 1').id, atSec: 0, type: 'fade', durationSec: 0.5 },
+    ]);
     expect(() => rebuildFrom(full, now)).toThrow(/not made from/);
   });
 });

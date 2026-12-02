@@ -238,3 +238,53 @@ describe('playback', () => {
     expect(q('.dc-preview video')).toBeNull();
   });
 });
+
+describe('Sound panel and Clip MORE (P8)', () => {
+  const songClip = () =>
+    activeVersion(ctx.store.get().project).rows.find((r) => r.name === 'Sound 1')!.clips[0]!;
+  const gameClip = () =>
+    activeVersion(ctx.store.get().project).rows.find((r) => r.name === 'Video 1')!.clips[0]!;
+
+  it('selecting music opens the Sound panel; fades and ducking are one click', () => {
+    ctx.edit.addMedia('m-song');
+    ctx.actions.selectClips([songClip().id], { openPanel: true });
+    expect(q('.dc-panel[data-panel="sound"]')).toBeTruthy();
+    expect(q('.dc-sound__name')?.textContent).toContain('song');
+
+    all('.dc-style__chip')
+      .find((b) => b.textContent === 'In & out')!
+      .click();
+    expect(songClip()).toMatchObject({ fadeInSec: 1, fadeOutSec: 1 });
+
+    const duck = all('.dc-style__switch').find((l) =>
+      l.textContent?.includes('Lower it when someone talks'),
+    )!;
+    const box = duck.querySelector('input')!;
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    expect(songClip().duck).toBe(true);
+
+    ctx.actions.selectClips([]);
+    expect(q('.dc-panel[data-panel="sound"]')).toBeNull();
+  });
+
+  it('Clip MORE crops edges and rounds corners, one undo step per slider drag', () => {
+    ctx.edit.addMedia('m-video');
+    ctx.actions.selectClips([gameClip().id], { openPanel: true });
+    const left = q<HTMLInputElement>('#dc-clip-crop-left')!;
+    for (const v of ['5', '10', '20']) {
+      left.value = v;
+      left.dispatchEvent(new Event('input'));
+    }
+    expect(gameClip().transform?.crop?.left).toBeCloseTo(0.2);
+    const radius = q<HTMLInputElement>('#dc-clip-radius')!;
+    radius.value = '10';
+    radius.dispatchEvent(new Event('input'));
+    expect(gameClip().look).toEqual({ radius: 0.1 });
+    expect(ctx.store.get().history.past.map((e) => e.label)).toEqual([
+      'Add clip',
+      'Crop edges',
+      'Change look',
+    ]);
+  });
+});

@@ -164,8 +164,14 @@ export class Actions {
   /** Selects clips. With `openPanel`, also shows the Clip panel for a single clip. */
   selectClips(clipIds: string[], options: { openPanel?: boolean } = {}): void {
     this.store.update('editor/select', (s) => ({ ...s, editor: { ...s.editor, selectedClipIds: clipIds } }));
-    if (options.openPanel && clipIds.length === 1) this.openPanel(CLIP_PANEL_ID);
-    if (clipIds.length === 0 && this.store.get().ui.openPanel === CLIP_PANEL_ID) this.closePanel();
+    if (options.openPanel && clipIds.length === 1) {
+      // Clips on sound rows open the Sound panel; everything else the Clip panel.
+      const version = activeVersion(this.store.get().project);
+      const row = version.rows.find((r) => r.clips.some((c) => c.id === clipIds[0]));
+      this.openPanel(row?.kind === 'sound' ? 'sound' : CLIP_PANEL_ID);
+    }
+    const open = this.store.get().ui.openPanel;
+    if (clipIds.length === 0 && (open === CLIP_PANEL_ID || open === 'sound')) this.closePanel();
   }
 
   notify(message: string): void {

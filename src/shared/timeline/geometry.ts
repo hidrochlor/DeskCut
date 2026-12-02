@@ -30,7 +30,11 @@ export function pictureBox(media: MediaItem | undefined, aspect: AspectRatio, tr
   const frame = aspectValue(aspect);
   const w0 = media?.info?.width;
   const h0 = media?.info?.height;
-  const picture = w0 && h0 ? w0 / h0 : frame;
+  const crop = transform.crop;
+  const keptW = crop ? 1 - crop.left - crop.right : 1;
+  const keptH = crop ? 1 - crop.top - crop.bottom : 1;
+  // A cropped picture is placed by what's left of it.
+  const picture = w0 && h0 ? (w0 * keptW) / (h0 * keptH) : frame;
   let width = 1;
   let height = 1;
   if (picture > frame) height = frame / picture;
@@ -76,8 +80,10 @@ export function focusAt(transform: ClipTransform, sourceSec: number): number {
 export interface Placement {
   /** Where the whole picture is (may stick out of the frame). */
   box: Box;
-  /** The part of the frame it shows in; null = all of it (no strip). */
+  /** The part of the frame it shows in; null = all of it (no strip, no cropped edges). */
   clip: Box | null;
+  /** What cuts it: a vertical layout's strip, or edges cropped off the picture. */
+  cut: 'strip' | 'edges' | null;
 }
 
 /**
@@ -91,7 +97,19 @@ export function placement(
   sourceSec = 0,
 ): Placement {
   const band = transform.band;
-  if (!band) return { box: pictureBox(media, aspect, transform), clip: null };
+  if (!band) {
+    const visible = pictureBox(media, aspect, transform);
+    const crop = transform.crop;
+    if (!crop) return { box: visible, clip: null, cut: null };
+    // The whole picture sits so that its kept part lands on `visible`.
+    const width = visible.width / Math.max(0.1, 1 - crop.left - crop.right);
+    const height = visible.height / Math.max(0.1, 1 - crop.top - crop.bottom);
+    return {
+      box: { left: visible.left - crop.left * width, top: visible.top - crop.top * height, width, height },
+      clip: visible,
+      cut: 'edges',
+    };
+  }
   const frame = aspectValue(aspect);
   const w0 = media?.info?.width;
   const h0 = media?.info?.height;
@@ -109,6 +127,7 @@ export function placement(
   return {
     box: { left, top, width, height },
     clip: { left: 0, top: band.top, width: 1, height: band.height },
+    cut: 'strip',
   };
 }
 

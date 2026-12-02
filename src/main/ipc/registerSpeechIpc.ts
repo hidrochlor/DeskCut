@@ -2,7 +2,7 @@ import { BrowserWindow, ipcMain } from 'electron';
 import { IpcChannel, type AppSettings, type EngineStatus, type SpeechEvent } from '@shared/ipc';
 import type { SpeechModel, Transcript } from '@shared/speech/transcript';
 import type { SettingsStore } from '../settings/SettingsStore';
-import { parseSpeech } from '../settings/SettingsStore';
+import { parseExportDefaults, parseSpeech } from '../settings/SettingsStore';
 import type { SpeechService } from '../speech/SpeechService';
 
 /** Sends a speech event to every open window. */
@@ -25,6 +25,9 @@ function text(value: unknown, what: string): string {
 export function registerSpeechIpc(speech: SpeechService, settings: SettingsStore): void {
   ipcMain.handle(IpcChannel.settingsSetSpeech, (_event, raw: unknown): AppSettings =>
     settings.update({ speech: parseSpeech(raw) }),
+  );
+  ipcMain.handle(IpcChannel.settingsSetExportDefaults, (_event, raw: unknown): AppSettings =>
+    settings.update({ exportDefaults: parseExportDefaults(raw) }),
   );
   ipcMain.handle(IpcChannel.speechStatus, (): EngineStatus => speech.status());
   ipcMain.handle(IpcChannel.speechInstall, (_event, m: unknown): Promise<EngineStatus> =>

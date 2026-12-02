@@ -42,6 +42,12 @@ export class ExportPanel extends Component {
     const project = ctx.store.get().project;
     this.versionId = project.activeVersionId;
     this.aspect = activeVersion(project).aspect;
+    // Starts from Settings → Export defaults.
+    const defaults = ctx.store.get().settings?.exportDefaults;
+    if (defaults) {
+      this.quality = defaults.quality;
+      this.hardware = defaults.hardware;
+    }
   }
 
   protected render(): HTMLElement {

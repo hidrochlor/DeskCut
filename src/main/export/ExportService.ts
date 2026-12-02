@@ -3,7 +3,8 @@ import { rename, rm } from 'node:fs/promises';
 import { dirname, extname, join } from 'node:path';
 import type { ExportCapabilities, ExportEvent, ExportRequest } from '@shared/ipc';
 import { loadProject } from '@shared/project/projectFile';
-import type { AspectRatio, Clip, Project } from '@shared/types/project';
+import type { AspectRatio, Clip, MediaItem, Project } from '@shared/types/project';
+import { duckEnvelope, type GainKey, type Peaks } from '@shared/sound/sound';
 import type { FfmpegPaths } from '../ffmpeg/FfmpegLocator';
 import {
   CancelledError,
@@ -19,11 +20,18 @@ export interface ExportServiceDeps {
   ffmpeg: FfmpegPaths;
   /** Drawn picture of a text clip for this project and shape, or null if not drawn yet. */
   textImage?: (clip: Clip, project: Project, aspect: AspectRatio) => string | null;
+  /** Sound levels made at import (for "lower it when someone talks"). */
+  peaksFor?: (item: MediaItem) => Peaks | null;
   emit(event: ExportEvent): void;
   now?: () => number;
 }
 
 const PROGRESS_INTERVAL_MS = 300;
+
+/** Missing levels count as silence, so the music just isn't lowered there. */
+function noPeaks(): null {
+  return null;
+}
 /** ETA only once the speed has settled a little. */
 const ETA_AFTER = 0.03;
 
@@ -34,6 +42,19 @@ const ETA_AFTER = 0.03;
  * and renamed at the end, so a half-written export never looks finished.
  */
 export class ExportService {
+  /** The ducking curve of the version being exported (empty when nothing ducks). */
+  private duckFor(project: Project, versionId: string): GainKey[] {
+    const version = project.versions.find((v) => v.id === versionId);
+    if (!version) return [];
+    const read = this.deps.peaksFor ?? noPeaks;
+    const cache = new Map<string, Peaks | null>();
+    const peaksOf = (item: MediaItem): Peaks | null => {
+      if (!cache.has(item.id)) cache.set(item.id, read(item));
+      return cache.get(item.id) ?? null;
+    };
+    return duckEnvelope(version, project.media, peaksOf);
+  }
+
   private running: AbortController | null = null;
   private hardware: Promise<string | null> | null = null;
 
@@ -130,6 +151,7 @@ export class ExportService {
       output: temp,
       exists: existsSync,
       textImage: (clip) => this.deps.textImage?.(clip, project, request.aspect) ?? null,
+      duck: this.duckFor(project, request.versionId),
     });
     const now = this.deps.now ?? Date.now;
     let lastSent = 0;

@@ -111,13 +111,14 @@ Clip
   id, mediaId | textContent
   start                             // position on the timeline (s)
   in, out                           // part of the source used (s)
-  transform: { x, y, scale, band?, focus? }  // video only; band = strip of a vertical frame, focus = crop path
-  look: { radius, shadow, opacity } // video only
-  volume, speed
+  transform: { x, y, scale, band?, focus?, crop? }  // video only; band = strip of a vertical frame, focus = crop path, crop = trimmed edges (0..0.45 each)
+  look?: { radius, opacity, brightness, contrast, saturation, warmth }   // video only; only changed values are stored
+  volume, fadeInSec?, fadeOutSec?, duck?, denoise?                       // P8a
+  speed                             // later
   text, textKind ("title" | "caption" | "callout")   // text only; *stars* highlight words
 
 Transition
-  id, rowId, at (s), type, direction, duration
+  id, rowId, at (s), type, direction, duration, motion?   // motion = { name, in?, out? } (P8)
 
 BrandKit (global, in settings.json, schemaVersion 1)
   headingFont, bodyFont, accent, highlight, textColor,
@@ -161,7 +162,14 @@ Text is drawn in the UI, where the fonts are loaded, never by FFmpeg. `TextImage
 
 ## Preview vs export
 
-Both read the same Version. Effects and transitions are defined once as "recipes" in `capabilities.ts`: each has a CSS version (preview) and an FFmpeg version (export, mostly the `xfade` filter). A recipe without both doesn't ship.
+Both read the same Version. Anything that changes how a clip looks or sounds is defined once as numbers in `shared/`, and both renderers read those numbers:
+
+- Transitions: motion specs (`shared/motion/`) → `poseBox` in the preview, `motionFilters` in the export.
+- Colour fix: `colorRecipe` (3×3 matrix + contrast) → SVG `feColorMatrix` / `feComponentTransfer` in the preview, `colorchannelmixer` / `lutrgb` in the export.
+- Rounded corners: CSS `clip-path: inset(... round)` in the preview, a `geq` alpha mask in the export.
+- Fades and ducking: `fadeGain` and `duckEnvelope` (`shared/sound/sound.ts`) → element volume in the preview, `afade` and a `volume` expression in the export.
+
+Noise clean-up (`afftdn`) is export-only for now. Something without both versions doesn't ship.
 
 ## Performance on the i5-7200U
 

@@ -2,6 +2,8 @@ import type { ExportQuality } from '@shared/ipc';
 import { windowsOf } from '@shared/motion/motionWindows';
 import { resolutionFor } from '@shared/project/resolution';
 import { placement } from '@shared/timeline/geometry';
+import { colorRecipe, ffmpegColor, roundedAlpha } from '@shared/look/look';
+import { clipEnvelope, type GainKey } from '@shared/sound/sound';
 import type { FocusKey } from '@shared/types/project';
 import { clipDuration, clipEnd, sortClips, transformOf, versionDuration } from '@shared/timeline/timeline';
 import type { AspectRatio, Clip, MediaItem, Project, ProjectSettings } from '@shared/types/project';
@@ -30,6 +32,8 @@ export interface ExportPlanOptions {
   size?: { width: number; height: number };
   /** The drawn picture (PNG, frame-sized) of a text clip, or null if it isn't drawn yet. */
   textImage?: (clip: Clip) => string | null;
+  /** P8 "lower it when someone talks": the version's ducking curve (see shared/sound). */
+  duck?: readonly GainKey[];
 }
 
 export interface ExportPlan {
@@ -86,7 +90,7 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
     options.preferProxy && item.proxyPath ? item.proxyPath : item.path;
   const inputs: string[] = [];
   const filters: string[] = [];
-  const sounds: Array<{ input: number; start: number; volume: number }> = [];
+  const sounds: Array<{ input: number; start: number; volume: number; clip: Clip }> = [];
   let count = 0;
   const addInput = (args: string[]): number => {
     inputs.push('-threads', '2', ...args);
@@ -136,7 +140,7 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
         if (volume <= 0) continue;
         if (options.still) continue;
         const input = addInput(['-ss', num(clip.inSec), '-t', num(length), '-i', item.path]);
-        sounds.push({ input, start, volume });
+        sounds.push({ input, start, volume, clip });
         continue;
       }
 
@@ -145,7 +149,11 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
           ? addInput(['-loop', '1', '-framerate', String(fps), '-t', num(length), '-i', item.path])
           : addInput(['-ss', num(clip.inSec), '-t', num(length), '-i', source(item)]);
       const transform = transformOf(clip);
-      const { box, clip: strip } = placement(item, options.aspect, transform, clip.inSec);
+      const placed = placement(item, options.aspect, transform, clip.inSec);
+      const strip = placed.cut === 'strip' ? placed.clip : null;
+      // Cropped edges: cut them off first, then place what's left.
+      const edges = placed.cut === 'edges' && transform.crop ? transform.crop : null;
+      const box = edges ? placed.clip! : placed.box;
       // Strips round up so they never leave a 1-pixel gap at their edge.
       const size = strip ? evenUp : even;
       const w = Math.max(2, size(box.width * W));
@@ -153,6 +161,9 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
       let x = Math.round(box.left * W);
       let y = Math.round(box.top * H);
       let crop = '';
+      const pre = edges
+        ? `crop=iw*${num(1 - edges.left - edges.right)}:ih*${num(1 - edges.top - edges.bottom)}:iw*${num(edges.left)}:ih*${num(edges.top)},`
+        : '';
       if (strip) {
         // A strip of a vertical frame: cover it, then cut out the window (which may move).
         const top = Math.round(strip.top * H);
@@ -166,7 +177,7 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
         y = top;
       }
       filters.push(
-        `[${input}:v]fps=${fps},scale=${w}:${h},setsar=1${crop},format=yuv420p,setpts=PTS-STARTPTS+${num(start)}/TB[v${input}]`,
+        `[${input}:v]fps=${fps},${pre}scale=${w}:${h},setsar=1${crop}${lookFilters(clip, Math.min(w, h))},setpts=PTS-STARTPTS+${num(start)}/TB[v${input}]`,
       );
       const windows = row.kind === 'video' && !strip ? windowsOf(version, row, clip) : [];
       if (windows.length > 0) {
@@ -191,7 +202,7 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
         current = `o${input}`;
       }
       if (!options.still && item.kind === 'video' && hasSound(item) && volume > 0)
-        sounds.push({ input, start, volume });
+        sounds.push({ input, start, volume, clip });
     }
   }
   filters.push(`[${current}]trim=0:${num(durationSec)},format=yuv420p[vout]`);
@@ -199,7 +210,7 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
   sounds.forEach((s, i) => {
     const ms = Math.round(s.start * 1000);
     filters.push(
-      `[${s.input}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,volume=${num(s.volume)},adelay=${ms}:all=1[a${i}]`,
+      `[${s.input}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS${soundFilters(s.clip, s.volume, options.duck ?? [])},adelay=${ms}:all=1[a${i}]`,
     );
   });
   // A still has no sound; a video always has a sound track (silence if nothing is audible).
@@ -288,6 +299,59 @@ function evenUp(value: number): number {
   return Math.max(2, 2 * Math.ceil(Math.round(value * 1000) / 2000));
 }
 
+/** Colour fix, then see-through and rounded corners (which need an alpha channel). */
+function lookFilters(clip: Clip, shortSidePx: number): string {
+  const look = clip.look;
+  const recipe = colorRecipe(look);
+  const parts: string[] = [];
+  if (recipe) parts.push('format=rgb24', ffmpegColor(recipe));
+  const radius = look?.radius ?? 0;
+  const opacity = look?.opacity ?? 1;
+  if (radius > 0 || opacity < 1) {
+    parts.push('format=rgba');
+    if (radius > 0)
+      parts.push(`geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='${roundedAlpha(radius * shortSidePx)}'`);
+    if (opacity < 1) parts.push(`colorchannelmixer=aa=${num(opacity)}`);
+    parts.push('format=yuva420p');
+  } else parts.push('format=yuv420p');
+  return `,${parts.join(',')}`;
+}
+
+/**
+ * A clip's sound: noise clean-up, its volume, the ducking curve (for ducked clips), fades.
+ * Times in expressions are seconds from the clip's start (before it's delayed into place).
+ */
+function soundFilters(clip: Clip, volume: number, duck: readonly GainKey[]): string {
+  const parts: string[] = [];
+  if (clip.denoise) parts.push('afftdn=nr=12:nf=-30');
+  parts.push(`volume=${num(volume)}`);
+  if (clip.duck && duck.length > 0) {
+    const keys = clipEnvelope(duck, clip);
+    if (keys.some((k) => k.gain !== 1))
+      parts.push(`volume='${linearExpression(keys.map((k) => ({ t: k.t, v: k.gain })))}':eval=frame`);
+  }
+  const length = clipDuration(clip);
+  const fi = Math.min(clip.fadeInSec ?? 0, length / 2);
+  const fo = Math.min(clip.fadeOutSec ?? 0, length / 2);
+  if (fi > 0) parts.push(`afade=t=in:st=0:d=${num(fi)}`);
+  if (fo > 0) parts.push(`afade=t=out:st=${num(length - fo)}:d=${num(fo)}`);
+  return `,${parts.join(',')}`;
+}
+
+/** Straight lines between points, as an FFmpeg expression of t; holds the ends. */
+export function linearExpression(points: ReadonlyArray<{ t: number; v: number }>): string {
+  if (points.length === 0) return '1';
+  let expr = String(points.at(-1)!.v);
+  for (let i = points.length - 1; i >= 1; i--) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    const span = b.t - a.t;
+    const line = span > 0 ? `${a.v}+(${num(b.v - a.v)})*(t-${num(a.t)})/${num(span)}` : String(b.v);
+    expr = `if(lt(t,${num(b.t)}),${line},${expr})`;
+  }
+  return `if(lt(t,${num(points[0]!.t)}),${points[0]!.v},${expr})`;
+}
+
 function clampPx(v: number, max: number): number {
   return Math.max(0, Math.min(Math.max(0, max), v));
 }
@@ -302,14 +366,5 @@ export function focusExpression(
   cropX: (sourceSec: number) => number,
 ): string {
   if (keys.length === 0) return String(cropX(inSec));
-  const points = keys.map((k) => ({ t: Math.max(0, k.s - inSec), x: cropX(k.s) }));
-  let expr = String(points.at(-1)!.x);
-  for (let i = points.length - 1; i >= 1; i--) {
-    const a = points[i - 1]!;
-    const b = points[i]!;
-    const span = b.t - a.t;
-    const line = span > 0 ? `${a.x}+(${b.x - a.x})*(t-${num(a.t)})/${num(span)}` : String(b.x);
-    expr = `if(lt(t,${num(b.t)}),${line},${expr})`;
-  }
-  return `if(lt(t,${num(points[0]!.t)}),${points[0]!.x},${expr})`;
+  return linearExpression(keys.map((k) => ({ t: Math.max(0, k.s - inSec), v: cropX(k.s) })));
 }

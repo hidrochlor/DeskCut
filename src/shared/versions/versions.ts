@@ -241,10 +241,22 @@ export function rebuildFrom(version: Version, source: Version, now?: string): Ve
   }));
   // Rows this version added (no `from`) stay, on top as before.
   const own = version.rows.filter((r) => !r.from);
+  // Transitions are never dropped: the source's come along, and this version's own stay
+  // (moved to the remade row they belonged to). One that no longer sits at a cut just rests.
+  const newRowFor = new Map(rows.map((r) => [r.from, r.id]));
+  const ownIds = new Set(own.map((r) => r.id));
+  const kept = version.transitions.flatMap((t) => {
+    if (ownIds.has(t.rowId)) return [t];
+    const from = version.rows.find((r) => r.id === t.rowId)?.from;
+    const rowId = from ? newRowFor.get(from) : undefined;
+    if (!rowId) return [t];
+    const twin = fresh.transitions.some((f) => f.rowId === rowId && Math.abs(f.atSec - t.atSec) < 0.05);
+    return twin ? [] : [{ ...t, rowId }];
+  });
   return {
     ...version,
     rows: [...own, ...rows],
-    transitions: fresh.transitions,
+    transitions: [...fresh.transitions, ...kept],
     source: { ...version.source, at: now ?? new Date().toISOString() },
   };
 }

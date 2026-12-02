@@ -111,3 +111,11 @@
 .dc-preview__selection--strip {
   cursor: grab;
 }
+
+/* Holds the SVG filters for colour fixes; takes no space. */
+.dc-preview__defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}

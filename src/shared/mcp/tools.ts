@@ -3,6 +3,7 @@
  * (which lists them even while DeskCut is closed) and the app (which runs them).
  * Add new tools here; never change what an existing tool's arguments mean.
  */
+import { SUPPORTED_OPS } from '../ai/ops';
 
 export interface ToolDefinition {
   name: string;
@@ -140,19 +141,8 @@ const opSchema = {
   properties: {
     op: {
       type: 'string',
-      enum: [
-        'delete_range',
-        'split',
-        'trim_clip',
-        'move_clip',
-        'delete_clip',
-        'set_clip',
-        'add_clip',
-        'add_row',
-        'set_row',
-        'set_shape',
-        'add_transition',
-      ],
+      // Every edit DeskCut reads (one list, shared with the checker).
+      enum: [...SUPPORTED_OPS],
     },
     from: { type: 'number', description: 'delete_range: start (s).' },
     to: { type: 'number', description: 'delete_range: end (s).' },
@@ -205,6 +195,19 @@ const opSchema = {
         'add_transition: a motion you made instead of a built-in (see deskcut://capabilities, transitions, motionFormat). Check it first with check_motion.',
     },
     duration: { type: 'number', description: 'add_transition: total seconds (default 0.6).' },
+    fadeIn: { type: 'number', description: 'set_sound: seconds the sound fades in (0 = none, up to 10).' },
+    fadeOut: { type: 'number', description: 'set_sound: seconds the sound fades out (0 = none, up to 10).' },
+    duck: { type: 'boolean', description: 'set_sound: lower this clip (music) while someone talks.' },
+    denoise: { type: 'boolean', description: 'set_sound: clean up background noise (best for mic rows).' },
+    look: {
+      type: 'object',
+      description:
+        'set_look: radius 0..0.5 (rounded corners), opacity 0..1, brightness/contrast 0.5..1.5, saturation 0..2, warmth -1..1. 1 (0 for radius/warmth) = unchanged.',
+    },
+    crop: {
+      type: 'object',
+      description: 'set_look: trim the picture edges, {left, right, top, bottom}, each 0..0.45 of its size.',
+    },
     keys: {
       type: 'array',
       maxItems: 200,
@@ -251,7 +254,9 @@ const EDIT_HELP =
   'In 9:16 versions: set_layout {layout camera-top|no-camera|split}; set_focus {clip, x? | keys [{at, x}]} aims the crop of a picture in its strip (x 0..1 of the picture; keys make it move with the action). ' +
   'add_transition {row, at, type | motion, duration?} puts a transition at a cut (a time where one clip ends and the next starts on that row; also the very start or end of a row). ' +
   'If DeskCut has no built-in that matches what the user wants (e.g. "morph in right, fly out top-left"), build it as a motion (see capabilities) and send it as "motion". ' +
-  'Speed and effects are not available yet: say so instead of faking them. ' +
+  'set_sound {clip, volume?, fadeIn?, fadeOut?, duck?, denoise?}: fades in seconds; duck lowers music while someone talks; denoise cleans up hiss and hum. ' +
+  'set_look {clip, look?, crop?}: rounded corners, see-through, colour fix, trimmed edges (pictures only). ' +
+  'Speed changes and other effects are not available yet: say so instead of faking them. ' +
   'Follow the editing rules from get_brand_kit.';
 
 export const STYLE_TOOLS: readonly ToolDefinition[] = [

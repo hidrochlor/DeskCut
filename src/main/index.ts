@@ -6,7 +6,7 @@ import { IpcChannel } from '@shared/ipc';
 import { FfmpegLocator } from './ffmpeg/FfmpegLocator';
 import { FolderWatcher } from './folders/FolderWatcher';
 import { AiLink } from './bridge/AiLink';
-import { AiTools } from './bridge/AiTools';
+import { AiTools, readPeaks } from './bridge/AiTools';
 import { BridgeServer } from './bridge/BridgeServer';
 import { ExportService } from './export/ExportService';
 import { broadcastAiEvent, registerAiIpc } from './ipc/registerAiIpc';
@@ -137,7 +137,13 @@ void app.whenReady().then(() => {
         ),
       ),
     );
-  const exporter = new ExportService({ ffmpeg, emit: broadcastExportEvent, textImage });
+  const exporter = new ExportService({
+    ffmpeg,
+    emit: broadcastExportEvent,
+    textImage,
+    peaksFor: (item) =>
+      item.waveformPath && cache.contains(item.waveformPath) ? readPeaks(item.waveformPath) : null,
+  });
   registerIpc({ media, settings, watcher, projects, exporter, text });
 
   // Speech-to-text (whisper.cpp): downloaded on first use into the app data folder.

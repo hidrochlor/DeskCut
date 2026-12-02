@@ -177,6 +177,8 @@ export class SettingsPanel extends Component {
     else if (this.section === 'import') this.content.append(...this.importSection(state));
     else if (this.section === 'brand') this.content.append(...this.brandSection(state));
     else if (this.section === 'rules') this.content.append(...this.rulesSection(state));
+    else if (this.section === 'export') this.content.append(...this.exportSection(state));
+    else if (this.section === 'ai') this.content.append(...this.aiSection(state));
     else
       this.content.append(
         h('div', { class: 'dc-settings__later' }, 'This section arrives in a later update.'),
@@ -647,6 +649,105 @@ export class SettingsPanel extends Component {
         : null,
       toggle,
     );
+  }
+
+  /* Export defaults: what the Export panel starts with. */
+
+  private exportSection(state: Readonly<AppState>): HTMLElement[] {
+    const defaults = state.settings?.exportDefaults ?? { quality: '1080p' as const, hardware: true };
+    const save = (patch: Partial<typeof defaults>): void => {
+      const next = { ...defaults, ...patch };
+      const api = this.ctx.api;
+      if (api?.settings.setExportDefaults)
+        void api.settings.setExportDefaults(next).then((s) => this.ctx.actions.setSettings(s));
+      else if (state.settings) this.ctx.actions.setSettings({ ...state.settings, exportDefaults: next });
+    };
+    const hw = h('input', {
+      attrs: { type: 'checkbox', role: 'switch', 'aria-label': 'Faster export (Intel Quick Sync)' },
+      on: { change: () => save({ hardware: hw.checked }) },
+    });
+    hw.checked = defaults.hardware;
+    return [
+      h(
+        'div',
+        { class: 'dc-settings__rows' },
+        h('span', { class: 'dc-settings__label' }, 'QUALITY'),
+        chips(
+          'Export quality',
+          [
+            ['720p', '720p'],
+            ['1080p', '1080p'],
+            ['original', 'Original'],
+          ],
+          defaults.quality,
+          (quality) => save({ quality }),
+        ),
+        h(
+          'label',
+          { class: 'dc-settings__row' },
+          h(
+            'span',
+            { class: 'dc-settings__row-text' },
+            'Faster export (Intel Quick Sync)',
+            h(
+              'span',
+              { class: 'dc-settings__hint' },
+              'Used when this PC has it; otherwise exports still work, a bit slower.',
+            ),
+          ),
+          hw,
+        ),
+        h(
+          'p',
+          { class: 'dc-settings__rules-note' },
+          'Files are MP4 (H.264 video, AAC sound), saved in the project folder unless you pick another place when exporting.',
+        ),
+      ),
+    ];
+  }
+
+  /* AI connection: one key per PC; what the AI may do is set per project. */
+
+  private aiSection(state: Readonly<AppState>): HTMLElement[] {
+    const { status, clientName } = state.ai;
+    const text =
+      status === 'connected'
+        ? `Connected${clientName ? ` · ${clientName}` : ''}`
+        : status === 'waiting'
+          ? 'Waiting for your AI app'
+          : 'Not connected';
+    return [
+      h(
+        'div',
+        { class: 'dc-settings__rows' },
+        h(
+          'div',
+          { class: 'dc-settings__row' },
+          h(
+            'span',
+            { class: 'dc-settings__row-text' },
+            text,
+            h(
+              'span',
+              { class: 'dc-settings__hint' },
+              'Your AI app talks to DeskCut through MCP with a key made on this PC. Nothing changes in a project without you.',
+            ),
+          ),
+          h(
+            'span',
+            { class: 'dc-settings__row-actions' },
+            this.button('Set up or change…', () => this.ctx.actions.openPanel('connect'), false),
+          ),
+        ),
+        h(
+          'p',
+          { class: 'dc-settings__rules-note' },
+          state.session.screen === 'editor'
+            ? 'What your AI may do (read the timeline, listen, look at frames, apply edits) is set per project in This project.'
+            : 'What your AI may do is set per project: open a project, then Settings → This project.',
+        ),
+      ),
+    ];
   }
 
   private button(label: string, onClick: () => void, disabled: boolean, quiet = false): HTMLButtonElement {

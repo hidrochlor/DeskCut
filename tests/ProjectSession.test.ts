@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppSettings, DeskCutApi, OpenedProject } from '@shared/ipc';
 import type { BrandKit } from '@shared/style/brandKit';
-import type { SpeechSettings } from '@shared/ipc';
+import type { ExportDefaults, SpeechSettings } from '@shared/ipc';
 import { fakeSpeech } from './helpers/fakeSpeech';
 import { createProject } from '@shared/project/createProject';
 import { DeleteClips, RippleDelete } from '@shared/commands/clipCommands';
@@ -66,6 +66,10 @@ function fakeApi() {
       }),
       setSpeech: vi.fn(async (speech: SpeechSettings): Promise<AppSettings> => {
         settings.speech = speech;
+        return { ...settings };
+      }),
+      setExportDefaults: vi.fn(async (exportDefaults: ExportDefaults): Promise<AppSettings> => {
+        settings.exportDefaults = exportDefaults;
         return { ...settings };
       }),
     },

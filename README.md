@@ -2,7 +2,7 @@
 
 A PC video editor for solo creators. The video stays the focus; every advanced control lives in a floating panel that opens when you click something. You can drive it with your own AI app over MCP (from phase P4).
 
-Working name. Status: **P7 — Versions & Shorts** (9:16 Shorts with camera-on-top layouts, a crop that follows the action, app button zones, bringing in changes; the AI picks moments for a Short. Captions, brand kit, AI edits with review, export, editing and saving from earlier phases). Next: P8, the rest (transitions, sound extras, image edit mode).
+Working name. Status: **P8 — Transitions, sound and look** (motion transitions you can build yourself; fades, music that lowers itself while someone talks, noise clean-up; crop edges, rounded corners, colour fix; export defaults in Settings). Before that, **P7 — Versions & Shorts** (9:16 Shorts with camera-on-top layouts, a crop that follows the action, app button zones, bringing in changes; the AI picks moments for a Short. Captions, brand kit, AI edits with review, export, editing and saving from earlier phases). Next: the rest of P8 (image edit mode, speed, logo / intro).
 
 ## Run it
 

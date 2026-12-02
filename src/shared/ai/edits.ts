@@ -9,6 +9,9 @@ import {
   RippleDelete,
   SetClipTransform,
   SetClipVolume,
+  SetClipSound,
+  SetClipLook,
+  SetClipCrop,
   SplitClips,
   TrimClip,
 } from '../commands/clipCommands';
@@ -17,6 +20,7 @@ import { AddRow, SetAspect, SetRowFlag } from '../commands/rowCommands';
 import { AddTransition } from '../commands/transitionCommands';
 import { parseMotionSpec } from '../motion/parseMotionSpec';
 import { createId } from '../id';
+import { SUPPORTED_OPS } from './ops';
 import { formatTime } from '../project/resolution';
 import { CORNER_TRANSFORM } from '../timeline/geometry';
 import {
@@ -42,30 +46,10 @@ const NOT_YET: Record<string, string> = {
   auto_captions: 'automatic captions from speech',
   set_speed: 'speed changes',
   speed: 'speed changes',
-  crop: 'cropping',
-  fade: 'fades',
   add_effect: 'effects',
-  color: 'colour changes',
 };
 
-export const SUPPORTED_OPS = [
-  'delete_range',
-  'split',
-  'trim_clip',
-  'move_clip',
-  'delete_clip',
-  'set_clip',
-  'add_clip',
-  'add_row',
-  'set_row',
-  'set_shape',
-  'add_text',
-  'set_text',
-  'add_captions',
-  'set_layout',
-  'set_focus',
-  'add_transition',
-] as const;
+export { SUPPORTED_OPS } from './ops';
 
 /** An edit DeskCut doesn't have (yet). */
 export class UnsupportedEdit extends Error {
@@ -208,6 +192,48 @@ function readOp(raw: unknown, note: (reason: string) => void = () => undefined):
       if (layout !== 'camera-top' && layout !== 'no-camera' && layout !== 'split')
         throw new Error('"layout" must be camera-top, no-camera or split.');
       return { op, layout };
+    }
+    case 'set_sound': {
+      const b = (key: string): boolean | undefined => {
+        const v = o[key];
+        if (v === undefined) return undefined;
+        if (typeof v !== 'boolean') throw new Error(`"${key}" must be true or false.`);
+        return v;
+      };
+      const volume = n('volume', false);
+      if (volume !== undefined && (volume < 0 || volume > 2)) throw new Error('"volume" must be 0..2.');
+      const out = with_(
+        { op, clip: s('clip')! },
+        {
+          volume,
+          fadeIn: n('fadeIn', false),
+          fadeOut: n('fadeOut', false),
+          duck: b('duck'),
+          denoise: b('denoise'),
+        },
+      );
+      if (Object.keys(out).length <= 2)
+        throw new Error('"set_sound" needs volume, fadeIn, fadeOut, duck or denoise.');
+      return out;
+    }
+    case 'set_look': {
+      const record = (key: string, allowed: readonly string[]): Record<string, number> | undefined => {
+        const v = o[key];
+        if (v === undefined) return undefined;
+        if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error(`"${key}" must be an object.`);
+        const out: Record<string, number> = {};
+        for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+          if (!allowed.includes(k)) throw new Error(`"${key}" has no "${k}". It has: ${allowed.join(', ')}.`);
+          if (typeof x !== 'number' || !Number.isFinite(x))
+            throw new Error(`"${key}.${k}" must be a number.`);
+          out[k] = x;
+        }
+        return out;
+      };
+      const look = record('look', ['radius', 'opacity', 'brightness', 'contrast', 'saturation', 'warmth']);
+      const crop = record('crop', ['left', 'right', 'top', 'bottom']);
+      if (!look && !crop) throw new Error('"set_look" needs "look" and/or "crop".');
+      return with_({ op, clip: s('clip')! }, { look, crop });
     }
     case 'set_focus': {
       const raw = o['keys'];
@@ -400,6 +426,29 @@ export function opToCommands(project: Project, version: Version, op: EditOp): Co
     case 'set_layout':
       if (version.aspect !== '9:16') throw new CommandError('Layouts are for vertical (9:16) versions.');
       return [new SetVerticalLayout(op.layout)];
+    case 'set_sound': {
+      const found = clipRef(version, op.clip);
+      if (found.row.kind === 'text') throw new CommandError('Text has no sound.');
+      const commands: Command[] = [];
+      if (op.volume !== undefined) commands.push(new SetClipVolume(op.clip, op.volume));
+      const patch = {
+        ...(op.fadeIn !== undefined ? { fadeInSec: op.fadeIn } : {}),
+        ...(op.fadeOut !== undefined ? { fadeOutSec: op.fadeOut } : {}),
+        ...(op.duck !== undefined ? { duck: op.duck } : {}),
+        ...(op.denoise !== undefined ? { denoise: op.denoise } : {}),
+      };
+      if (Object.keys(patch).length) commands.push(new SetClipSound(op.clip, patch));
+      return commands;
+    }
+    case 'set_look': {
+      const found = clipRef(version, op.clip);
+      if (found.row.kind !== 'video')
+        throw new CommandError('Only pictures have a look (corners, colour, crop).');
+      const commands: Command[] = [];
+      if (op.look) commands.push(new SetClipLook(op.clip, op.look));
+      if (op.crop) commands.push(new SetClipCrop(op.clip, op.crop));
+      return commands;
+    }
     case 'set_focus': {
       const found = clipRef(version, op.clip);
       if (!found.clip.transform?.band)

@@ -11,6 +11,7 @@ import { StylePanel } from './bodies/StylePanel';
 import { TextPanel } from './bodies/TextPanel';
 import { TransitionsPanel } from './bodies/TransitionsPanel';
 import { KitPanel } from './bodies/KitPanel';
+import { SOUND_PANEL_ID, SoundPanel } from './bodies/SoundPanel';
 import { VersionPanel } from './bodies/VersionPanel';
 import { VERSION_PANEL_ID } from '../state/VersionOps';
 import { KIT_PANEL_ID } from '../state/StyleOps';
@@ -45,6 +46,15 @@ export function registerPanels(registry: PanelRegistry): void {
     placement: 'top-left',
     width: 340,
     createBody: (ctx) => new LayersPanel(ctx),
+  });
+  registry.register({
+    id: SOUND_PANEL_ID,
+    title: 'Sound',
+    tone: 'green',
+    placement: 'top-right',
+    width: 300,
+    divider: false,
+    createBody: (ctx) => new SoundPanel(ctx),
   });
   registry.register({
     id: CLIP_PANEL_ID,

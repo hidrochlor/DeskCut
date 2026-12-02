@@ -1,0 +1,48 @@
+/* Sound (design scene "sound"); shares the Clip panel's sections, sliders and More list. */
+
+.dc-sound {
+  display: flex;
+  flex-direction: column;
+}
+
+.dc-sound__head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px var(--dc-space-4) 14px;
+  border-bottom: 1px solid var(--dc-color-border);
+}
+
+.dc-sound__name {
+  font-family: var(--dc-font-display);
+  font-size: 20px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dc-sound__meta {
+  font-family: var(--dc-font-mono);
+  font-size: var(--dc-text-sm);
+  color: var(--dc-color-text-muted);
+}
+
+.dc-sound__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dc-sound__sub {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--dc-text-xs);
+  color: var(--dc-color-text-muted);
+}
+
+.dc-sound__empty {
+  margin: 0;
+  padding: var(--dc-space-4);
+  color: var(--dc-color-text-muted);
+}
