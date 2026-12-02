@@ -53,3 +53,20 @@ describe('shallowEqual', () => {
     expect(shallowEqual({ a: {} }, { a: {} })).toBe(false);
   });
 });
+
+describe('nested updates', () => {
+  it('listeners after a nested update see the newest state', () => {
+    const store = new Store({ a: 0, b: 0 });
+    store.subscribe((s) => {
+      if (s.a === 1 && s.b === 0) store.update('b', (x) => ({ ...x, b: 1 }));
+    });
+    const seen: number[] = [];
+    store.select(
+      (s) => s.b,
+      (b) => seen.push(b),
+    );
+    store.update('a', (x) => ({ ...x, a: 1 }));
+    expect(seen).toEqual([0, 1]);
+    expect(store.get()).toEqual({ a: 1, b: 1 });
+  });
+});

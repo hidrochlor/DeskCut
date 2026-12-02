@@ -39,7 +39,9 @@ export class Store<T extends object> {
     if (updated === previous) return;
     this.state = updated;
     if (this.debug && !options.quiet) console.debug(`[action] ${action}`, updated);
-    for (const listener of [...this.listeners]) listener(updated, previous, action);
+    // A listener may update the store again; later listeners then get the newest state,
+    // never the one from before that nested update.
+    for (const listener of [...this.listeners]) listener(this.state, previous, action);
   }
 
   subscribe(listener: Listener<T>): () => void {
