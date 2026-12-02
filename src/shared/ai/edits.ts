@@ -1,5 +1,7 @@
 import {
   AddClip,
+  AddText,
+  SetClipText,
   DeleteClips,
   MoveClip,
   RippleDelete,
@@ -33,9 +35,8 @@ import type { EditOp, ProposedChange, UnsupportedRequest } from '../types/propos
 /** Edits people ask for that DeskCut doesn't do yet; reported honestly and logged. */
 const NOT_YET: Record<string, string> = {
   add_transition: 'transitions',
-  add_text: 'text and titles',
-  add_caption: 'captions',
-  add_captions: 'captions',
+  add_captions: 'automatic captions from speech',
+  auto_captions: 'automatic captions from speech',
   set_speed: 'speed changes',
   speed: 'speed changes',
   crop: 'cropping',
@@ -55,6 +56,8 @@ export const SUPPORTED_OPS = [
   'add_row',
   'set_row',
   'set_shape',
+  'add_text',
+  'set_text',
 ] as const;
 
 /** An edit DeskCut doesn't have (yet). */
@@ -180,6 +183,21 @@ function readOp(raw: unknown): EditOp {
         throw new Error('"shape" must be 16:9, 9:16 or 1:1.');
       return { op, shape };
     }
+    case 'add_text': {
+      const kind = s('kind', false);
+      if (kind && kind !== 'title' && kind !== 'caption' && kind !== 'callout')
+        throw new Error('"kind" must be title, caption or callout.');
+      return with_(
+        { op, text: s('text')!.slice(0, 300), start: n('start')! },
+        { length: n('length', false), kind, row: s('row', false) },
+      );
+    }
+    case 'set_text': {
+      const kind = s('kind', false);
+      if (kind && kind !== 'title' && kind !== 'caption' && kind !== 'callout')
+        throw new Error('"kind" must be title, caption or callout.');
+      return with_({ op, clip: s('clip')! }, { text: s('text', false)?.slice(0, 300), kind });
+    }
     default:
       if (NOT_YET[op]) throw new UnsupportedEdit(`DeskCut can't do ${NOT_YET[op]} yet.`);
       throw new UnsupportedEdit(
@@ -285,6 +303,28 @@ export function opToCommands(project: Project, version: Version, op: EditOp): Co
       return [new SetRowFlag(rowRef(version, op.row).id, 'hidden', op.hidden)];
     case 'set_shape':
       return [new SetAspect(op.shape)];
+    case 'add_text': {
+      inside(op.start, 'Start');
+      const kind = op.kind ?? 'title';
+      if (op.row) return [new AddText(rowRef(version, op.row).id, op.text, kind, op.start, op.length)];
+      const row = version.rows.find((r) => r.kind === 'text' && !r.locked);
+      if (row) return [new AddText(row.id, op.text, kind, op.start, op.length)];
+      // No text row yet: make one (it goes on top).
+      const add = new AddRow('text');
+      return [add, new AddText(add.row.id, op.text, kind, op.start, op.length)];
+    }
+    case 'set_text': {
+      const found = clipRef(version, op.clip);
+      if (found.clip.text === undefined) throw new CommandError('That clip is not text.');
+      if (op.text === undefined && op.kind === undefined)
+        throw new CommandError('"set_text" needs "text" and/or "kind".');
+      return [
+        new SetClipText(op.clip, {
+          ...(op.text !== undefined ? { text: op.text } : {}),
+          ...(op.kind ? { kind: op.kind } : {}),
+        }),
+      ];
+    }
   }
 }
 

@@ -33,7 +33,9 @@ function fakeApi() {
       setWatchFolder: async (path) => (settings = { ...settings, watchFolder: path }),
       pickProjectsFolder: async () => 'D:\\Edits',
       setProjectsFolder: async (path) => (settings = { ...settings, projectsFolder: path ?? 'V:\\DeskCut' }),
+      setBrandKit: async (brandKit) => (settings = { ...settings, brandKit }),
     },
+    text: { store: async (key) => `C:\\cache\\${key}.png` },
     export: exporter.api,
     ai: aiFake.api,
     project: {

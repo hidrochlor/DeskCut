@@ -3,6 +3,7 @@ import type { Store } from '../core/Store';
 import type { Actions } from '../state/actions';
 import type { AppState } from '../state/AppState';
 import type { ReviewOps } from '../state/ReviewOps';
+import type { StyleOps } from '../state/StyleOps';
 
 /** Share the project with the AI side this long after the last change. */
 const PUBLISH_MS = 300;
@@ -17,6 +18,7 @@ export class AiBridge {
     private readonly actions: Actions,
     private readonly api: DeskCutApi | undefined,
     private readonly review: ReviewOps,
+    private readonly style?: StyleOps,
   ) {}
 
   get available(): boolean {
@@ -31,6 +33,7 @@ export class AiBridge {
       ai.onEvent((event) => {
         if (event.type === 'status') this.actions.setAiStatus(event.status, event.client);
         else if (event.type === 'activity') this.actions.addAiActivity(event.at, event.text);
+        else if (event.type === 'kit') this.style?.receiveDraft(event.kit);
         else this.review.receive(event.proposal);
       }),
     );

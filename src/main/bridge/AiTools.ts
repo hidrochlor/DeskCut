@@ -14,6 +14,16 @@ import {
   type Version,
 } from '@shared/types/project';
 import type { Proposal, UnsupportedRequest } from '@shared/types/proposals';
+import {
+  DEFAULT_KIT,
+  STYLE_LABELS,
+  describeValue,
+  parseKit,
+  styleOf,
+  type BrandKit,
+} from '@shared/style/brandKit';
+import type { AspectRatio } from '@shared/types/project';
+import type { Clip } from '@shared/types/project';
 import { timelineLevels, type Peaks } from './audioLevels';
 import { frameTimes, renderFrame } from './frames';
 import { findSceneChanges, sceneParts } from './sceneChanges';
@@ -33,6 +43,12 @@ export interface AiToolsDeps {
   log: (text: string) => void;
   /** Hands a new or updated proposal to the app for Review. */
   propose: (proposal: Proposal) => void;
+  /** The brand kit saved in Settings. */
+  brandKit?: () => BrandKit;
+  /** Hands a drafted kit to the app; the user saves or skips it. */
+  proposeKit?: (kit: BrandKit) => void;
+  /** Path of the drawn picture of a text clip, when the app has drawn it. */
+  textImage?: (clip: Clip, project: Project, aspect: AspectRatio) => string | null;
   now?: () => Date;
 }
 
@@ -71,6 +87,10 @@ export class AiTools {
           return this.proposeEdits(args, client);
         case 'update_proposal':
           return this.updateProposal(args, client);
+        case 'get_brand_kit':
+          return this.getBrandKit();
+        case 'propose_brand_kit':
+          return this.proposeBrandKit(args);
         default:
           throw new ToolError(`DeskCut has no tool called "${name}".`);
       }
@@ -120,6 +140,48 @@ export class AiTools {
       );
     }
     return { project, missing };
+  }
+
+  private kit(): BrandKit {
+    return this.deps.brandKit?.() ?? DEFAULT_KIT;
+  }
+
+  private getBrandKit(): ToolResult {
+    const kit = this.kit();
+    const { project } = this.deps.snapshot();
+    const style = styleOf(kit, project?.style);
+    const changes = project?.style
+      ? STYLE_LABELS.filter(([key]) => project.style?.[key] !== undefined).map(([key, label]) => ({
+          setting: label,
+          brandKit: describeValue(key, kit[key]),
+          thisVideo: describeValue(key, style[key]),
+        }))
+      : [];
+    this.deps.log('Read the brand kit');
+    return text({
+      brandKit: Object.fromEntries(STYLE_LABELS.map(([key, label]) => [label, describeValue(key, kit[key])])),
+      raw: { ...kit, rules: undefined, answers: undefined },
+      editingRules: kit.rules.filter((r) => r.on).map((r) => r.text),
+      ...(project ? { thisVideoChanges: changes } : {}),
+      note: "Text clips you add are drawn with this video's style. Follow the editing rules.",
+    });
+  }
+
+  private proposeBrandKit(args: Args): ToolResult {
+    if (!this.deps.proposeKit) throw new ToolError('This version of DeskCut cannot take a brand kit draft.');
+    const raw = args['kit'];
+    if (!raw || typeof raw !== 'object') throw new ToolError('"kit" must be an object.');
+    const draft = parseKit(
+      { ...(raw as Record<string, unknown>), answers: args['answers'] ?? [] },
+      this.kit(),
+    );
+    this.deps.proposeKit(draft);
+    this.deps.log('Drafted a brand kit');
+    return text({
+      ok: true,
+      shown: 'DeskCut is showing the draft to the user. They can save it, skip it, or ask you to change it.',
+      draft: { ...draft, answers: undefined },
+    });
   }
 
   private getProject(): ToolResult {
@@ -178,7 +240,15 @@ export class AiTools {
     if (times.length === 0) throw new ToolError('Nothing on the timeline to look at yet.');
     const content: ToolContent[] = [];
     for (const t of times) {
-      const jpg = await renderFrame(this.deps.ffmpeg, project, version, t, this.deps.tempDir);
+      const jpg = await renderFrame(
+        this.deps.ffmpeg,
+        project,
+        version,
+        t,
+        this.deps.tempDir,
+        undefined,
+        (clip) => (this.deps.textImage ? this.deps.textImage(clip, project, version.aspect) : null),
+      );
       content.push({
         type: 'text',
         text: `Frame at ${t.toFixed(2)} s (${formatTime(t)})${jpg ? '' : ': nothing on screen (black)'}`,

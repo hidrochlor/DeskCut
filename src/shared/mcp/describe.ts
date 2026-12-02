@@ -127,7 +127,7 @@ export function describeCapabilities(): Record<string, unknown> {
     rows: {
       video: 'videos and images; rows higher up show on top',
       sound: 'music, voice and other sound files; all play together',
-      text: 'titles and captions (editing arrives later)',
+      text: 'titles, captions and callouts drawn in the brand kit style; text rows sit on top of every picture',
     },
     clip: {
       cut: 'clips can be split, trimmed at either end, moved and deleted',
@@ -140,11 +140,23 @@ export function describeCapabilities(): Record<string, unknown> {
       corner: { x: 0.82, y: 0.8, scale: 0.3 },
       sideBySide: 'this clip right half (x 0.75, scale 0.5), the one under it left half (x 0.25, scale 0.5)',
     },
+    text: {
+      kinds: {
+        title: 'big heading in the kit title style and position',
+        caption: 'subtitle-style line in the kit caption look; *stars* highlight words',
+        callout: 'small label in the top-left corner on the highlight colour',
+      },
+      edit: 'add_text {text, start, length?, kind?, row?}; set_text {clip, text?, kind?}',
+      captions:
+        'one at a time with add_text kind "caption"; automatic captions from speech are not available yet',
+      style:
+        'fonts and colours come from the brand kit (get_brand_kit); draft a new kit with propose_brand_kit',
+    },
     transitions: 'not available yet',
     effects: 'not available yet',
     export: { formats: ['mp4'], quality: ['720p', '1080p', 'original'] },
-    aiCanEdit: false,
+    aiCanEdit: true,
     aiEditingNote:
-      'Editing through the AI arrives in a later version; describe the edits and the user applies them.',
+      'Send edits with propose_edits. The user reviews and applies them (or they apply at once when the user allowed it). Follow the editing rules from get_brand_kit.',
   };
 }

@@ -1,5 +1,6 @@
 import { CommandError, type Command } from '@shared/commands/Command';
 import { execute, executeVersions, redo, undo, type ExecuteOptions } from '@shared/commands/history';
+import type { BrandKit, StyleOverrides } from '@shared/style/brandKit';
 import type { Proposal, ProposalStatus } from '@shared/types/proposals';
 import { SetAspect } from '@shared/commands/rowCommands';
 import type { AppInfo, AppSettings, RecentProject } from '@shared/ipc';
@@ -266,6 +267,19 @@ export class Actions {
       ...s,
       project: { ...s.project, settings: { ...s.project.settings, ...patch } },
     }));
+  }
+
+  /** This video's changes to the brand kit. Saved with the project. */
+  setStyle(style: StyleOverrides): void {
+    this.store.update('project/style', (s) => {
+      const project: Project = { ...s.project, style };
+      if (Object.keys(style).length === 0) delete project.style;
+      return { ...s, project };
+    });
+  }
+
+  setKitDraft(kit: BrandKit | null): void {
+    this.store.update('ai/kit-draft', (s) => ({ ...s, ai: { ...s.ai, kitDraft: kit } }));
   }
 
   setExport(patch: Partial<ExportState>): void {

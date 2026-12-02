@@ -1,4 +1,5 @@
-import { SetClipTransform, SetClipVolume } from '@shared/commands/clipCommands';
+import { SetClipText, SetClipTransform, SetClipVolume } from '@shared/commands/clipCommands';
+import type { TextKind } from '@shared/style/brandKit';
 import { CommandBundle, type Command } from '@shared/commands/Command';
 import { SetRowFlag } from '@shared/commands/rowCommands';
 import { activeVersion } from '@shared/project/createProject';
@@ -12,6 +13,7 @@ import { clear, cx, h } from '../../core/dom';
 import { icon } from '../../core/icons';
 import type { AppContext } from '../../state/AppContext';
 import type { AppState } from '../../state/AppState';
+import { SAMPLE_TEXT } from '../../state/StyleOps';
 import { mainVideoRow } from '../../timeline/rowColors';
 import './ClipPanel.css';
 
@@ -20,6 +22,12 @@ interface Selected {
   row: Row;
   media: MediaItem | undefined;
 }
+
+const TEXT_KINDS: ReadonlyArray<[TextKind, string]> = [
+  ['title', 'Title'],
+  ['caption', 'Caption'],
+  ['callout', 'Callout'],
+];
 
 const SIDE_RIGHT: ClipTransform = { x: 0.75, y: 0.5, scale: 0.5 };
 const SIDE_LEFT: ClipTransform = { x: 0.25, y: 0.5, scale: 0.5 };
@@ -52,8 +60,12 @@ export class ClipPanel extends Component {
   private volumeInput: HTMLInputElement | null = null;
   private volumeValue: HTMLElement | null = null;
   private meta: HTMLElement | null = null;
+  private titleEl: HTMLElement | null = null;
   private gridButtons: HTMLButtonElement[] = [];
   private layoutButtons = new Map<string, HTMLButtonElement>();
+  private textInput: HTMLTextAreaElement | null = null;
+  private kindButtons = new Map<TextKind, HTMLButtonElement>();
+  private textTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly ctx: AppContext) {
     super();
@@ -104,8 +116,10 @@ export class ClipPanel extends Component {
       this.builtFor = signature;
       clear(this.body);
       this.sizeInput = this.volumeInput = null;
+      this.textInput = null;
       this.gridButtons = [];
       this.layoutButtons.clear();
+      this.kindButtons.clear();
       if (one) this.build(one, state);
       else this.body.append(this.multiple(selected.length));
     }
@@ -141,7 +155,11 @@ export class ClipPanel extends Component {
       h(
         'div',
         { class: 'dc-clip__head' },
-        h('span', { class: 'dc-clip__title', attrs: { title: media?.path ?? '' } }, displayName(clip, media)),
+        (this.titleEl = h(
+          'span',
+          { class: 'dc-clip__title', attrs: { title: media?.path ?? '' } },
+          displayName(clip, media),
+        )),
         this.meta,
         locked
           ? h(
@@ -153,6 +171,14 @@ export class ClipPanel extends Component {
           : null,
       ),
     );
+
+    if (clip.text !== undefined) {
+      this.buildText(clip, locked);
+      this.body.append(
+        this.footer(state.ai.status === 'connected', 'or ask your AI “add a title at the start”'),
+      );
+      return;
+    }
 
     if (picture) {
       this.sizeValue = h('span', { class: 'dc-clip__value' });
@@ -283,11 +309,96 @@ export class ClipPanel extends Component {
     );
   }
 
-  private footer(aiConnected: boolean): HTMLElement {
+  /** Text clips: the words, the kind, and where the look comes from. */
+  private buildText(clip: Clip, locked: boolean): void {
+    const commit = (merge: boolean): void => {
+      if (this.textTimer) clearTimeout(this.textTimer);
+      this.textTimer = null;
+      const value = this.textInput?.value.trim() ?? '';
+      const current = findClip(activeVersion(this.ctx.store.get().project), clip.id)?.clip.text;
+      if (!value || value === current) return;
+      this.run(new SetClipText(clip.id, { text: value }), merge ? `text:${clip.id}` : undefined);
+    };
+    this.textInput = h('textarea', {
+      class: 'dc-clip__textarea',
+      attrs: { id: 'dc-clip-text', rows: 3, maxlength: 300, disabled: locked, spellcheck: 'true' },
+      on: {
+        input: () => {
+          if (this.textTimer) clearTimeout(this.textTimer);
+          this.textTimer = setTimeout(() => commit(true), 450);
+        },
+        change: () => commit(true),
+        keydown: (e) => {
+          e.stopPropagation(); // typing must not trigger editor shortcuts
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) this.textInput?.blur();
+        },
+      },
+    });
+    this.textInput.value = clip.text ?? '';
+    this.own(() => this.textTimer && clearTimeout(this.textTimer));
+    // A brand-new text clip: select the placeholder so typing replaces it.
+    if (!locked && Object.values(SAMPLE_TEXT).includes(clip.text ?? '')) {
+      const input = this.textInput;
+      requestAnimationFrame(() => {
+        if (input.isConnected) {
+          input.focus();
+          input.select();
+        }
+      });
+    }
+
+    const kinds = h('div', {
+      class: 'dc-clip__kinds',
+      attrs: { role: 'group', 'aria-label': 'Kind of text' },
+    });
+    for (const [kind, label] of TEXT_KINDS) {
+      const btn = h(
+        'button',
+        {
+          class: 'dc-clip__layout dc-clip__kind',
+          attrs: { type: 'button', 'aria-pressed': 'false', disabled: locked },
+          on: { click: () => this.run(new SetClipText(clip.id, { kind })) },
+        },
+        label,
+      );
+      this.kindButtons.set(kind, btn);
+      kinds.append(btn);
+    }
+    this.body.append(
+      h(
+        'div',
+        { class: 'dc-clip__section' },
+        h('label', { class: 'dc-clip__label', attrs: { for: 'dc-clip-text' } }, 'Text'),
+        this.textInput,
+        h('span', { class: 'dc-clip__soon' }, 'Put *stars* around words to highlight them.'),
+      ),
+      h('div', { class: 'dc-clip__section' }, h('span', { class: 'dc-clip__label' }, 'Kind'), kinds),
+      h(
+        'div',
+        { class: 'dc-clip__section' },
+        h(
+          'span',
+          { class: 'dc-clip__soon' },
+          "Fonts, colours and position come from this video's style. ",
+          h(
+            'button',
+            {
+              class: 'dc-clip__link',
+              attrs: { type: 'button' },
+              on: { click: () => this.ctx.actions.openPanel('text') },
+            },
+            'Change them in Text',
+          ),
+        ),
+      ),
+    );
+  }
+
+  private footer(aiConnected: boolean, hint = 'or ask your AI “move my camera left”'): HTMLElement {
     return h(
       'div',
       { class: 'dc-clip__footer' },
-      h('span', { class: 'dc-clip__hint' }, aiConnected ? 'or ask your AI “move my camera left”' : ''),
+      h('span', { class: 'dc-clip__hint' }, aiConnected ? hint : ''),
       h(
         'button',
         {
@@ -328,6 +439,11 @@ export class ClipPanel extends Component {
     if (this.volumeInput && document.activeElement !== this.volumeInput)
       this.volumeInput.value = String(volume);
     this.volumeValue?.replaceChildren(`${volume}%`);
+    const name = displayName(clip, sel.media);
+    if (this.titleEl && this.titleEl.textContent !== name) this.titleEl.textContent = name;
+    if (this.textInput && document.activeElement !== this.textInput && !this.textTimer)
+      this.textInput.value = clip.text ?? '';
+    for (const [kind, btn] of this.kindButtons) press(btn, (clip.textKind ?? 'title') === kind);
 
     const box = pictureBox(sel.media, version.aspect, t);
     this.gridButtons.forEach((btn, i) => {
@@ -390,7 +506,7 @@ export class ClipPanel extends Component {
 }
 
 function displayName(clip: Clip, media: MediaItem | undefined): string {
-  if (clip.text) return clip.text;
+  if (clip.text) return clip.text.replace(/\*/g, '');
   const name = media?.name ?? media?.path.split(/[\\/]/).pop();
   return name ? name.replace(/\.[^.]+$/, '') : 'Missing file';
 }

@@ -43,6 +43,8 @@ deskcut/
       capabilities.ts        what the editor can do (transitions, layouts, text styles)
       commands/              Command classes and undo history (see below)
       timeline/              timeline maths, frameAt (what plays at time t), picture geometry
+      style/                 brandKit (kit, this video's changes, cleaning untrusted kits), textImage (names a drawn text picture)
+      ai/edits.ts            the AI's edit language → commands, and the shared checker
       Validator.ts           checks every edit, user or AI
     main/
       index.ts               starts services, window, IPC
@@ -56,6 +58,7 @@ deskcut/
       ipc/registerIpc.ts     every request the UI can make, inputs checked
       export/                ExportService (runs FFmpeg, progress, cancel, Quick Sync check), exportPlan (edit list → FFmpeg command)
       bridge/                BridgeServer (127.0.0.1 + key), AiTools (MCP tools on the open project), AiLink (status, activity), aiApps (AI app setup), audioLevels, sceneChanges, frames
+      text/TextCache.ts      drawn text pictures (PNG) from the UI, for export and the AI's frames
       ProposalService.ts     (P5)
     preload/
       index.ts               the only bridge between UI and main (versioned API)
@@ -70,6 +73,9 @@ deskcut/
       timeline/              TimelineView (ruler, rows, clips, drag/trim/drop), waveforms
       services/              Playback (master clock), ProjectSession (autosave, open, create), Shortcuts, MediaBridge, WindowDropHandler
       state/EditOps.ts       everyday edits that pick rows/clips before running a Command
+      state/StyleOps.ts      brand kit + this video's style: set, reset, save to kit, kit drafts, add text
+      text/drawText.ts       draws a title / caption / callout on a transparent canvas
+      services/TextImages.ts draws text once per look, keeps it for the preview, hands it to main
     mcp/                     deskcut-mcp: MCP over stdin/stdout (McpServer), forwards to the app (BridgeClient)
 ```
 
@@ -81,7 +87,7 @@ Project
   settings: { width, height, fps }
   media: [{ id, path, hash, kind, duration, proxyPath, waveformPath }]
   versions: [Version]               // "Full cut", "60 s Short", ...
-  styleOverrides: { ...only what differs from the brand kit }
+  style?: { ...only what this video changed from the brand kit }   // v6
   proposals: [Proposal]             // waiting in Review
   requestedFeatures: [{ text, at }] // things the AI was asked for but can't do
 
@@ -101,13 +107,15 @@ Clip
   transform: { x, y, scale, crop }  // video only
   look: { radius, shadow, opacity } // video only
   volume, speed
-  styleRef                          // text only: name of a kit text style
+  text, textKind ("title" | "caption" | "callout")   // text only; *stars* highlight words
 
 Transition
   id, rowId, at (s), type, direction, duration
 
-BrandKit (global, app data folder)
-  colors, fonts, textStyles, rules, intro, outro, transitions (incl. saved custom ones)
+BrandKit (global, in settings.json, schemaVersion 1)
+  headingFont, bodyFont, accent, highlight, textColor,
+  title (size, capitals, line, position), captions (look, size, position),
+  rules: [{ text, on }], answers?   // later: logo, intro, outro, transitions
 ```
 
 The project folder: `project.json`, `proxies/`, `waveforms/`, `frames/` (cache). Original media stays where it is; the project stores paths and a file hash to detect moves.
@@ -139,6 +147,10 @@ Opening a project calls `MediaService.useProject`: it forgets the previous proje
 ## Export
 
 The renderer sends the whole project plus the chosen version, shape, quality and output path (`export.start`). Main checks the project with `loadProject`, accepts only output paths it suggested (`export.defaultOutput`) or the user picked (`export.pickOutput`), and builds one FFmpeg command with `buildExportPlan`. Each clip is its own input (`-ss`/`-t` on the original), so only the used parts are read. Picture placement uses `pictureBox`, the same function the preview uses. Progress comes from `-progress pipe:1`; events go to every window as `export:event`.
+
+## Text
+
+Text is drawn in the UI, where the fonts are loaded, never by FFmpeg. `TextImages` draws each text clip once per look as a transparent PNG the size of the frame, named `txt-<hash>` from everything that changes how it looks (words, kind, style, size). The preview shows it from memory; the PNG is sent to main (`text.store`), which checks the name and the PNG header. Export and `get_frames` find it by the same name; Export draws every text clip first, and a missing picture gives "Text is still being drawn".
 
 ## Preview vs export
 

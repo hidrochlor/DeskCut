@@ -1,5 +1,6 @@
 import { emptyHistory, type HistoryState } from '@shared/commands/history';
 import type { AppInfo, AppSettings, RecentProject } from '@shared/ipc';
+import type { BrandKit } from '@shared/style/brandKit';
 import type { MediaJobs } from '@shared/media/mediaStatus';
 import { createProject } from '@shared/project/createProject';
 import type { Project, Version } from '@shared/types/project';
@@ -33,6 +34,8 @@ export interface AiState {
   unread: number;
   /** What the AI did, newest last (kept short). */
   activity: Array<{ at: string; text: string }>;
+  /** A brand kit the AI drafted, waiting for the user to save or skip it. */
+  kitDraft: BrandKit | null;
 }
 
 export interface SkippedFile {
@@ -126,7 +129,7 @@ export interface AppState {
 export function createInitialState(): AppState {
   return {
     ui: { openPanel: null, anchor: null, dropActive: false },
-    ai: { status: 'disconnected', clientName: null, unread: 0, activity: [] },
+    ai: { status: 'disconnected', clientName: null, unread: 0, activity: [], kitDraft: null },
     project: createProject('Untitled project'),
     editor: initialEditor(),
     history: emptyHistory(),

@@ -3,6 +3,7 @@ import { rename, rm } from 'node:fs/promises';
 import { dirname, extname, join } from 'node:path';
 import type { ExportCapabilities, ExportEvent, ExportRequest } from '@shared/ipc';
 import { loadProject } from '@shared/project/projectFile';
+import type { AspectRatio, Clip, Project } from '@shared/types/project';
 import type { FfmpegPaths } from '../ffmpeg/FfmpegLocator';
 import {
   CancelledError,
@@ -16,6 +17,8 @@ import { buildExportPlan, ExportError, type VideoEncoder } from './exportPlan';
 
 export interface ExportServiceDeps {
   ffmpeg: FfmpegPaths;
+  /** Drawn picture of a text clip for this project and shape, or null if not drawn yet. */
+  textImage?: (clip: Clip, project: Project, aspect: AspectRatio) => string | null;
   emit(event: ExportEvent): void;
   now?: () => number;
 }
@@ -126,6 +129,7 @@ export class ExportService {
       encoder,
       output: temp,
       exists: existsSync,
+      textImage: (clip) => this.deps.textImage?.(clip, project, request.aspect) ?? null,
     });
     const now = this.deps.now ?? Date.now;
     let lastSent = 0;

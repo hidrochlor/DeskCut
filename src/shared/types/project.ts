@@ -9,6 +9,7 @@
 
 import type { MediaInfo } from './media';
 import type { Proposal, RequestedFeature } from './proposals';
+import type { StyleOverrides, TextKind } from '../style/brandKit';
 
 export const PROJECT_SCHEMA_VERSION = 1;
 
@@ -61,6 +62,8 @@ export interface Clip {
   mediaId?: string;
   /** Text content; only for text clips. */
   text?: string;
+  /** Added in P6: what a text clip is for (title, caption, callout). Default title. */
+  textKind?: TextKind;
   /** Where the clip starts on the timeline. */
   startSec: number;
   /** Part of the source that is used. For images, inSec is 0 and outSec is how long it shows. */
@@ -142,4 +145,6 @@ export interface Project {
   proposals?: Proposal[];
   /** Added in P5: things asked for that DeskCut can't do yet. */
   requestedFeatures?: RequestedFeature[];
+  /** Added in P6: this video's changes to the brand kit. Missing keys follow the kit. */
+  style?: StyleOverrides;
 }

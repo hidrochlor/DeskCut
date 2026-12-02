@@ -7,12 +7,14 @@
  *   v3  project.*, app.onBeforeClose / app.readyToClose, settings.recentProjects / projectsFolder
  *   v4  export.*
  *   v5  ai.* (connection, permissions snapshot, status and activity events)
+ *   v6  settings.brandKit / setBrandKit, text.store
  */
 import type { PrepareJob } from './types/media';
 import type { AspectRatio, MediaItem, Project, ProjectType } from './types/project';
+import type { BrandKit } from './style/brandKit';
 import type { Proposal } from './types/proposals';
 
-export const API_VERSION = 5;
+export const API_VERSION = 6;
 
 export const IpcChannel = {
   appInfo: 'app:info',
@@ -23,6 +25,8 @@ export const IpcChannel = {
   settingsPickWatchFolder: 'settings:pick-watch-folder',
   settingsSetWatchFolder: 'settings:set-watch-folder',
   settingsPickProjectsFolder: 'settings:pick-projects-folder',
+  settingsSetBrandKit: 'settings:set-brand-kit',
+  textStore: 'text:store',
   settingsSetProjectsFolder: 'settings:set-projects-folder',
   projectCreate: 'project:create',
   projectOpen: 'project:open',
@@ -61,6 +65,8 @@ export interface AppSettings {
   recentProjects?: RecentProject[];
   /** Where new projects are made (each gets its own folder inside). Always filled in by the app. */
   projectsFolder?: string;
+  /** Added in v6: how every video looks by default. Always filled in by the app. */
+  brandKit?: BrandKit;
 }
 
 /** One entry in the Start screen's Recent list. */
@@ -142,7 +148,9 @@ export type AiEvent =
   | { type: 'status'; status: AiLinkStatus; client: string | null }
   | { type: 'activity'; at: string; text: string }
   /** A new or updated proposal from the AI, for Review. */
-  | { type: 'proposal'; proposal: Proposal };
+  | { type: 'proposal'; proposal: Proposal }
+  /** The AI drafted a brand kit (kit interview) for the user to look at and save. */
+  | { type: 'kit'; kit: BrandKit };
 
 /** What the app shares with the AI side in main: the open project and session details. */
 export interface AiSnapshot {
@@ -178,6 +186,11 @@ export interface DeskCutApi {
     pickProjectsFolder(): Promise<string | null>;
     /** null goes back to the default (Videos/DeskCut). */
     setProjectsFolder(path: string | null): Promise<AppSettings>;
+    setBrandKit(kit: BrandKit): Promise<AppSettings>;
+  };
+  text: {
+    /** Keeps a drawn text clip (PNG) so export and the AI's frames can use it. Resolves to its file. */
+    store(key: string, png: Uint8Array): Promise<string>;
   };
   export: {
     capabilities(): Promise<ExportCapabilities>;

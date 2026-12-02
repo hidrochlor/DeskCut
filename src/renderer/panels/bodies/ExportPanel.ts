@@ -335,6 +335,10 @@ export class ExportPanel extends Component {
     if (!this.output) return;
     // Save first, so the exported file and the project on disk agree.
     await this.ctx.session.saveNow();
+    // Text clips are drawn here (where the fonts are) and handed to the export as pictures.
+    await this.ctx.text
+      .ensure(state.project, this.version(state), this.ctx.style.style(state), this.aspect)
+      .catch(() => undefined);
     await this.ctx.exporter.run({
       project: state.project,
       versionId: this.version(state).id,

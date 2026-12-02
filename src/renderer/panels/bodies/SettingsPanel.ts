@@ -1,14 +1,37 @@
+import { DEFAULT_KIT, FONTS, type BrandKit, type FontName } from '@shared/style/brandKit';
 import type { ProjectType } from '@shared/types/project';
 import { Component } from '../../core/Component';
-import { clear, h } from '../../core/dom';
+import { clear, cx, h } from '../../core/dom';
 import { icon } from '../../core/icons';
 import { shallowEqual } from '../../core/Store';
 import { shortFolder } from '../../format';
 import type { AppContext } from '../../state/AppContext';
 import type { AppState } from '../../state/AppState';
+import {
+  LOOKS,
+  POSITIONS,
+  chips,
+  fontSelect,
+  sizeSlider,
+  swatch,
+  switchRow,
+  textSample,
+} from './styleWidgets';
 import './SettingsPanel.css';
 
-type SectionId = 'project' | 'brand' | 'rules' | 'ai' | 'export' | 'import';
+export type SectionId = 'project' | 'brand' | 'rules' | 'ai' | 'export' | 'import';
+
+let nextSection: SectionId | null = null;
+
+/** Opens Settings on one section (e.g. Brand kit from the Style panel). */
+export function openSettingsAt(ctx: AppContext, section: SectionId): void {
+  nextSection = section;
+  ctx.actions.openPanel('settings');
+}
+
+const KIT_REQUEST =
+  'Help me set up my DeskCut brand kit. Ask me a few short questions about my videos (who they are for, the feel, colours, ' +
+  'how I like edits), then send a draft with the propose_brand_kit tool.';
 
 const TITLES: Record<SectionId, string> = {
   project: 'This project',
@@ -55,8 +78,11 @@ export class SettingsPanel extends Component {
 
   constructor(private readonly ctx: AppContext) {
     super();
-    this.section = ctx.store.get().session.screen === 'editor' ? 'project' : 'import';
+    this.section = nextSection ?? (ctx.store.get().session.screen === 'editor' ? 'project' : 'import');
+    nextSection = null;
   }
+
+  private editing: 'title' | 'caption' | 'callout' | null = null;
 
   protected render(): HTMLElement {
     this.nav = h('nav', { class: 'dc-settings__nav', attrs: { 'aria-label': 'Settings sections' } });
@@ -114,6 +140,7 @@ export class SettingsPanel extends Component {
           settings: s.settings,
           session: s.session,
           available: s.media.available,
+          ai: s.ai.status,
         }),
         () => this.draw(this.ctx.store.get()),
         shallowEqual,
@@ -128,7 +155,8 @@ export class SettingsPanel extends Component {
 
   private draw(state: Readonly<AppState>): void {
     // Don't rebuild while the user is typing in a field of this dialog.
-    if (this.content.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement) {
+    const focused = document.activeElement;
+    if (this.content.contains(focused) && focused instanceof HTMLInputElement && focused.type === 'text') {
       return;
     }
     const inEditor = state.session.screen === 'editor';
@@ -139,6 +167,8 @@ export class SettingsPanel extends Component {
     clear(this.content);
     if (this.section === 'project') this.content.append(...this.projectSection(state));
     else if (this.section === 'import') this.content.append(...this.importSection(state));
+    else if (this.section === 'brand') this.content.append(...this.brandSection(state));
+    else if (this.section === 'rules') this.content.append(...this.rulesSection(state));
     else
       this.content.append(
         h('div', { class: 'dc-settings__later' }, 'This section arrives in a later update.'),
@@ -162,8 +192,284 @@ export class SettingsPanel extends Component {
       h('span', { class: 'dc-settings__brand' }, h('span', { class: 'dc-settings__dot' }), 'Settings'),
       ...(inEditor ? [h('span', { class: 'dc-settings__group' }, 'THIS PROJECT'), item('project')] : []),
       h('span', { class: 'dc-settings__group' }, 'ALL PROJECTS'),
-      ...GLOBAL.map((g) => item(g.id, g.note)),
+      ...GLOBAL.map((g) =>
+        item(g.id, g.id === 'rules' ? String(this.ctx.style.kit().rules.filter((r) => r.on).length) : g.note),
+      ),
     );
+  }
+
+  /* Brand kit (global): how every video looks unless it changes something for itself. */
+
+  private brandSection(state: Readonly<AppState>): HTMLElement[] {
+    const ops = this.ctx.style;
+    const kit = ops.kit(state);
+    const update = (patch: Partial<BrandKit>): void => void ops.updateKit(patch);
+    const label = (text: string): HTMLElement => h('span', { class: 'dc-settings__label' }, text);
+    const card = (kind: 'title' | 'caption' | 'callout', name: string): HTMLElement =>
+      h(
+        'div',
+        { class: cx('dc-settings__style-card', this.editing === kind && 'dc-settings__style-card--on') },
+        h('div', { class: 'dc-settings__style-sample' }, textSample(kind, kit, 1.25)),
+        h(
+          'div',
+          { class: 'dc-settings__style-foot' },
+          h('span', {}, name),
+          h(
+            'button',
+            {
+              class: 'dc-settings__style-edit',
+              attrs: { type: 'button', 'aria-expanded': this.editing === kind ? 'true' : 'false' },
+              on: {
+                click: () => {
+                  this.editing = this.editing === kind ? null : kind;
+                  this.draw(this.ctx.store.get());
+                },
+              },
+            },
+            this.editing === kind ? 'Done' : 'Edit',
+          ),
+        ),
+      );
+    const editor = (): HTMLElement | null => {
+      if (this.editing === 'title')
+        return h(
+          'div',
+          { class: 'dc-settings__style-editor' },
+          sizeSlider('dc-kit-title-size', 'Title size', kit.titleSize, 0.03, 0.2, (v) =>
+            update({ titleSize: v }),
+          ),
+          switchRow('Capitals', kit.titleUppercase, (on) => update({ titleUppercase: on })),
+          switchRow('Line under (accent colour)', kit.titleUnderline, (on) => update({ titleUnderline: on })),
+          chips('Title position', POSITIONS, kit.titlePosition, (p) => update({ titlePosition: p })),
+        );
+      if (this.editing === 'caption')
+        return h(
+          'div',
+          { class: 'dc-settings__style-editor' },
+          chips('Caption look', LOOKS, kit.captionLook, (v) => update({ captionLook: v })),
+          sizeSlider('dc-kit-cap-size', 'Caption size', kit.captionSize, 0.03, 0.15, (v) =>
+            update({ captionSize: v }),
+          ),
+          chips('Caption position', POSITIONS, kit.captionPosition, (p) => update({ captionPosition: p })),
+          h('span', { class: 'dc-settings__hint' }, 'Words in *stars* get the highlight colour.'),
+        );
+      if (this.editing === 'callout')
+        return h(
+          'div',
+          { class: 'dc-settings__style-editor' },
+          h(
+            'span',
+            { class: 'dc-settings__hint' },
+            'Callouts use the big text font on the highlight colour.',
+          ),
+        );
+      return null;
+    };
+    const aiConnected = state.ai.status === 'connected';
+    return [
+      h(
+        'div',
+        { class: 'dc-settings__kit-top' },
+        h(
+          'div',
+          { class: 'dc-settings__kit-block' },
+          label('LOGO'),
+          h(
+            'div',
+            { class: 'dc-settings__kit-logo-row' },
+            h('span', { class: 'dc-settings__kit-logo' }, '[logo]'),
+            h('span', { class: 'dc-settings__hint' }, 'Arrives in a later update'),
+          ),
+        ),
+        h(
+          'div',
+          { class: 'dc-settings__kit-block' },
+          label('COLORS'),
+          h(
+            'div',
+            { class: 'dc-settings__kit-swatches' },
+            swatch('Accent', kit.accent, (c) => update({ accent: c }), true),
+            swatch('Highlight', kit.highlight, (c) => update({ highlight: c }), true),
+            swatch('Text', kit.textColor, (c) => update({ textColor: c }), true),
+          ),
+        ),
+        h(
+          'div',
+          { class: 'dc-settings__kit-block dc-settings__kit-block--grow' },
+          label('FONTS'),
+          h(
+            'div',
+            { class: 'dc-settings__kit-fonts' },
+            h(
+              'label',
+              { class: 'dc-settings__kit-font' },
+              'Big text',
+              fontSelect(
+                'Big text font',
+                kit.headingFont,
+                FONTS,
+                (f) => update({ headingFont: f as FontName }),
+                true,
+              ),
+            ),
+            h(
+              'label',
+              { class: 'dc-settings__kit-font' },
+              'Small text',
+              fontSelect('Small text font', kit.bodyFont, FONTS, (f) => update({ bodyFont: f as FontName })),
+            ),
+          ),
+        ),
+      ),
+      h(
+        'div',
+        { class: 'dc-settings__kit-section' },
+        label('TEXT STYLES'),
+        h(
+          'div',
+          { class: 'dc-settings__style-grid' },
+          card('title', 'Title'),
+          card('caption', 'Captions'),
+          card('callout', 'Callout'),
+        ),
+        editor(),
+      ),
+      h(
+        'div',
+        { class: 'dc-settings__kit-section dc-settings__kit-section--row' },
+        h(
+          'div',
+          { class: 'dc-settings__kit-block' },
+          label('INTRO / OUTRO'),
+          h('span', { class: 'dc-settings__hint' }, 'Logo sting and end card arrive in a later update.'),
+        ),
+        h(
+          'div',
+          { class: 'dc-settings__kit-block dc-settings__kit-block--grow' },
+          label('HOW VIDEOS USE THIS'),
+          h(
+            'span',
+            { class: 'dc-settings__kit-how' },
+            'Every new video starts linked to this kit. A video can change anything for itself without touching this kit. Videos still linked pick up changes you make here. Exported files never change.',
+          ),
+        ),
+      ),
+      h(
+        'div',
+        { class: 'dc-settings__rows' },
+        h(
+          'div',
+          { class: 'dc-settings__row' },
+          h(
+            'span',
+            { class: 'dc-settings__row-text' },
+            'Let your AI draft this kit',
+            h(
+              'span',
+              { class: 'dc-settings__hint' },
+              aiConnected
+                ? 'Paste the request into your AI app. It asks a few questions, then shows you a draft here to save or skip.'
+                : 'Connect your AI first (plug icon in the top bar). It asks a few questions, then shows you a draft here.',
+            ),
+          ),
+          h(
+            'span',
+            { class: 'dc-settings__row-actions' },
+            this.button(
+              'Copy request',
+              () => {
+                void navigator.clipboard
+                  ?.writeText(KIT_REQUEST)
+                  .then(() => this.ctx.actions.notify('Copied. Paste it into your AI app.'))
+                  .catch(() => this.ctx.actions.notify(KIT_REQUEST));
+              },
+              false,
+            ),
+            this.button(
+              'Back to default',
+              () => void ops.saveKit({ ...DEFAULT_KIT, rules: kit.rules }),
+              false,
+              true,
+            ),
+          ),
+        ),
+      ),
+    ];
+  }
+
+  /* Editing rules: plain sentences the AI follows on every edit. */
+
+  private rulesSection(state: Readonly<AppState>): HTMLElement[] {
+    const ops = this.ctx.style;
+    const kit = ops.kit(state);
+    const setRules = (rules: BrandKit['rules']): void => void ops.updateKit({ rules });
+    const input = h('input', {
+      class: 'dc-settings__input dc-settings__rule-input',
+      attrs: {
+        type: 'text',
+        maxlength: 160,
+        placeholder: 'e.g. Keep 5 s before every highlight',
+        'aria-label': 'New rule',
+      },
+      on: {
+        keydown: (e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') add();
+        },
+      },
+    });
+    const add = (): void => {
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      input.blur();
+      setRules([...kit.rules, { text, on: true }]);
+    };
+    return [
+      h(
+        'div',
+        { class: 'dc-settings__rows' },
+        h(
+          'p',
+          { class: 'dc-settings__rules-note' },
+          'Your AI reads these before every edit and follows the ones that are on. Write them the way you would tell an editor.',
+        ),
+        ...kit.rules.map((rule, i) => {
+          const toggle = h('input', {
+            attrs: { type: 'checkbox', role: 'switch', 'aria-label': `Rule on: ${rule.text}` },
+            on: {
+              change: () => setRules(kit.rules.map((r, j) => (j === i ? { ...r, on: toggle.checked } : r))),
+            },
+          });
+          toggle.checked = rule.on;
+          return h(
+            'div',
+            { class: cx('dc-settings__row', !rule.on && 'dc-settings__row--off') },
+            h('span', { class: 'dc-settings__row-text' }, rule.text),
+            h(
+              'button',
+              {
+                class: 'dc-settings__icon-btn',
+                attrs: { type: 'button', 'aria-label': `Delete rule: ${rule.text}`, title: 'Delete' },
+                on: { click: () => setRules(kit.rules.filter((_, j) => j !== i)) },
+              },
+              icon('trash', 14),
+            ),
+            toggle,
+          );
+        }),
+        h(
+          'div',
+          { class: 'dc-settings__row' },
+          input,
+          h(
+            'span',
+            { class: 'dc-settings__row-actions' },
+            this.button('Add rule', add, kit.rules.length >= 20),
+          ),
+        ),
+      ),
+    ];
   }
 
   private projectSection(state: Readonly<AppState>): HTMLElement[] {

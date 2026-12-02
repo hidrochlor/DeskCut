@@ -18,6 +18,10 @@ import { ProjectService } from './projects/ProjectService';
 import { MediaAccess } from './protocol/MediaAccess';
 import { handleMediaProtocol, registerMediaScheme } from './protocol/mediaProtocol';
 import { SettingsStore } from './settings/SettingsStore';
+import { TextCache } from './text/TextCache';
+import { DEFAULT_KIT, styleOf } from '@shared/style/brandKit';
+import { textImageKey, textSpec } from '@shared/style/textImage';
+import type { AspectRatio, Clip, Project } from '@shared/types/project';
 
 /** Mirrors --dc-color-frame and --dc-topbar-height in src/renderer/styles/tokens.css. */
 const FRAME_COLOR = '#0F0F12';
@@ -117,8 +121,21 @@ void app.whenReady().then(() => {
   });
 
   handleMediaProtocol(access);
-  const exporter = new ExportService({ ffmpeg, emit: broadcastExportEvent });
-  registerIpc({ media, settings, watcher, projects, exporter });
+  // Text clips are drawn by the app (it has the fonts) and saved here as pictures.
+  const text = new TextCache(join(cache.root, 'text'));
+  const textImage = (clip: Clip, project: Project, aspect: AspectRatio): string | null =>
+    text.path(
+      textImageKey(
+        textSpec(
+          clip,
+          styleOf(settings.get().brandKit ?? DEFAULT_KIT, project.style),
+          project.settings,
+          aspect,
+        ),
+      ),
+    );
+  const exporter = new ExportService({ ffmpeg, emit: broadcastExportEvent, textImage });
+  registerIpc({ media, settings, watcher, projects, exporter, text });
 
   // AI apps (MCP): the bridge the MCP program talks to, the tools it runs, the Connect screen.
   let snapshot: AiSnapshot = { project: null, folder: null, missing: [] };
@@ -129,6 +146,9 @@ void app.whenReady().then(() => {
     snapshot: () => snapshot,
     log: (text) => link.log(text),
     propose: (proposal) => broadcastAiEvent({ type: 'proposal', proposal }),
+    brandKit: () => settings.get().brandKit ?? DEFAULT_KIT,
+    proposeKit: (kit) => broadcastAiEvent({ type: 'kit', kit }),
+    textImage,
   });
   const bridgeFile = join(userData, 'bridge.json');
   const bridge = new BridgeServer(

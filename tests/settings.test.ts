@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SettingsStore } from '../src/main/settings/SettingsStore';
+import { DEFAULT_KIT, parseKit } from '../src/shared/style/brandKit';
 
 const tempFile = (): string => join(mkdtempSync(join(tmpdir(), 'deskcut-settings-')), 'settings.json');
 
@@ -14,7 +15,20 @@ describe('SettingsStore', () => {
       watchFolder: null,
       recentProjects: [],
       projectsFolder: 'DeskCut',
+      brandKit: DEFAULT_KIT,
     });
+  });
+
+  it('saves the brand kit, cleaning anything it does not understand', () => {
+    const file = tempFile();
+    const store = new SettingsStore(file);
+    store.update({
+      brandKit: parseKit({ accent: '#123456', headingFont: 'Comic Sans', rules: ['Fades only'] }),
+    });
+    const kit = new SettingsStore(file).get().brandKit!;
+    expect(kit.accent).toBe('#123456');
+    expect(kit.headingFont).toBe(DEFAULT_KIT.headingFont);
+    expect(kit.rules).toEqual([{ text: 'Fades only', on: true }]);
   });
 
   it('uses the default projects folder until one is picked, and can go back to it', () => {

@@ -17,6 +17,8 @@ import { defaultOutput, type ExportService } from '../export/ExportService';
 import type { MediaService } from '../media/MediaService';
 import type { ProjectService } from '../projects/ProjectService';
 import type { SettingsStore } from '../settings/SettingsStore';
+import type { TextCache } from '../text/TextCache';
+import { parseKit } from '@shared/style/brandKit';
 
 export interface IpcDeps {
   media: MediaService;
@@ -24,6 +26,7 @@ export interface IpcDeps {
   watcher: FolderWatcher;
   projects: ProjectService;
   exporter: ExportService;
+  text: TextCache;
 }
 
 const PROJECT_TYPES: readonly ProjectType[] = ['talking', 'gaming', 'tutorial', 'event', 'other'];
@@ -48,7 +51,7 @@ export function applyWatchFolder(watcher: FolderWatcher, settings: AppSettings):
 }
 
 /** Every request the UI can make. Inputs from the UI are checked before use. */
-export function registerIpc({ media, settings, watcher, projects, exporter }: IpcDeps): void {
+export function registerIpc({ media, settings, watcher, projects, exporter, text }: IpcDeps): void {
   ipcMain.handle(IpcChannel.appInfo, (): AppInfo => ({
     name: app.getName(),
     version: app.getVersion(),
@@ -107,6 +110,16 @@ export function registerIpc({ media, settings, watcher, projects, exporter }: Ip
     if (folder !== null && typeof folder !== 'string')
       throw new Error('Projects folder must be a path or null.');
     return settings.update({ projectsFolder: folder });
+  });
+
+  ipcMain.handle(IpcChannel.settingsSetBrandKit, (_event, kit: unknown): AppSettings => {
+    return settings.update({ brandKit: parseKit(kit) });
+  });
+
+  ipcMain.handle(IpcChannel.textStore, (_event, key: unknown, png: unknown): string => {
+    if (typeof key !== 'string' || !(png instanceof Uint8Array))
+      throw new Error('Expected a key and PNG bytes.');
+    return text.store(key, png);
   });
 
   ipcMain.handle(IpcChannel.projectCreate, (_event, name: unknown, type: unknown): OpenedProject => {

@@ -11,6 +11,7 @@ import {
   rowKindFor,
   sourceLength,
 } from '../timeline/timeline';
+import type { TextKind } from '../style/brandKit';
 import type { Clip, ClipTransform, Version } from '../types/project';
 import {
   assertUnlocked,
@@ -296,5 +297,64 @@ export class RippleDelete implements Command {
     });
     if (!changed) throw new CommandError('Nothing on the timeline in that stretch.');
     return { ...version, rows };
+  }
+}
+
+/** Default length of a new text clip. */
+export const DEFAULT_TEXT_SEC = 3;
+
+/** Adds a text clip (title, caption or callout) on a text row. */
+export class AddText implements Command {
+  readonly label = 'Add text';
+  readonly clipId: string;
+
+  constructor(
+    private readonly rowId: string,
+    private readonly text: string,
+    private readonly kind: TextKind,
+    private readonly startSec: number,
+    private readonly lengthSec = DEFAULT_TEXT_SEC,
+    clipId?: string,
+  ) {
+    this.clipId = clipId ?? createId('clip');
+  }
+
+  apply(version: Version): Version {
+    const row = findRow(version, this.rowId);
+    if (!row) throw new CommandError('That row no longer exists.');
+    assertUnlocked(row);
+    if (row.kind !== 'text') throw new CommandError('Text goes on a text row.');
+    const text = this.text.trim().slice(0, 300);
+    if (!text) throw new CommandError('The text is empty.');
+    const length = Math.max(MIN_CLIP_SEC, this.lengthSec);
+    const start = nearestFreeStart(row, Math.max(0, this.startSec), length);
+    const clip: Clip = {
+      id: this.clipId,
+      text,
+      textKind: this.kind,
+      startSec: start,
+      inSec: 0,
+      outSec: length,
+    };
+    return mapRow(version, row.id, (r) => ({ ...r, clips: [...r.clips, clip] }));
+  }
+}
+
+/** Changes the words or the kind of a text clip. */
+export class SetClipText implements Command {
+  readonly label = 'Edit text';
+
+  constructor(
+    private readonly clipId: string,
+    private readonly patch: { text?: string; kind?: TextKind },
+  ) {}
+
+  apply(version: Version): Version {
+    return mapClip(version, this.clipId, (clip) => {
+      if (clip.text === undefined) throw new CommandError('That clip is not text.');
+      const text = this.patch.text !== undefined ? this.patch.text.slice(0, 300) : clip.text;
+      if (!text.trim()) throw new CommandError('The text is empty. Delete the clip instead.');
+      return { ...clip, text, textKind: this.patch.kind ?? clip.textKind ?? 'title' };
+    });
   }
 }

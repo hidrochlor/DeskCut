@@ -2,7 +2,7 @@ import type { ExportQuality } from '@shared/ipc';
 import { resolutionFor } from '@shared/project/resolution';
 import { pictureBox } from '@shared/timeline/geometry';
 import { clipDuration, clipEnd, sortClips, transformOf, versionDuration } from '@shared/timeline/timeline';
-import type { AspectRatio, MediaItem, Project, ProjectSettings } from '@shared/types/project';
+import type { AspectRatio, Clip, MediaItem, Project, ProjectSettings } from '@shared/types/project';
 
 /** A sentence for the user explaining why the export can't start. */
 export class ExportError extends Error {
@@ -25,6 +25,8 @@ export interface ExportPlanOptions {
   preferProxy?: boolean;
   /** Overrides the size from quality. */
   size?: { width: number; height: number };
+  /** The drawn picture (PNG, frame-sized) of a text clip, or null if it isn't drawn yet. */
+  textImage?: (clip: Clip) => string | null;
 }
 
 export interface ExportPlan {
@@ -100,7 +102,29 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
     if (row.hidden && row.kind !== 'sound') continue;
     for (const clip of sortClips(row.clips)) {
       const item = clip.mediaId ? media.get(clip.mediaId) : undefined;
-      if (!item) continue; // text clips arrive in P6
+      if (!item) {
+        if (clip.text === undefined || row.kind !== 'text') continue;
+        const png = options.textImage?.(clip) ?? null;
+        if (!png) throw new ExportError('Text is still being drawn. Try again in a moment.');
+        const input = addInput([
+          '-loop',
+          '1',
+          '-framerate',
+          String(fps),
+          '-t',
+          num(clipDuration(clip)),
+          '-i',
+          png,
+        ]);
+        filters.push(
+          `[${input}:v]fps=${fps},scale=${W}:${H},format=rgba,setpts=PTS-STARTPTS+${num(clip.startSec)}/TB[v${input}]`,
+        );
+        filters.push(
+          `[${current}][v${input}]overlay=x=0:y=0:eof_action=pass:enable='between(t,${num(clip.startSec)},${num(clipEnd(clip))})'[o${input}]`,
+        );
+        current = `o${input}`;
+        continue;
+      }
       const start = clip.startSec;
       const length = clipDuration(clip);
       const volume = row.hidden ? 0 : (clip.volume ?? 1);

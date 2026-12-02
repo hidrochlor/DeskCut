@@ -21,7 +21,16 @@ export type EditOp =
   | { op: 'add_clip'; file: string; start: number; row?: string }
   | { op: 'add_row'; kind: 'video' | 'sound' | 'text'; name?: string }
   | { op: 'set_row'; row: string; hidden: boolean }
-  | { op: 'set_shape'; shape: '16:9' | '9:16' | '1:1' };
+  | { op: 'set_shape'; shape: '16:9' | '9:16' | '1:1' }
+  | {
+      op: 'add_text';
+      text: string;
+      start: number;
+      length?: number;
+      kind?: 'title' | 'caption' | 'callout';
+      row?: string;
+    }
+  | { op: 'set_text'; clip: string; text?: string; kind?: 'title' | 'caption' | 'callout' };
 
 export interface ProposedChange {
   id: string;

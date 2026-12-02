@@ -1,7 +1,7 @@
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { clipEnd } from '@shared/timeline/timeline';
-import type { Project, Version } from '@shared/types/project';
+import type { Clip, Project, Version } from '@shared/types/project';
 import { buildExportPlan, outputSize } from '../export/exportPlan';
 import { runProcess } from '../ffmpeg/runProcess';
 
@@ -56,9 +56,18 @@ export async function renderFrame(
   t: number,
   tempDir: string,
   signal?: AbortSignal,
+  textImage?: (clip: Clip) => string | null,
 ): Promise<Buffer | null> {
   const fps = Math.max(1, Math.round(project.settings.fps));
-  const slice = sliceAt(version, t, fps);
+  const cut = sliceAt(version, t, fps);
+  // Text that isn't drawn yet is left out of the frame rather than failing it.
+  const slice = {
+    ...cut,
+    rows: cut.rows.map((r) => ({
+      ...r,
+      clips: r.clips.filter((c) => c.text === undefined || textImage?.(c)),
+    })),
+  };
   if (slice.rows.every((r) => r.clips.length === 0)) return null;
   const full = outputSize(project.settings, version.aspect, 'original');
   const scale = Math.min(1, FRAME_LONG_SIDE / Math.max(full.width, full.height));
@@ -75,6 +84,7 @@ export async function renderFrame(
       still: true,
       preferProxy: true,
       size: { width: even(full.width), height: even(full.height) },
+      textImage: (clip) => textImage?.(clip) ?? null,
     },
   );
   try {

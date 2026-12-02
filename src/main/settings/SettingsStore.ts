@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import type { AppSettings } from '@shared/ipc';
 import { isRecord, runMigrations, type Migration } from '@shared/schema/migrations';
 import { parseRecent } from '../projects/recentProjects';
+import { parseKit } from '@shared/style/brandKit';
 
 export const SETTINGS_SCHEMA_VERSION = 1;
 
@@ -46,6 +47,7 @@ export class SettingsStore {
         typeof this.data['projectsFolder'] === 'string' && this.data['projectsFolder']
           ? this.data['projectsFolder']
           : this.defaults.projectsFolder,
+      brandKit: parseKit(this.data['brandKit']),
     };
   }
 

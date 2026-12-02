@@ -162,6 +162,11 @@ const opSchema = {
     name: { type: 'string' },
     hidden: { type: 'boolean' },
     shape: { type: 'string', enum: ['16:9', '9:16', '1:1'] },
+    text: {
+      type: 'string',
+      description: 'add_text / set_text: the words. In captions, *star* words to highlight them.',
+    },
+    length: { type: 'number', description: 'add_text: seconds on screen (default 3).' },
   },
   required: ['op'],
 };
@@ -191,8 +196,70 @@ const EDIT_HELP =
   'delete_range {from,to,ripple?} removes a stretch from every row and closes the gap; ' +
   'split {at,rows?}; trim_clip {clip,start?,end?}; move_clip {clip,start,row?}; delete_clip {clip}; ' +
   'set_clip {clip, layout? full|corner|side_by_side, x?, y?, scale?, volume? 0..2}; ' +
-  'add_clip {file,start,row?}; add_row {kind,name?}; set_row {row,hidden}; set_shape {shape}. ' +
-  'Transitions, text, captions, speed and effects are not available yet: say so instead of faking them.';
+  'add_clip {file,start,row?}; add_row {kind,name?}; set_row {row,hidden}; set_shape {shape}; ' +
+  'add_text {text, start, length?, kind? title|caption|callout, row?} (styled by the brand kit; *stars* highlight words in captions); set_text {clip, text?, kind?}. ' +
+  'Transitions, automatic captions from speech, speed and effects are not available yet: say so instead of faking them. ' +
+  'Follow the editing rules from get_brand_kit.';
+
+export const STYLE_TOOLS: readonly ToolDefinition[] = [
+  {
+    name: 'get_brand_kit',
+    title: 'Brand kit',
+    description:
+      "The user's brand kit (fonts, colours, title and caption style, editing rules) and this video's changes to it. Follow the editing rules that are on.",
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: readOnly,
+  },
+  {
+    name: 'propose_brand_kit',
+    title: 'Draft the brand kit',
+    description:
+      'After asking the user about their videos (who they are for, the feel, colours, how they like edits), send a draft brand kit. ' +
+      'DeskCut shows it with their answers; they save it or ask you to change it. Only include what you want to set. ' +
+      'Fonts: Space Grotesk, Inter, Bitter, JetBrains Mono. Colours as #rrggbb. Sizes are fractions of the frame height (title ~0.06–0.1, caption ~0.05–0.07).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        answers: {
+          type: 'array',
+          maxItems: 12,
+          items: {
+            type: 'object',
+            properties: { q: { type: 'string' }, a: { type: 'string' } },
+            required: ['q', 'a'],
+          },
+          description: 'The questions you asked and what the user said, in short.',
+        },
+        kit: {
+          type: 'object',
+          properties: {
+            headingFont: { type: 'string', enum: ['Space Grotesk', 'Inter', 'Bitter', 'JetBrains Mono'] },
+            bodyFont: { type: 'string', enum: ['Space Grotesk', 'Inter', 'Bitter', 'JetBrains Mono'] },
+            accent: { type: 'string' },
+            highlight: { type: 'string' },
+            textColor: { type: 'string' },
+            titleSize: { type: 'number' },
+            titleUppercase: { type: 'boolean' },
+            titleUnderline: { type: 'boolean' },
+            titlePosition: { type: 'string', enum: ['top', 'middle', 'bottom'] },
+            captionLook: { type: 'string', enum: ['bold-pop', 'plain', 'boxed'] },
+            captionSize: { type: 'number' },
+            captionPosition: { type: 'string', enum: ['top', 'middle', 'bottom'] },
+            rules: {
+              type: 'array',
+              items: { type: 'string' },
+              maxItems: 20,
+              description: 'Editing rules in plain words.',
+            },
+          },
+        },
+      },
+      required: ['kit'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: false },
+  },
+];
 
 export const EDIT_TOOLS: readonly ToolDefinition[] = [
   {
@@ -235,7 +302,7 @@ export const EDIT_TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
-export const TOOLS: readonly ToolDefinition[] = [...READ_TOOLS, ...EDIT_TOOLS];
+export const TOOLS: readonly ToolDefinition[] = [...READ_TOOLS, ...EDIT_TOOLS, ...STYLE_TOOLS];
 
 export const RESOURCES: readonly ResourceDefinition[] = [
   {
@@ -264,4 +331,5 @@ export const SERVER_INSTRUCTIONS =
   'Start with get_project, then get_timeline. Times are seconds on the timeline. ' +
   'For "where are the slow/quiet parts" use get_audio_levels and get_scene_changes; use get_frames to look at moments. ' +
   'To change the project, use propose_edits: the user reviews and applies the changes in DeskCut. ' +
-  'Group edits into changes the user can accept one by one, give each a plain title, and fix rejected ones with update_proposal.';
+  'Group edits into changes the user can accept one by one, give each a plain title, and fix rejected ones with update_proposal. ' +
+  'Read get_brand_kit and follow its editing rules. If the user has no kit yet or wants one, ask a few questions about their videos and send a draft with propose_brand_kit.';

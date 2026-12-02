@@ -4,7 +4,7 @@ import { activeVersion } from '@shared/project/createProject';
 import { frameAt, type ActiveLayer } from '@shared/timeline/frameAt';
 import { pictureBox } from '@shared/timeline/geometry';
 import { findClip, transformOf } from '@shared/timeline/timeline';
-import type { ClipTransform } from '@shared/types/project';
+import type { AspectRatio, ClipTransform } from '@shared/types/project';
 import { Component } from '../core/Component';
 import { h } from '../core/dom';
 import type { AppContext } from '../state/AppContext';
@@ -72,13 +72,23 @@ export class PreviewEngine extends Component {
   protected override onMount(): void {
     let last: unknown[] = [];
     const sync = (state: Readonly<AppState>): void => {
-      const key = [state.project.versions, state.project.activeVersionId, state.project.media, state.editor];
+      const key = [
+        state.project.versions,
+        state.project.activeVersionId,
+        state.project.media,
+        state.project.style,
+        state.project.settings,
+        state.settings?.brandKit,
+        state.editor,
+      ];
       if (key.every((v, i) => v === last[i])) return;
       last = key;
       this.sync(state);
     };
     sync(this.ctx.store.get());
     this.own(this.ctx.store.subscribe((state) => sync(state)));
+    // A text picture finished drawing: show it.
+    this.own(this.ctx.text.onDrawn(() => this.isMounted && this.sync(this.ctx.store.get())));
     this.own(() => {
       for (const el of [...this.pictures.values(), ...this.sounds.values()]) stopMedia(el);
       this.pictures.clear();
@@ -94,6 +104,13 @@ export class PreviewEngine extends Component {
     const wantedPictures = new Set<string>();
 
     for (const layer of frame.pictures) {
+      if (layer.clip.text !== undefined) {
+        const el = this.ensureText(state, layer, version.aspect);
+        if (!el) continue;
+        wantedPictures.add(layer.clip.id);
+        el.style.zIndex = String(layer.depth + 1);
+        continue;
+      }
       const el = this.ensurePicture(layer);
       if (!el) continue;
       wantedPictures.add(layer.clip.id);
@@ -172,6 +189,23 @@ export class PreviewEngine extends Component {
     return el;
   }
 
+  /** Text is drawn as a picture the size of the frame (its position is part of the drawing). */
+  private ensureText(state: Readonly<AppState>, layer: ActiveLayer, aspect: AspectRatio): Picture | null {
+    const src = this.ctx.text.url(layer.clip, this.ctx.style.style(state), state.project, aspect);
+    let el = this.pictures.get(layer.clip.id);
+    if (!src) return el ?? null; // keep the old drawing until the new one is ready
+    if (el && el.getAttribute('src') !== src) el.setAttribute('src', src);
+    if (!el) {
+      el = h('img', {
+        class: 'dc-preview__layer dc-preview__text',
+        attrs: { src, alt: '', draggable: 'false' },
+      });
+      this.el.insertBefore(el, this.selection);
+      this.pictures.set(layer.clip.id, el);
+    }
+    return el;
+  }
+
   private place(el: HTMLElement, layer: ActiveLayer, aspect: Parameters<typeof pictureBox>[1]): void {
     const box = pictureBox(layer.media, aspect, layer.transform);
     el.style.left = `${box.left * 100}%`;
@@ -185,7 +219,7 @@ export class PreviewEngine extends Component {
     if (!sel) return;
     const ids = state.editor.selectedClipIds;
     const layer = ids.length === 1 ? pictures.find((p) => p.clip.id === ids[0]) : undefined;
-    if (!layer) {
+    if (!layer || layer.clip.text !== undefined) {
       sel.hidden = true;
       return;
     }

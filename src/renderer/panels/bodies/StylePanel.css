@@ -1,0 +1,154 @@
+/* Screen 15 · Style. Values follow the design canvas (scene "style"). */
+.dc-stylep {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: var(--dc-space-3) var(--dc-space-4) var(--dc-space-4);
+}
+
+.dc-stylep__title {
+  font-family: var(--dc-font-display);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.dc-stylep__sub {
+  margin-top: 2px;
+  font-family: var(--dc-font-mono);
+  font-size: var(--dc-text-sm);
+  color: var(--dc-color-text-muted);
+}
+
+.dc-stylep__note {
+  padding: 10px 12px;
+  border-radius: var(--dc-radius-lg);
+  background: var(--dc-color-panel-2);
+  font-size: var(--dc-text-md);
+  line-height: 1.5;
+  color: var(--dc-color-text-soft);
+}
+
+.dc-stylep__list {
+  display: flex;
+  flex-direction: column;
+}
+
+.dc-stylep__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  border-top: 1px solid var(--dc-color-divider);
+}
+
+.dc-stylep__row--later {
+  opacity: 0.55;
+}
+
+.dc-stylep__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dc-stylep__name {
+  font-size: var(--dc-text-base);
+}
+
+.dc-stylep__val {
+  font-size: var(--dc-text-xs);
+  color: var(--dc-color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dc-stylep__actions,
+.dc-stylep__saver {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.dc-stylep__btn {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--dc-radius-md);
+  border: 1px solid var(--dc-color-border);
+  background: var(--dc-color-panel-2);
+  color: var(--dc-color-text);
+  font-size: var(--dc-text-md);
+  cursor: pointer;
+}
+
+.dc-stylep__btn--quiet {
+  border: none;
+  background: transparent;
+  color: var(--dc-color-text-muted);
+}
+
+.dc-stylep__btn--primary {
+  border: none;
+  background: var(--dc-color-accent);
+  color: var(--dc-color-on-accent);
+  font-weight: 600;
+}
+
+.dc-stylep__btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.dc-stylep__saver {
+  padding: 12px;
+  border-radius: var(--dc-radius-lg);
+  border: 1px solid var(--dc-color-border);
+}
+
+.dc-stylep__saver-title {
+  font-size: var(--dc-text-base);
+  font-weight: 600;
+}
+
+.dc-stylep__saver-note {
+  font-size: var(--dc-text-sm);
+  line-height: 1.5;
+  color: var(--dc-color-text-muted);
+}
+
+.dc-stylep__pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--dc-text-base);
+}
+
+.dc-stylep__pick input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--dc-color-accent);
+}
+
+.dc-stylep__saver-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.dc-stylep__foot {
+  font-size: var(--dc-text-sm);
+  line-height: 1.5;
+  color: var(--dc-color-text-muted);
+}
+
+.dc-stylep__link {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--dc-color-accent-text);
+  font: inherit;
+  cursor: pointer;
+}

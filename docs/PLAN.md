@@ -68,7 +68,7 @@ Each phase ends with something you can open and use. Don't start the next phase 
 
 ### P3 — Export v1 ✅
 
-- One FFmpeg command per export, built from the edit list (`main/export/exportPlan.ts`): each clip is cut from its original file, pictures are placed with the same maths as the preview and stacked bottom row first, sounds (sound rows plus the sound of video clips) are delayed, set to their volume (up to 200%) and mixed. Hidden rows are left out. Text and transitions join in P5/P6.
+- One FFmpeg command per export, built from the edit list (`main/export/exportPlan.ts`): each clip is cut from its original file, pictures are placed with the same maths as the preview and stacked bottom row first, sounds (sound rows plus the sound of video clips) are delayed, set to their volume (up to 200%) and mixed. Hidden rows are left out. Text joined in P6 (drawn pictures laid over the video); transitions follow.
 - Intel Quick Sync (`h264_qsv`) when this PC has it, checked once; falls back to `libx264` if it's missing or fails to start.
 - Export panel (screen 8): version, shape, quality (720p / 1080p / Original), faster export switch, save place (project folder by default, or pick one), progress with time left, Cancel, Show in folder. The project is saved before exporting.
 - Written as `<name>.exporting.mp4` and renamed when done, so an unfinished file never looks finished; cancelled or failed exports leave nothing behind.
@@ -99,14 +99,22 @@ Each phase ends with something you can open and use. Don't start the next phase 
 
 **Done when:** "cut the slow parts" in your AI app ends in a hatched preview you can apply or discard.
 
-### P6 — Style
+### P6 — Style ✅ (auto captions moved to P6b)
 
-- Brand kit store (global) + Settings (screens 13, 16).
-- Per-video overrides with Brand / This video tags (screens 14, 15), reset, save-to-brand.
-- Captions: local speech-to-text (see "Gaps") → caption text rows in the kit style.
-- Kit interview: the AI asks about your plans and drafts the brand kit (screen 10).
+- Brand kit (fonts, colours, title / caption / callout look, editing rules) saved in the app's settings; Settings → Brand kit and Editing rules (screen 13).
+- This video's changes live in the project (`project.style`); Text panel (screen 14) and Style panel (screen 15) show 🔗 Brand / 🟡 This video + ↺, reset one or all, and save picked changes to the kit.
+- Text clips (title, caption, callout) on text rows: T key / T tool / "+ Text at playhead", edited in the Clip panel; `*stars*` highlight words.
+- Text is drawn once per look in the app (where the fonts are) as a transparent picture (`renderer/text/drawText.ts`, named by `shared/style/textImage.ts`), shown in the preview and handed to the main process (`main/text/TextCache.ts`) so export and the AI's still frames use the same picture.
+- AI: `get_brand_kit`, `propose_brand_kit` (the kit interview → Brand kit dialog, screen 10: Save kit / Ask your AI to change / Skip), and `add_text` / `set_text` edits. Editing rules are in every session's instructions.
 
-**Done when:** a new project picks up your brand kit and you can change captions for one video without touching the kit.
+**Done when:** a new project picks up your brand kit and you can change captions for one video without touching the kit. ✅
+
+**Changed from the design:** no "Chapter" heading style yet (Title and Callout only), the kit has three colours (no separate "Ink"), and logo / intro / outro / transitions / music level show as "arrives later".
+
+### P6b — Auto captions
+
+- Local speech-to-text (see "Gaps") → caption clips on a text row in the kit style, one per phrase, editable.
+- The transcript is also given to the AI ("cut where I say um", "find the part about pricing").
 
 ### P7 — Versions & Shorts
 

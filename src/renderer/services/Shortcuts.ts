@@ -33,6 +33,12 @@ export const SHORTCUTS: readonly Shortcut[] = [
     run: (c) => void c.edit.splitAtPlayhead(),
   },
   {
+    keys: 'T',
+    description: 'Add text at the playhead',
+    matches: (e) => e.key.toLowerCase() === 't' && !ctrl(e) && !e.altKey,
+    run: (c) => void c.style.addTextAtPlayhead(),
+  },
+  {
     keys: 'Del',
     description: 'Delete selected clips',
     matches: (e) => e.key === 'Delete' || e.key === 'Backspace',

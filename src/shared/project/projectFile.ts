@@ -1,5 +1,6 @@
 import { createId } from '../id';
 import { isRecord, MigrationError, runMigrations, type Migration } from '../schema/migrations';
+import { validOverrides } from '../style/brandKit';
 import { PROJECT_SCHEMA_VERSION, type Project } from '../types/project';
 
 /**
@@ -34,6 +35,12 @@ export const projectMigrations: readonly Migration[] = [
 export function loadProject(raw: unknown): Project {
   const data = runMigrations(raw, projectMigrations, PROJECT_SCHEMA_VERSION);
   assertProjectShape(data);
+  // This video's style (v6) is optional; anything broken in it is dropped, not fatal.
+  if ('style' in data) {
+    const style = validOverrides(data['style']);
+    if (Object.keys(style).length > 0) data.style = style;
+    else delete data.style;
+  }
   return data;
 }
 

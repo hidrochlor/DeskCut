@@ -258,15 +258,16 @@ export class TimelineView extends Component {
     selected: boolean,
   ): HTMLElement {
     const width = clipDuration(clip) * zoom;
+    const name = clip.text !== undefined ? clip.text.replace(/\*/g, '') : (item?.name ?? 'Missing file');
     const el = h(
       'div',
       {
         class: cx('dc-tl__clip', `dc-tl__clip--${row.kind}`, selected && 'dc-tl__clip--selected'),
         dataset: { clip: clip.id },
         style: { left: `${clip.startSec * zoom}px`, width: `${Math.max(2, width)}px` },
-        attrs: { title: item?.name ?? 'Missing file' },
+        attrs: { title: name },
       },
-      h('span', { class: 'dc-tl__clip-name' }, item?.name ?? 'Missing file'),
+      h('span', { class: 'dc-tl__clip-name' }, name),
     );
     if (row.kind === 'video' && item?.thumbnailPath) {
       el.style.setProperty('--dc-thumb', `url("${mediaUrl(item.thumbnailPath)}")`);

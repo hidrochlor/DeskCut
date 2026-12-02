@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppSettings, DeskCutApi, OpenedProject } from '@shared/ipc';
+import type { BrandKit } from '@shared/style/brandKit';
 import { createProject } from '@shared/project/createProject';
 import { DeleteClips } from '@shared/commands/clipCommands';
 import { SetRowFlag } from '@shared/commands/rowCommands';
@@ -8,6 +9,7 @@ import { versionDuration } from '@shared/timeline/timeline';
 import type { Project } from '@shared/types/project';
 import type { Proposal } from '@shared/types/proposals';
 import { startShortcuts } from '@renderer/services/Shortcuts';
+import { TextImages } from '@renderer/services/TextImages';
 import { Shell } from '@renderer/shell/Shell';
 import { fakeAi } from './helpers/fakeAi';
 import { fakeExport } from './helpers/fakeExport';
@@ -49,7 +51,12 @@ function fakeApi() {
         settings.projectsFolder = path ?? 'C:\\Videos\\DeskCut';
         return { ...settings };
       }),
+      setBrandKit: vi.fn(async (kit: BrandKit): Promise<AppSettings> => {
+        settings.brandKit = kit;
+        return { ...settings };
+      }),
     },
+    text: { store: vi.fn(async (key: string, _png: Uint8Array): Promise<string> => `C:\\cache\\${key}.png`) },
     export: exporter.api,
     ai: aiFake.api,
     project: {
@@ -519,3 +526,146 @@ describe('Review (AI proposals)', () => {
     expect(q('.dc-panel')?.dataset['panel']).toBe('review');
   });
 });
+
+describe('Text, Style and the brand kit', () => {
+  beforeEach(async () => {
+    await ctx.session.create('Ep. 12', 'talking');
+  });
+
+  const textClips = () => activeVersion(ctx.store.get().project).rows.find((r) => r.kind === 'text')!.clips;
+
+  it('T adds a title at the playhead and opens it for typing', async () => {
+    ctx.actions.setPlayhead(0);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 't' }));
+    expect(textClips()).toHaveLength(1);
+    expect(q('.dc-clip__title')?.textContent).toBe('Your title');
+    const area = q<HTMLTextAreaElement>('#dc-clip-text')!;
+    area.value = 'Ep. 12 is here';
+    area.dispatchEvent(new Event('change'));
+    expect(textClips()[0]!.text).toBe('Ep. 12 is here');
+    all('.dc-clip__kind')
+      .find((b) => b.textContent === 'Caption')!
+      .click();
+    expect(textClips()[0]!.textKind).toBe('caption');
+    ctx.actions.undo();
+    expect(textClips()[0]!.textKind).toBe('title');
+  });
+
+  it('Text panel changes only this video, tags it, and resets back to the brand kit', () => {
+    ctx.actions.openPanel('text');
+    expect(all('.dc-style__own')).toHaveLength(0);
+    all('.dc-style__chip')
+      .filter((b) => b.closest('[aria-label="Caption position"]'))
+      .find((b) => b.textContent === 'Top')!
+      .click();
+    expect(ctx.store.get().project.style).toEqual({ captionPosition: 'top' });
+    expect(ctx.store.get().settings?.brandKit?.captionPosition ?? 'bottom').toBe('bottom');
+    expect(all('.dc-style__own')).toHaveLength(1);
+    q<HTMLButtonElement>('[aria-label="Reset captions to brand kit"]')!.click();
+    expect(ctx.store.get().project.style).toBeUndefined();
+    q<HTMLButtonElement>('.dc-text__add')!.click();
+    expect(textClips()).toHaveLength(1);
+  });
+
+  it('Style panel lists the changes and saves the picked ones to the brand kit', async () => {
+    ctx.style.set('highlight', '#00ff00');
+    ctx.style.set('headingFont', 'Bitter');
+    ctx.actions.openPanel('style');
+    expect(q('.dc-stylep__sub')?.textContent).toBe('BASED ON BRAND KIT · 2 CHANGES');
+    all('.dc-stylep__btn')
+      .find((b) => b.textContent === 'Save my changes to brand kit…')!
+      .click();
+    // Untick fonts, keep colours.
+    all('.dc-stylep__pick')
+      .find((l) => l.textContent === 'Fonts')!
+      .querySelector('input')!
+      .click();
+    all('.dc-stylep__btn')
+      .find((b) => b.textContent === 'Save to brand kit')!
+      .click();
+    await vi.waitFor(() => expect(fake.api.settings.setBrandKit).toHaveBeenCalled());
+    await vi.waitFor(() => expect(ctx.store.get().project.style).toEqual({ headingFont: 'Bitter' }));
+    expect(ctx.style.kit().highlight).toBe('#00ff00');
+    expect(ctx.style.kit().headingFont).toBe('Space Grotesk');
+    expect(q('.dc-stylep__sub')?.textContent).toBe('BASED ON BRAND KIT · 1 CHANGE');
+    all('.dc-stylep__btn')
+      .find((b) => b.textContent === 'Reset everything to brand kit')!
+      .click();
+    expect(ctx.store.get().project.style).toBeUndefined();
+  });
+
+  it('this video keeps its own style when saved and reopened', async () => {
+    ctx.style.set('captionLook', 'boxed');
+    await ctx.session.saveNow();
+    expect(fake.saved.at(-1)?.style).toEqual({ captionLook: 'boxed' });
+  });
+
+  it('Settings edits the brand kit and the editing rules', async () => {
+    openSettings('Brand kit');
+    const big = q<HTMLSelectElement>('select[aria-label="Big text font"]')!;
+    big.value = 'Inter';
+    big.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(ctx.style.kit().headingFont).toBe('Inter'));
+
+    openSettings('Editing rules');
+    const input = q<HTMLInputElement>('.dc-settings__rule-input')!;
+    input.value = 'Fades only, 0.8 s';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await vi.waitFor(() =>
+      expect(ctx.style.kit().rules.at(-1)).toEqual({ text: 'Fades only, 0.8 s', on: true }),
+    );
+    q<HTMLButtonElement>('[aria-label="Delete rule: Fades only, 0.8 s"]')!.click();
+    await vi.waitFor(() => expect(ctx.style.kit().rules.some((r) => r.text.startsWith('Fades'))).toBe(false));
+  });
+
+  it("the AI's kit draft opens for the user to save; nothing changes until then", async () => {
+    fake.ai.send({
+      type: 'kit',
+      kit: {
+        ...ctx.style.kit(),
+        accent: '#ff0055',
+        answers: [{ q: 'How should it feel?', a: 'Energetic but clean' }],
+      },
+    });
+    expect(q('.dc-kit__title')?.textContent).toBe('Your brand kit');
+    expect(q('.dc-kit__a')?.textContent).toBe('Energetic but clean');
+    expect(ctx.style.kit().accent).not.toBe('#ff0055');
+    expect(ctx.store.get().ai.unread).toBe(1);
+    all('.dc-kit__btn')
+      .find((b) => b.textContent === 'Save kit')!
+      .click();
+    await vi.waitFor(() => expect(ctx.style.kit().accent).toBe('#ff0055'));
+    expect(ctx.store.get().ai.kitDraft).toBeNull();
+    expect(q('.dc-kit')).toBeNull();
+  });
+
+  it('the preview shows drawn text, and export draws every text clip first', async () => {
+    const painted: string[] = [];
+    URL.createObjectURL ??= () => 'blob:x';
+    URL.revokeObjectURL ??= () => undefined;
+    const spy = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:${painted.length}`);
+    const text = new TextImages(fake.api, async (spec) => {
+      painted.push(spec.text);
+      return new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type: 'image/png' });
+    });
+    Object.assign(ctx, { text });
+    shell.destroy();
+    shell = new Shell(ctx).mount(root);
+    ctx.actions.setPlayhead(0);
+    ctx.style.addTextAtPlayhead('title');
+    await vi.waitFor(() => expect(q('.dc-preview__text')).not.toBeNull());
+    expect(painted).toEqual(['Your title']);
+    expect(fake.api.text.store).toHaveBeenCalledWith(expect.stringMatching(/^txt-/), expect.any(Uint8Array));
+    const state = ctx.store.get();
+    await ctx.text.ensure(state.project, activeVersion(state.project), ctx.style.style(state), '9:16');
+    expect(painted).toHaveLength(2);
+    spy.mockRestore();
+  });
+});
+
+function openSettings(section: string): void {
+  if (!q('.dc-settings')) ctx.actions.openPanel('settings');
+  all('.dc-settings__nav-item')
+    .find((b) => b.firstChild?.textContent === section)!
+    .click();
+}

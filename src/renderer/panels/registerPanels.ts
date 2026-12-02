@@ -8,6 +8,10 @@ import { MediaPanel, mediaHeaderActions } from './bodies/MediaPanel';
 import { PlaceholderBody } from './bodies/PlaceholderBody';
 import { ReviewPanel } from './bodies/ReviewPanel';
 import { SettingsPanel } from './bodies/SettingsPanel';
+import { StylePanel } from './bodies/StylePanel';
+import { TextPanel } from './bodies/TextPanel';
+import { KitPanel } from './bodies/KitPanel';
+import { KIT_PANEL_ID } from '../state/StyleOps';
 import type { PanelRegistry } from './PanelRegistry';
 
 /**
@@ -55,11 +59,7 @@ export function registerPanels(registry: PanelRegistry): void {
     tone: 'yellow',
     placement: 'top-left',
     width: 360,
-    createBody: () =>
-      new PlaceholderBody(
-        'Fonts, headings and captions, from your brand kit or changed for this video.',
-        'P6',
-      ),
+    createBody: (ctx) => new TextPanel(ctx),
   });
   registry.register({
     id: AI_PANEL_ID,
@@ -82,8 +82,7 @@ export function registerPanels(registry: PanelRegistry): void {
     title: 'Style',
     tone: 'yellow',
     placement: 'side',
-    createBody: () =>
-      new PlaceholderBody('What this video changed from your brand kit, with reset and save.', 'P6'),
+    createBody: (ctx) => new StylePanel(ctx),
   });
   registry.register({
     id: 'export',
@@ -102,6 +101,15 @@ export function registerPanels(registry: PanelRegistry): void {
     width: 1080,
     frameless: true,
     createBody: (ctx) => new SettingsPanel(ctx),
+  });
+  registry.register({
+    id: KIT_PANEL_ID,
+    title: 'Brand kit',
+    tone: 'accent',
+    placement: 'dialog',
+    width: 1040,
+    frameless: true,
+    createBody: (ctx) => new KitPanel(ctx),
   });
   registry.register({
     id: 'connect',

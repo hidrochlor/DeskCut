@@ -207,3 +207,46 @@
 .dc-clip__delete:hover {
   background: rgb(240 112 112 / 0.1);
 }
+
+/* Text clips */
+.dc-clip__textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 64px;
+  padding: var(--dc-space-2) 10px;
+  border-radius: var(--dc-radius-md);
+  border: 1px solid var(--dc-color-border);
+  background: var(--dc-color-canvas);
+  color: var(--dc-color-text);
+  font: inherit;
+  font-size: var(--dc-text-base);
+  line-height: 1.45;
+}
+
+.dc-clip__textarea:focus-visible {
+  outline: 2px solid var(--dc-color-accent);
+  outline-offset: 1px;
+}
+
+.dc-clip__kinds {
+  display: flex;
+  gap: 6px;
+}
+
+.dc-clip__kind {
+  flex: 1 1 0;
+}
+
+.dc-clip__link {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--dc-color-accent-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dc-clip__link:hover {
+  text-decoration: underline;
+}

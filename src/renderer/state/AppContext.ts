@@ -11,6 +11,8 @@ import { Actions } from './actions';
 import { createInitialState, type AppState } from './AppState';
 import { EditOps } from './EditOps';
 import { ReviewOps } from './ReviewOps';
+import { StyleOps } from './StyleOps';
+import { TextImages, type TextPainter } from '../services/TextImages';
 
 /** Everything a component needs, passed in instead of imported, so components stay testable. */
 export interface AppContext {
@@ -24,6 +26,8 @@ export interface AppContext {
   exporter: ExportBridge;
   ai: AiBridge;
   review: ReviewOps;
+  style: StyleOps;
+  text: TextImages;
 }
 
 export interface AppContextOptions {
@@ -34,6 +38,8 @@ export interface AppContextOptions {
   /** Replaces the animation-frame clock (tests). */
   clock?: Clock;
   session?: ProjectSessionOptions;
+  /** Replaces the canvas text drawing (tests); null = don't draw text. */
+  textPainter?: TextPainter | null;
 }
 
 export function createAppContext(options: AppContextOptions = {}): AppContext {
@@ -42,6 +48,11 @@ export function createAppContext(options: AppContextOptions = {}): AppContext {
   const panels = new PanelRegistry();
   registerPanels(panels);
   const review = new ReviewOps(store, actions);
+  const style = new StyleOps(store, actions, options.api);
+  const text =
+    options.textPainter === undefined
+      ? new TextImages(options.api)
+      : new TextImages(options.api, options.textPainter);
   return {
     store,
     actions,
@@ -51,7 +62,9 @@ export function createAppContext(options: AppContextOptions = {}): AppContext {
     media: new MediaBridge(store, actions, options.api),
     session: new ProjectSession(store, actions, options.api, options.session),
     exporter: new ExportBridge(actions, options.api),
-    ai: new AiBridge(store, actions, options.api, review),
+    ai: new AiBridge(store, actions, options.api, review, style),
     review,
+    style,
+    text,
   };
 }

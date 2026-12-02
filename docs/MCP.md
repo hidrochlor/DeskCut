@@ -47,13 +47,15 @@ Propose (P5, built):
 
 Each change is one checkbox: `{ "title": "Remove 4 slow stretches", "requested"?: "…", "ops": [ … ] }`. Ops:
 `{ "op": "delete_range", "from": 92.4, "to": 128.0 }` (every row, closes the gap),
-`{ "op": "set_clip", "clip": "clip_…", "layout": "corner" }`, `split`, `trim_clip`, `move_clip`, `delete_clip`, `add_clip`, `add_row`, `set_row`, `set_shape`.
-Transitions, text, captions, speed and effects come back as "not supported yet" (logged in `requestedFeatures`).
+`{ "op": "set_clip", "clip": "clip_…", "layout": "corner" }`, `split`, `trim_clip`, `move_clip`, `delete_clip`, `add_clip`, `add_row`, `set_row`, `set_shape`,
+`{ "op": "add_text", "text": "Ep. 12", "start": 0, "length"?: 3, "kind"?: "title" | "caption" | "callout", "row"?: "…" }` (makes a text row if there is none), `{ "op": "set_text", "clip": "…", "text"?: "…", "kind"?: "…" }`.
+Transitions, automatic captions from speech, speed and effects come back as "not supported yet" (logged in `requestedFeatures`).
 
-Style (P6):
+Style (P6, built):
 
-- `propose_style_change(scope: "video" | "brand", changes)` — brand changes always need approval
-- `draft_brand_kit(answers, kit)` — the onboarding interview result (screen 10)
+- `get_brand_kit()` → the kit (fonts, colours, title / caption look), the editing rules that are on, and what this video changed
+- `propose_brand_kit(answers[], kit)` → the kit interview result; DeskCut shows the Brand kit dialog (screen 10) and nothing changes until the user saves. Unknown fonts or bad colours fall back to the current kit.
+- A video's own style is changed by the user in the Text / Style panels; the AI changes how text looks only through the kit draft (approval required).
 
 Versions (P7):
 

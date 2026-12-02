@@ -7,6 +7,7 @@ import { icon } from '../../core/icons';
 import { shallowEqual } from '../../core/Store';
 import type { AppContext } from '../../state/AppContext';
 import type { AppState } from '../../state/AppState';
+import { KIT_PANEL_ID } from '../../state/StyleOps';
 import './AiPanel.css';
 
 /** Things the AI can answer today (it can read, not edit yet). */
@@ -14,6 +15,7 @@ const PROMPTS = [
   'What’s in my project?',
   'Where are the quiet or slow parts?',
   'Look at the first minute and tell me what happens',
+  'Ask me about my videos and draft my brand kit',
 ];
 
 /**
@@ -93,6 +95,17 @@ export class AiPanel extends Component {
                 ),
               )),
         this.reviewButton(state),
+        ai.kitDraft
+          ? h(
+              'button',
+              {
+                class: 'dc-ai__review',
+                attrs: { type: 'button' },
+                on: { click: () => this.ctx.actions.openPanel(KIT_PANEL_ID) },
+              },
+              'See the brand kit your AI drafted →',
+            )
+          : null,
       ),
       h(
         'div',
