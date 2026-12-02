@@ -68,8 +68,8 @@
   /* Layout */
   --dc-topbar-height: 52px; /* main/index.ts mirrors this */
   --dc-rail-width: 44px;
-  --dc-bottombar-height: 46px;
-  --dc-frame-max-width: 900px;
+  --dc-bottombar-height: 36px;
+  --dc-frame-max-width: 1280px;
   --dc-control-size: 34px;
 
   /* Depth */

@@ -457,6 +457,7 @@ describe('AI connection', () => {
     expect(q('.dc-rail__dot')?.hasAttribute('hidden')).toBe(false);
     ctx.actions.openPanel('ai');
     expect(ctx.store.get().ai.unread).toBe(0);
+    [...document.querySelectorAll<HTMLButtonElement>('.dc-ai__tab')].find((t) => t.textContent === 'Activity')!.click();
     expect(q('.dc-ai__line')?.textContent).toBe('21:14Read the timeline');
     fake.ai.send({ type: 'activity', at: '21:15', text: 'Checked sound levels' });
     expect(ctx.store.get().ai.unread).toBe(0);

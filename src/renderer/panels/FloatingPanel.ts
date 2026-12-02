@@ -4,7 +4,7 @@ import { icon } from '../core/icons';
 import type { AppContext } from '../state/AppContext';
 import type { PanelAnchor } from '../state/AppState';
 import { PanelDrag } from './PanelDrag';
-import type { PanelDefinition } from './types';
+import { hasHeaderBar, type PanelDefinition } from './types';
 import './FloatingPanel.css';
 
 const GAP = 12;
@@ -49,8 +49,6 @@ export class FloatingPanel extends Component {
         : h(
             'header',
             { class: cx('dc-panel__header', def.divider === false && 'dc-panel__header--plain') },
-            h('span', { class: cx('dc-panel__dot', `dc-panel__dot--${def.tone}`) }),
-            h('span', { class: 'dc-panel__title' }, def.title),
             DRAGGABLE.includes(def.placement)
               ? h(
                   'span',
@@ -58,13 +56,22 @@ export class FloatingPanel extends Component {
                   '⋯',
                 )
               : null,
+            h('span', { class: cx('dc-panel__dot', `dc-panel__dot--${def.tone}`) }),
+            h('span', { class: 'dc-panel__title' }, def.title),
             ...(def.createHeaderActions?.(this.ctx) ?? []),
             this.closeButton,
           ),
       body,
     );
-    this.child(def.createBody(this.ctx), body);
+    const content = def.createBody(this.ctx);
+    this.child(content, body);
     const header = this.card.querySelector<HTMLElement>('.dc-panel__header');
+    if (header && hasHeaderBar(content)) {
+      // The body's own bar (tabs, icons) takes the place of the dot and title.
+      header.querySelector('.dc-panel__dot')?.remove();
+      header.querySelector('.dc-panel__title')?.replaceWith(content.headerBar());
+      header.classList.add('dc-panel__header--bar');
+    }
     if (header && DRAGGABLE.includes(def.placement)) {
       const drag = new PanelDrag(def.id, this.card, header);
       drag.attach();

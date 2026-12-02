@@ -174,3 +174,30 @@
 .dc-review__motion {
   display: block;
 }
+
+.dc-review__bar {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -6px;
+}
+
+.dc-review__back {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: var(--dc-radius-sm);
+  background: transparent;
+  color: var(--dc-color-text-muted);
+}
+
+.dc-review__back svg {
+  transform: rotate(90deg);
+}
+
+.dc-review__back:hover {
+  color: var(--dc-color-text);
+}

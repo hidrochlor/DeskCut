@@ -1,4 +1,5 @@
 .dc-tl {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--dc-space-2);
@@ -6,6 +7,37 @@
   background: var(--dc-color-chrome);
   border-top: 1px solid var(--dc-color-border);
   min-width: 0;
+}
+
+.dc-tl__resizer {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  right: 0;
+  height: 8px;
+  z-index: 4;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.dc-tl__resizer::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 3px;
+  width: 36px;
+  height: 3px;
+  transform: translateX(-50%);
+  border-radius: var(--dc-radius-pill);
+  background: var(--dc-color-border);
+  opacity: 0;
+  transition: opacity var(--dc-duration-fast) var(--dc-ease), background var(--dc-duration-fast) var(--dc-ease);
+}
+
+.dc-tl__resizer:hover::after,
+.dc-tl__resizer--active::after {
+  opacity: 1;
+  background: var(--dc-color-accent);
 }
 
 .dc-tl__header {
@@ -43,7 +75,8 @@
   display: grid;
   grid-template-columns: 76px 1fr;
   gap: 10px;
-  max-height: 232px;
+  height: var(--dc-tl-body-height, auto);
+  max-height: var(--dc-tl-body-max-height, 232px);
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -62,6 +95,23 @@
   overflow-y: hidden;
   padding-bottom: 6px;
   touch-action: none;
+  /* Let the slim webkit scrollbar below apply (a set scrollbar-width would override it). */
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+.dc-tl__viewport::-webkit-scrollbar {
+  height: 5px;
+}
+
+.dc-tl__viewport::-webkit-scrollbar-thumb {
+  background-color: var(--dc-color-border);
+  border: none;
+  border-radius: var(--dc-radius-pill);
+}
+
+.dc-tl__viewport::-webkit-scrollbar-thumb:hover {
+  background-color: var(--dc-color-text-faint);
 }
 
 .dc-tl__content {

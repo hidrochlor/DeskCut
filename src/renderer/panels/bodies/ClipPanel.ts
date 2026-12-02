@@ -18,7 +18,7 @@ import { clipEnd, DEFAULT_TRANSFORM, findClip, transformOf } from '@shared/timel
 import type { Clip, ClipLook, ClipTransform, CropEdges, MediaItem, Row } from '@shared/types/project';
 import { Component } from '../../core/Component';
 import { clear, cx, h } from '../../core/dom';
-import { icon } from '../../core/icons';
+import { icon, type IconName } from '../../core/icons';
 import type { AppContext } from '../../state/AppContext';
 import type { AppState } from '../../state/AppState';
 import { SAMPLE_TEXT } from '../../state/StyleOps';
@@ -39,16 +39,14 @@ const TEXT_KINDS: ReadonlyArray<[TextKind, string]> = [
 
 const SIDE_RIGHT: ClipTransform = { x: 0.75, y: 0.5, scale: 0.5 };
 const SIDE_LEFT: ClipTransform = { x: 0.25, y: 0.5, scale: 0.5 };
-const GRID_LABELS = [
-  'Top left',
-  'Top',
-  'Top right',
-  'Left',
-  'Center',
-  'Right',
-  'Bottom left',
-  'Bottom',
-  'Bottom right',
+/** Figma-style alignment: each button moves the picture along one axis only. */
+const ALIGN: ReadonlyArray<{ axis: 'x' | 'y'; at: 0 | 1 | 2; label: string; icon: IconName }> = [
+  { axis: 'x', at: 0, label: 'Align left', icon: 'alignLeft' },
+  { axis: 'x', at: 1, label: 'Align horizontal centre', icon: 'alignHCenter' },
+  { axis: 'x', at: 2, label: 'Align right', icon: 'alignRight' },
+  { axis: 'y', at: 0, label: 'Align top', icon: 'alignTop' },
+  { axis: 'y', at: 1, label: 'Align vertical centre', icon: 'alignVCenter' },
+  { axis: 'y', at: 2, label: 'Align bottom', icon: 'alignBottom' },
 ];
 
 /** Later options, folded under "More" so the panel stays short (screen 4). */
@@ -220,12 +218,16 @@ export class ClipPanel extends Component {
       );
 
       const grid = h('div', { class: 'dc-clip__grid', attrs: { role: 'group', 'aria-label': 'Position' } });
-      GRID_LABELS.forEach((label, i) => {
-        const btn = h('button', {
-          class: 'dc-clip__cell',
-          attrs: { type: 'button', disabled: locked, 'aria-label': label, 'aria-pressed': 'false' },
-          on: { click: () => this.snapTo(clip.id, i) },
-        });
+      ALIGN.forEach((a) => {
+        const btn = h(
+          'button',
+          {
+            class: 'dc-clip__cell',
+            attrs: { type: 'button', disabled: locked, 'aria-label': a.label, title: a.label, 'aria-pressed': 'false' },
+            on: { click: () => this.snapTo(clip.id, a.axis, a.at) },
+          },
+          icon(a.icon, 16),
+        );
         this.gridButtons.push(btn);
         grid.append(btn);
       });
@@ -246,7 +248,7 @@ export class ClipPanel extends Component {
         h(
           'div',
           { class: 'dc-clip__section dc-clip__section--split' },
-          h('div', { class: 'dc-clip__col' }, h('span', { class: 'dc-clip__label' }, 'Snap to'), grid),
+          h('div', { class: 'dc-clip__col' }, h('span', { class: 'dc-clip__label' }, 'Align'), grid),
           h(
             'div',
             { class: 'dc-clip__col dc-clip__col--grow' },
@@ -674,8 +676,9 @@ export class ClipPanel extends Component {
 
     const box = pictureBox(sel.media, version.aspect, t);
     this.gridButtons.forEach((btn, i) => {
-      const p = snapPosition(i, box);
-      press(btn, near(p.x, t.x) && near(p.y, t.y));
+      const a = ALIGN[i]!;
+      const p = snapPosition(a.axis === 'x' ? a.at : a.at * 3, box);
+      press(btn, near(p[a.axis], t[a.axis]));
     });
     const same = (a: ClipTransform): boolean => near(a.x, t.x) && near(a.y, t.y) && near(a.scale, t.scale);
     const pressed = row.hidden
@@ -707,12 +710,13 @@ export class ClipPanel extends Component {
       this.run(new SetClipTransform(clipId, { ...transformOf(found.clip), scale }), `size:${clipId}`);
   }
 
-  private snapTo(clipId: string, index: number): void {
+  private snapTo(clipId: string, axis: 'x' | 'y', at: 0 | 1 | 2): void {
     const found = this.current(clipId);
     if (!found) return;
     const t = transformOf(found.clip);
     const box = pictureBox(found.media, activeVersion(this.ctx.store.get().project).aspect, t);
-    this.run(new SetClipTransform(clipId, { ...t, ...snapPosition(index, box) }));
+    const p = snapPosition(axis === 'x' ? at : at * 3, box);
+    this.run(new SetClipTransform(clipId, { ...t, [axis]: p[axis] }));
   }
 
   /** This clip on the right half; the picture under it (if any) on the left half. One undo step. */

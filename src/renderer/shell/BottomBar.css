@@ -2,7 +2,7 @@
   height: var(--dc-bottombar-height);
   display: flex;
   align-items: center;
-  gap: var(--dc-space-3);
+  gap: var(--dc-space-2);
   padding: 0 var(--dc-space-3);
   background: var(--dc-color-chrome);
   border-top: 1px solid var(--dc-color-border);
@@ -15,15 +15,15 @@
 .dc-bottombar__group {
   display: flex;
   gap: 2px;
-  padding: 3px;
+  padding: 2px;
   border-radius: var(--dc-radius-md);
   background: var(--dc-color-sunken);
 }
 
 .dc-bottombar__btn,
 .dc-bottombar__plain {
-  width: 34px;
-  height: 30px;
+  width: 28px;
+  height: 24px;
   display: grid;
   place-items: center;
   border: none;
@@ -46,7 +46,7 @@
 }
 
 .dc-bottombar__plain {
-  width: 32px;
+  width: 28px;
   color: var(--dc-color-text-muted);
 }
 

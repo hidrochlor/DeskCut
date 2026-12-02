@@ -31,6 +31,9 @@ const TAIL_SEC = 30;
 /** Ruler steps, in seconds; the smallest one that leaves ~70px between labels is used. */
 const TICK_STEPS = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800];
 const MIN_TICK_PX = 70;
+/** Minimum height of the timeline lanes area when resized, and minimum space left for the frame. */
+const MIN_BODY_PX = 64;
+const MIN_CANVAS_PX = 180;
 
 type Drag =
   | { kind: 'scrub' }
@@ -57,6 +60,9 @@ let dragCounter = 0;
  * moves on its own so playback doesn't rebuild anything.
  */
 export class TimelineView extends Component {
+  private root!: HTMLElement;
+  private resizer!: HTMLElement;
+  private body!: HTMLElement;
   private labels!: HTMLElement;
   private viewport!: HTMLElement;
   private content!: HTMLElement;
@@ -103,9 +109,20 @@ export class TimelineView extends Component {
       icon('fit', 14),
     );
 
-    return h(
+    this.resizer = h('div', {
+      class: 'dc-tl__resizer',
+      attrs: {
+        role: 'separator',
+        'aria-orientation': 'horizontal',
+        'aria-label': 'Resize timeline',
+        title: 'Drag to resize timeline (double-click to reset)',
+      },
+    });
+    this.body = h('div', { class: 'dc-tl__body' }, this.labels, this.viewport);
+    this.root = h(
       'section',
       { class: 'dc-tl', attrs: { 'aria-label': 'Timeline' } },
+      this.resizer,
       h(
         'div',
         { class: 'dc-tl__header' },
@@ -115,8 +132,9 @@ export class TimelineView extends Component {
         h('span', { class: 'dc-label dc-tl__hint' }, 'Ctrl + scroll to zoom'),
         fit,
       ),
-      h('div', { class: 'dc-tl__body' }, this.labels, this.viewport),
+      this.body,
     );
+    return this.root;
   }
 
   protected override onMount(): void {
@@ -129,6 +147,7 @@ export class TimelineView extends Component {
     vp.addEventListener('dragover', (e) => this.onDragOver(e));
     vp.addEventListener('dragleave', () => this.markDropRow(null));
     vp.addEventListener('drop', (e) => this.onDrop(e));
+    this.attachResizer();
 
     this.own(
       this.ctx.store.select(
@@ -482,6 +501,37 @@ export class TimelineView extends Component {
     for (const lane of Array.from(this.lanes.children) as HTMLElement[]) {
       lane.classList.toggle('dc-tl__lane--drop', lane.dataset['row'] === rowId);
     }
+  }
+
+  private attachResizer(): void {
+    let start: { y: number; height: number } | null = null;
+    const stop = (e: PointerEvent): void => {
+      if (!start) return;
+      start = null;
+      this.resizer.releasePointerCapture?.(e.pointerId);
+      this.resizer.classList.remove('dc-tl__resizer--active');
+    };
+    this.resizer.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      start = { y: e.clientY, height: this.body.getBoundingClientRect().height };
+      this.resizer.setPointerCapture?.(e.pointerId);
+      this.resizer.classList.add('dc-tl__resizer--active');
+      e.preventDefault();
+    });
+    this.resizer.addEventListener('pointermove', (e) => {
+      if (!start) return;
+      const workHeight = this.root.parentElement?.getBoundingClientRect().height ?? 0;
+      const max = workHeight > 0 ? Math.max(MIN_BODY_PX, workHeight - MIN_CANVAS_PX) : 520;
+      const next = Math.round(Math.min(Math.max(start.height + (start.y - e.clientY), MIN_BODY_PX), max));
+      this.root.style.setProperty('--dc-tl-body-height', `${next}px`);
+      this.root.style.setProperty('--dc-tl-body-max-height', 'none');
+    });
+    this.resizer.addEventListener('pointerup', stop);
+    this.resizer.addEventListener('pointercancel', stop);
+    this.resizer.addEventListener('dblclick', () => {
+      this.root.style.removeProperty('--dc-tl-body-height');
+      this.root.style.removeProperty('--dc-tl-body-max-height');
+    });
   }
 }
 

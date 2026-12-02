@@ -14,6 +14,15 @@ export type PanelPlacement = 'top-left' | 'top-right' | 'side' | 'near' | 'dialo
 /** Colour of the dot next to the panel title; maps to a token in tokens.css. */
 export type PanelTone = 'accent' | 'yellow' | 'green' | 'muted';
 
+/** A panel body that draws its own title bar content (tabs, icons) in place of the dot and title. */
+export interface HeaderBar {
+  headerBar(): HTMLElement;
+}
+
+export function hasHeaderBar(body: unknown): body is HeaderBar {
+  return typeof (body as HeaderBar).headerBar === 'function';
+}
+
 export interface PanelDefinition {
   id: PanelId;
   title: string;

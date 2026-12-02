@@ -86,7 +86,6 @@ export function registerPanels(registry: PanelRegistry): void {
     title: 'AI',
     tone: 'accent',
     placement: 'side',
-    divider: false,
     createBody: (ctx) => new AiPanel(ctx),
   });
   registry.register({

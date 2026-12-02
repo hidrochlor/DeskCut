@@ -66,7 +66,9 @@ export class PanelDrag {
     const width = this.card.offsetWidth;
     if (!this.card.classList.contains('dc-panel--moved')) {
       // A full-height panel keeps its height once it no longer hangs from the top and bottom.
-      this.card.style.height = `${Math.min(this.card.offsetHeight, area.height)}px`;
+      if (this.card.classList.contains('dc-panel--side')) {
+        this.card.style.height = `${Math.min(this.card.offsetHeight, area.height)}px`;
+      }
       this.card.classList.add('dc-panel--moved');
     }
     const height = this.card.offsetHeight;

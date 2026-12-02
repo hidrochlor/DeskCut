@@ -44,6 +44,15 @@
   border-bottom: 1px solid var(--dc-color-border);
 }
 
+/* Header holds the body's tabs: tabs sit on the divider line */
+.dc-panel__header--bar {
+  padding-bottom: 0;
+}
+
+.dc-panel__header--bar .dc-panel__close {
+  margin-bottom: 4px;
+}
+
 .dc-panel__header--plain {
   border-bottom: none;
 }
@@ -111,6 +120,8 @@
 }
 
 .dc-panel__body {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
   scrollbar-gutter: stable;
 }
@@ -120,8 +131,9 @@
   position: absolute;
   inset: 0;
   z-index: 30;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: var(--dc-space-6);
   background: var(--dc-color-backdrop);
   pointer-events: auto;
@@ -131,6 +143,7 @@
   position: relative;
   border-radius: 16px;
   max-height: 100%;
+  min-height: 0;
 }
 
 @keyframes dc-panel-in {
@@ -148,6 +161,8 @@
 
 /* Panels on the right can be moved by their title bar. */
 .dc-panel__header--draggable {
+  position: relative;
+  padding-top: 18px;
   cursor: grab;
   user-select: none;
   touch-action: none;
@@ -158,13 +173,16 @@
 }
 
 .dc-panel__grip {
-  flex: 0 0 auto;
-  margin-right: var(--dc-space-1);
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
   font-size: var(--dc-text-lg);
   line-height: 1;
   letter-spacing: 0.1em;
   color: var(--dc-color-text-muted);
   opacity: 0.45;
+  pointer-events: none;
   transition: opacity var(--dc-duration-fast) var(--dc-ease);
 }
 

@@ -3,17 +3,20 @@ import type { EditOp } from '@shared/types/proposals';
 import { versionDuration } from '@shared/timeline/timeline';
 import { Component } from '../../core/Component';
 import { clear, cx, h } from '../../core/dom';
+import { icon } from '../../core/icons';
 import { shallowEqual } from '../../core/Store';
 import type { AppContext } from '../../state/AppContext';
+import { AI_PANEL_ID } from '../../state/actions';
 import type { AppState } from '../../state/AppState';
 import { MotionStrip } from './MotionStrip';
+import type { HeaderBar } from '../types';
 import './ReviewPanel.css';
 
 /**
  * Review (screen 6): what the AI proposed, one checkbox per change, the new length, and
  * Apply selected / As new version / Discard. Changes show hatched on the timeline meanwhile.
  */
-export class ReviewPanel extends Component {
+export class ReviewPanel extends Component implements HeaderBar {
   private body!: HTMLElement;
 
   constructor(private readonly ctx: AppContext) {
@@ -47,6 +50,24 @@ export class ReviewPanel extends Component {
     );
     // Closing Review ends a running preview.
     this.own(() => review.stopPreview());
+  }
+
+  /** Title bar: a back caret, then "Review". Back leaves the proposal waiting, nothing applied or discarded. */
+  headerBar(): HTMLElement {
+    return h(
+      'div',
+      { class: 'dc-review__bar' },
+      h(
+        'button',
+        {
+          class: 'dc-review__back',
+          attrs: { type: 'button', 'aria-label': 'Back to AI edits', title: 'Back to AI edits' },
+          on: { click: () => this.ctx.actions.openPanel(AI_PANEL_ID) },
+        },
+        icon('arrowDown', 16),
+      ),
+      h('span', { class: 'dc-panel__title' }, 'Review'),
+    );
   }
 
   private strips: MotionStrip[] = [];
