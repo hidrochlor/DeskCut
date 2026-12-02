@@ -107,6 +107,10 @@ const api: DeskCutApi = {
     save: (folder, project) =>
       ipcRenderer.invoke(IpcChannel.projectSave, folder, project) as Promise<{ savedAt: string }>,
     recent: () => ipcRenderer.invoke(IpcChannel.projectRecent) as Promise<RecentProject[]>,
+    rename: (folder, name) =>
+      ipcRenderer.invoke(IpcChannel.projectRename, folder, name) as Promise<RecentProject[]>,
+    remove: (folder, trash) =>
+      ipcRenderer.invoke(IpcChannel.projectRemove, folder, trash) as Promise<RecentProject[]>,
     locateMedia: (item) =>
       ipcRenderer.invoke(IpcChannel.projectLocateMedia, item) as Promise<Partial<MediaItem> | null>,
   },

@@ -20,6 +20,6 @@ export function parseRecent(value: unknown): RecentProject[] {
   );
 }
 
-function normalise(folder: string): string {
+export function normalise(folder: string): string {
   return folder.replace(/[\\/]+$/, '').toLowerCase();
 }

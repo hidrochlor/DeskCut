@@ -92,6 +92,10 @@ function fakeApi() {
         },
       ]),
       locateMedia: vi.fn(async () => ({ path: 'D:\\music\\song.mp3' })),
+      rename: vi.fn(async (folder: string, name: string) => [
+        { folder, name, type: 'talking' as const, durationSec: 580, updatedAt: new Date().toISOString() },
+      ]),
+      remove: vi.fn(async () => []),
     },
   } satisfies DeskCutApi;
   return { api, saved, exporter, ai: aiFake, speech: speechFake, close: () => beforeClose?.() };
@@ -146,6 +150,42 @@ describe('Start screen', () => {
     ]);
     expect(q('.dc-start__recent-name')?.textContent).toBe('Weekly upload — Ep. 11');
     expect(q('.dc-start__recent-meta')?.textContent).toBe('9:40 · just now');
+  });
+
+  it('renames a recent project in place', async () => {
+    q<HTMLButtonElement>('[aria-label="Rename Weekly upload — Ep. 11"]')!.click();
+    const input = q<HTMLInputElement>('.dc-start__recent-input')!;
+    expect(input.value).toBe('Weekly upload — Ep. 11');
+    input.value = 'Ep. 11 — final';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await vi.waitFor(() => expect(q('.dc-start__recent-name')?.textContent).toBe('Ep. 11 — final'));
+    expect(fake.api.project.rename).toHaveBeenCalledWith('C:\\P\\Ep 11', 'Ep. 11 — final');
+    expect(fake.api.project.open).not.toHaveBeenCalled();
+
+    // Escape keeps the old name.
+    q<HTMLButtonElement>('[aria-label="Rename Ep. 11 — final"]')!.click();
+    q<HTMLInputElement>('.dc-start__recent-input')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape' }),
+    );
+    expect(q('.dc-start__recent-input')).toBeNull();
+    expect(fake.api.project.rename).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks before deleting, and offers list-only or the Recycle Bin', async () => {
+    q<HTMLButtonElement>('[aria-label="Delete Weekly upload — Ep. 11"]')!.click();
+    expect(q('.dc-start__recent-ask')?.textContent).toBe('Delete “Weekly upload — Ep. 11”?');
+    all('.dc-start__recent-choice')
+      .find((b) => b.textContent === 'Cancel')!
+      .click();
+    expect(q('.dc-start__recent-name')?.textContent).toBe('Weekly upload — Ep. 11');
+    expect(fake.api.project.remove).not.toHaveBeenCalled();
+
+    q<HTMLButtonElement>('[aria-label="Delete Weekly upload — Ep. 11"]')!.click();
+    all('.dc-start__recent-choice')
+      .find((b) => b.textContent === 'Move to Recycle Bin')!
+      .click();
+    await vi.waitFor(() => expect(q('.dc-start__empty')?.textContent).toBe('Your projects show up here.'));
+    expect(fake.api.project.remove).toHaveBeenCalledWith('C:\\P\\Ep 11', true);
   });
 
   it('creates a project with the chosen name and type, then imports picked files', async () => {

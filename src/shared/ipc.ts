@@ -9,6 +9,7 @@
  *   v5  ai.* (connection, permissions snapshot, status and activity events)
  *   v6  settings.brandKit / setBrandKit, text.store
  *   v7  speech.* (local speech-to-text), settings.speech / setSpeech
+ *   v8  project.rename / project.remove (Recent list on the Start screen)
  */
 import type { PrepareJob } from './types/media';
 import type { AspectRatio, MediaItem, Project, ProjectType } from './types/project';
@@ -16,7 +17,7 @@ import type { BrandKit } from './style/brandKit';
 import type { SpeechModel, Transcript } from './speech/transcript';
 import type { Proposal } from './types/proposals';
 
-export const API_VERSION = 7;
+export const API_VERSION = 8;
 
 export const IpcChannel = {
   appInfo: 'app:info',
@@ -42,6 +43,8 @@ export const IpcChannel = {
   projectOpen: 'project:open',
   projectSave: 'project:save',
   projectRecent: 'project:recent',
+  projectRename: 'project:rename',
+  projectRemove: 'project:remove',
   projectLocateMedia: 'project:locate-media',
   exportCapabilities: 'export:capabilities',
   exportStart: 'export:start',
@@ -282,6 +285,10 @@ export interface DeskCutApi {
     /** Writes project.json in a folder that was created or opened in this session. */
     save(folder: string, project: Project): Promise<{ savedAt: string }>;
     recent(): Promise<RecentProject[]>;
+    /** Renames a project on the Recent list (its folder keeps its name). Resolves to the new list. */
+    rename(folder: string, name: string): Promise<RecentProject[]>;
+    /** Takes a project off the Recent list; with trash, its folder goes to the Recycle Bin. */
+    remove(folder: string, trash: boolean): Promise<RecentProject[]>;
     /** Asks the user where a missing file went. Resolves to the changes to apply, or null if cancelled. */
     locateMedia(item: MediaItem): Promise<Partial<MediaItem> | null>;
   };

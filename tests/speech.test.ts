@@ -175,7 +175,9 @@ function server(files: Record<string, Uint8Array>) {
     asked.push(url);
     const body = files[url];
     if (!body) return new Response('Not found', { status: 404 });
-    return new Response(new Blob([body as Uint8Array<ArrayBuffer>]), { headers: { 'content-length': String(body.byteLength) } });
+    return new Response(new Blob([body as Uint8Array<ArrayBuffer>]), {
+      headers: { 'content-length': String(body.byteLength) },
+    });
   };
   return { fetch, asked };
 }

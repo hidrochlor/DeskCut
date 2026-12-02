@@ -61,6 +61,9 @@ export class StartScreen extends Component {
   private watchSwitch!: HTMLInputElement;
   private recentList!: HTMLElement;
   private busy = false;
+  /** The Recent project being renamed or asked about deleting (its folder). */
+  private renaming: string | null = null;
+  private deleting: string | null = null;
 
   constructor(private readonly ctx: AppContext) {
     super();
@@ -293,32 +296,7 @@ export class StartScreen extends Component {
     if (recent.length === 0) {
       this.recentList.append(h('p', { class: 'dc-start__empty' }, 'Your projects show up here.'));
     }
-    for (const r of recent) {
-      this.recentList.append(
-        h(
-          'button',
-          {
-            class: 'dc-start__recent-item',
-            attrs: { type: 'button', title: r.folder },
-            on: { click: () => void this.open(r.folder) },
-          },
-          h('span', {
-            class: 'dc-start__swatch',
-            style: { background: TYPE_COLOR[r.type] ?? TYPE_COLOR.other },
-          }),
-          h(
-            'span',
-            { class: 'dc-start__recent-text' },
-            h('span', { class: 'dc-start__recent-name' }, r.name),
-            h(
-              'span',
-              { class: 'dc-start__recent-meta' },
-              `${formatTime(r.durationSec)} · ${relativeDay(r.updatedAt)}`,
-            ),
-          ),
-        ),
-      );
-    }
+    for (const r of recent) this.recentList.append(this.recentItem(r));
     if (canOpen) {
       this.recentList.append(
         h(
@@ -328,6 +306,137 @@ export class StartScreen extends Component {
         ),
       );
     }
+  }
+
+  /** One Recent project: open it, rename it (✎) or delete it (🗑), each in place. */
+  private recentItem(r: RecentProject): HTMLElement {
+    const swatch = h('span', {
+      class: 'dc-start__swatch',
+      style: { background: TYPE_COLOR[r.type] ?? TYPE_COLOR.other },
+    });
+    const redraw = (): void => {
+      const s = this.ctx.store.get();
+      this.drawRecent(s.session.recent, s.media.available);
+    };
+
+    if (this.renaming === r.folder) {
+      const input = h('input', {
+        class: 'dc-start__recent-input',
+        attrs: { type: 'text', maxlength: 120, value: r.name, 'aria-label': `New name for ${r.name}` },
+      });
+      let done = false;
+      const finish = async (save: boolean): Promise<void> => {
+        if (done) return;
+        done = true;
+        const name = input.value.trim();
+        this.renaming = null;
+        redraw();
+        if (save && name && name !== r.name) await this.ctx.session.renameRecent(r.folder, name);
+      };
+      input.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') void finish(true);
+        if (e.key === 'Escape') void finish(false);
+      });
+      input.addEventListener('blur', () => void finish(true));
+      requestAnimationFrame(() => {
+        input.focus();
+        input.select();
+      });
+      return h('div', { class: 'dc-start__recent-item dc-start__recent-item--edit' }, swatch, input);
+    }
+
+    if (this.deleting === r.folder) {
+      const choice = (label: string, trash: boolean | null, cls = ''): HTMLButtonElement =>
+        h(
+          'button',
+          {
+            class: `dc-start__recent-choice ${cls}`.trim(),
+            attrs: { type: 'button' },
+            on: {
+              click: async () => {
+                this.deleting = null;
+                redraw();
+                if (trash !== null) await this.ctx.session.removeRecent(r.folder, trash);
+              },
+            },
+          },
+          label,
+        );
+      return h(
+        'div',
+        {
+          class: 'dc-start__recent-item dc-start__recent-confirm',
+          attrs: { role: 'group', 'aria-label': `Delete ${r.name}` },
+        },
+        h('span', { class: 'dc-start__recent-ask' }, `Delete “${r.name}”?`),
+        h(
+          'span',
+          { class: 'dc-start__recent-note' },
+          'The Recycle Bin option moves the project folder there, with anything saved inside it (like exports). Your original videos are not touched.',
+        ),
+        h(
+          'div',
+          { class: 'dc-start__recent-choices' },
+          choice('Cancel', null, 'dc-start__recent-choice--quiet'),
+          choice('Only from this list', false),
+          choice('Move to Recycle Bin', true, 'dc-start__recent-choice--danger'),
+        ),
+      );
+    }
+
+    const tool = (name: 'pencil' | 'trash', label: string, onClick: () => void): HTMLButtonElement =>
+      h(
+        'button',
+        {
+          class: 'dc-start__recent-tool',
+          attrs: { type: 'button', 'aria-label': `${label} ${r.name}`, title: label },
+          on: {
+            click: (e) => {
+              e.stopPropagation();
+              onClick();
+            },
+          },
+        },
+        icon(name, 15),
+      );
+    return h(
+      'div',
+      { class: 'dc-start__recent-row' },
+      h(
+        'button',
+        {
+          class: 'dc-start__recent-item',
+          attrs: { type: 'button', title: r.folder },
+          on: { click: () => void this.open(r.folder) },
+        },
+        swatch,
+        h(
+          'span',
+          { class: 'dc-start__recent-text' },
+          h('span', { class: 'dc-start__recent-name' }, r.name),
+          h(
+            'span',
+            { class: 'dc-start__recent-meta' },
+            `${formatTime(r.durationSec)} · ${relativeDay(r.updatedAt)}`,
+          ),
+        ),
+      ),
+      h(
+        'span',
+        { class: 'dc-start__recent-tools' },
+        tool('pencil', 'Rename', () => {
+          this.renaming = r.folder;
+          this.deleting = null;
+          redraw();
+        }),
+        tool('trash', 'Delete', () => {
+          this.deleting = r.folder;
+          this.renaming = null;
+          redraw();
+        }),
+      ),
+    );
   }
 
   private async browse(): Promise<void> {

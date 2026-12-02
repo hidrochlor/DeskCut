@@ -74,6 +74,33 @@ export class ProjectSession {
     }
   }
 
+  /** Renames a project on the Start screen's Recent list. Returns false (with a message) on failure. */
+  async renameRecent(folder: string, name: string): Promise<boolean> {
+    if (!this.api?.project) return false;
+    try {
+      this.actions.setRecent(await this.api.project.rename(folder, name));
+      return true;
+    } catch (error) {
+      this.actions.notify(`Couldn't rename it: ${messageOf(error)}`);
+      return false;
+    }
+  }
+
+  /** Takes a project off the Recent list; with trash, its folder goes to the Recycle Bin. */
+  async removeRecent(folder: string, trash: boolean): Promise<boolean> {
+    if (!this.api?.project) return false;
+    try {
+      this.actions.setRecent(await this.api.project.remove(folder, trash));
+      this.actions.notify(
+        trash ? 'Moved to the Recycle Bin. You can restore it from there.' : 'Removed from the list.',
+      );
+      return true;
+    } catch (error) {
+      this.actions.notify(`Couldn't delete it: ${messageOf(error)}`);
+      return false;
+    }
+  }
+
   /** Makes a new project and opens it; files picked on the Start screen are imported into it. */
   async create(name: string, type: ProjectType): Promise<boolean> {
     const title = name.trim() || 'Untitled project';

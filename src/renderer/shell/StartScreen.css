@@ -318,6 +318,121 @@
   background: rgb(255 255 255 / 0.03);
 }
 
+/* A Recent project with Rename and Delete on the right (shown on hover or keyboard focus). */
+.dc-start__recent-row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.dc-start__recent-row > .dc-start__recent-item {
+  padding-right: 84px;
+}
+
+.dc-start__recent-tools {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  display: flex;
+  gap: 2px;
+  transform: translateY(-50%);
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.dc-start__recent-row:hover .dc-start__recent-tools,
+.dc-start__recent-row:focus-within .dc-start__recent-tools {
+  opacity: 1;
+}
+
+.dc-start__recent-tool {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: var(--dc-radius-sm);
+  background: transparent;
+  color: var(--dc-color-text-muted);
+  cursor: pointer;
+}
+
+.dc-start__recent-tool:hover,
+.dc-start__recent-tool:focus-visible {
+  background: var(--dc-color-panel-2);
+  color: var(--dc-color-text);
+}
+
+.dc-start__recent-tool:last-child:hover {
+  color: var(--dc-color-red);
+}
+
+.dc-start__recent-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--dc-color-accent);
+  border-radius: var(--dc-radius-md);
+  background: var(--dc-color-canvas);
+  color: var(--dc-color-text);
+  font-family: var(--dc-font-display);
+  font-size: var(--dc-text-lg);
+  font-weight: 600;
+}
+
+.dc-start__recent-confirm {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  background: rgb(240 112 112 / 0.06);
+}
+
+.dc-start__recent-ask {
+  font-size: var(--dc-text-base);
+  font-weight: 600;
+}
+
+.dc-start__recent-note {
+  font-size: var(--dc-text-sm);
+  line-height: 1.45;
+  color: var(--dc-color-text-muted);
+}
+
+.dc-start__recent-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.dc-start__recent-choice {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--dc-color-border);
+  border-radius: var(--dc-radius-md);
+  background: var(--dc-color-panel-2);
+  color: var(--dc-color-text);
+  font-size: var(--dc-text-md);
+  cursor: pointer;
+}
+
+.dc-start__recent-choice--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--dc-color-text-muted);
+}
+
+.dc-start__recent-choice--danger {
+  border-color: transparent;
+  background: var(--dc-color-red);
+  color: #1a0c0c;
+  font-weight: 600;
+}
+
 .dc-start__swatch {
   width: 56px;
   height: 32px;

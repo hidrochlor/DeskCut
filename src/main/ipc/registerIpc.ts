@@ -152,6 +152,20 @@ export function registerIpc({ media, settings, watcher, projects, exporter, text
 
   ipcMain.handle(IpcChannel.projectRecent, (): RecentProject[] => projects.recent());
 
+  ipcMain.handle(IpcChannel.projectRename, (_event, folder: unknown, name: unknown): RecentProject[] => {
+    if (typeof folder !== 'string' || typeof name !== 'string' || name.length > 200)
+      throw new Error('Expected a project folder and a name.');
+    return projects.rename(folder, name);
+  });
+
+  ipcMain.handle(
+    IpcChannel.projectRemove,
+    (_event, folder: unknown, trash: unknown): Promise<RecentProject[]> => {
+      if (typeof folder !== 'string') throw new Error('Expected a project folder.');
+      return projects.remove(folder, trash === true, (path) => shell.trashItem(path));
+    },
+  );
+
   ipcMain.handle(
     IpcChannel.projectLocateMedia,
     async (event, item: unknown): Promise<Partial<MediaItem> | null> => {

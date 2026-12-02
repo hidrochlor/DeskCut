@@ -46,6 +46,8 @@ function fakeApi() {
       open: vi.fn(),
       save: vi.fn(),
       recent: async () => [],
+      rename: async () => [],
+      remove: async () => [],
       locateMedia: vi.fn(),
     },
   };

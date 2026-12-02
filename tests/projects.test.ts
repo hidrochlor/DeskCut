@@ -116,6 +116,44 @@ describe('ProjectService', () => {
     expect(service.recent().map((r) => r.name)).toEqual(['Ep: 12']);
   });
 
+  it('renames a recent project inside its file; the folder keeps its name', () => {
+    const service = new ProjectService({ root: () => tempDir(), media: fakeMedia(), settings: settings() });
+    const { folder } = service.create('Ep 11', 'talking');
+    const list = service.rename(folder, '  Ep. 11 — final  ');
+    expect(list.map((r) => r.name)).toEqual(['Ep. 11 — final']);
+    expect(readProjectFile(folder).name).toBe('Ep. 11 — final');
+    expect(existsSync(folder)).toBe(true);
+    expect(() => service.rename(folder, '   ')).toThrow(/name/);
+    expect(() => service.rename(tempDir(), 'x')).toThrow(/Recent/);
+  });
+
+  it('removes from the list, or sends only real project folders to the bin', async () => {
+    const root = tempDir();
+    const store = settings();
+    const service = new ProjectService({ root: () => root, media: fakeMedia(), settings: store });
+    const a = service.create('A', 'other').folder;
+    const b = service.create('B', 'other').folder;
+    const binned: string[] = [];
+    const bin = async (path: string): Promise<void> => void binned.push(path);
+
+    expect((await service.remove(a, false, bin)).map((r) => r.name)).toEqual(['B']);
+    expect(existsSync(a)).toBe(true);
+    expect(binned).toEqual([]);
+
+    expect(await service.remove(b, true, bin)).toEqual([]);
+    expect(binned).toEqual([b]);
+    await expect(service.remove(b, true, bin)).rejects.toThrow(/Recent/);
+
+    // Never the projects folder itself, and never a folder without a project in it.
+    const c = service.create('C', 'other');
+    const list = store.get().recentProjects ?? [];
+    store.update({ recentProjects: [{ ...list[0]!, folder: root }, ...list] });
+    await expect(service.remove(root, true, bin)).rejects.toThrow(/no project/);
+    writeProjectFile(root, c.project);
+    await expect(service.remove(root, true, bin)).rejects.toThrow(/won't move/);
+    expect(binned).toEqual([b]);
+  });
+
   it('only saves into folders it created or opened', () => {
     const service = new ProjectService({ root: () => tempDir(), media: fakeMedia(), settings: settings() });
     const { folder, project } = service.create('A', 'other');
