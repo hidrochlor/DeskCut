@@ -100,7 +100,7 @@ void app.whenReady().then(() => {
   });
   const watcher = new FolderWatcher((path) => void media.importPaths([path], 'watch'));
 
-  const projects = new ProjectService({ root: join(app.getPath('videos'), 'DeskCut'), media, settings });
+  const projects = new ProjectService({ root: join(app.getPath('desktop'), 'DeskCut'), media, settings });
 
   handleMediaProtocol(access);
   registerIpc({ media, settings, watcher, projects });

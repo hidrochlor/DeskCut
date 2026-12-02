@@ -102,20 +102,6 @@ export class StartScreen extends Component {
         { class: 'dc-start__header' },
         h('div', { class: 'dc-start__logo' }, icon('logo', 16, 2.4)),
         h('span', { class: 'dc-start__brand' }, 'DeskCut'),
-        h('div', { class: 'dc-start__spacer' }),
-        h(
-          'button',
-          {
-            class: 'dc-start__gear',
-            attrs: {
-              type: 'button',
-              'aria-label': 'Settings and brand kit',
-              title: 'Settings and brand kit',
-            },
-            on: { click: () => this.ctx.actions.togglePanel('settings') },
-          },
-          icon('settings', 18),
-        ),
       ),
       h(
         'div',
@@ -192,6 +178,16 @@ export class StartScreen extends Component {
           h('span', { class: 'dc-start__label dc-start__recent-label' }, 'RECENT'),
           this.recentList,
         ),
+      ),
+      // Same spot as the settings button in the editor's left bar.
+      h(
+        'button',
+        {
+          class: 'dc-start__gear',
+          attrs: { type: 'button', 'aria-label': 'Settings and brand kit', title: 'Settings and brand kit' },
+          on: { click: () => this.ctx.actions.togglePanel('settings') },
+        },
+        icon('settings', 18),
       ),
     );
   }

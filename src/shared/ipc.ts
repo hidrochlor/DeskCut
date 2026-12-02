@@ -97,7 +97,7 @@ export interface DeskCutApi {
     setWatchFolder(path: string | null): Promise<AppSettings>;
   };
   project: {
-    /** Makes a new project folder (Videos/DeskCut/<name>) and opens it. */
+    /** Makes a new project folder (Desktop/DeskCut/<name>) and opens it. */
     create(name: string, type: ProjectType): Promise<OpenedProject>;
     /** Opens a project folder; without one, asks the user to pick it. Null if cancelled. */
     open(folder?: string): Promise<OpenedProject | null>;

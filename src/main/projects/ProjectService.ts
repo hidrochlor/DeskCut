@@ -17,7 +17,7 @@ import {
 import { addRecent } from './recentProjects';
 
 export interface ProjectServiceDeps {
-  /** Where new projects go: Videos/DeskCut. */
+  /** Where new projects go: Desktop/DeskCut. */
   root: string;
   media: MediaService;
   settings: SettingsStore;

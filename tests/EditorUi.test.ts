@@ -108,6 +108,32 @@ describe('editing on the timeline', () => {
     expect(all('.dc-tl__clip')).toHaveLength(0);
   });
 
+  it('dragging a clip moves it on screen and writes one edit on release', () => {
+    ctx.edit.addMedia('m-video');
+    const clip = (): HTMLElement => q('.dc-tl__clip')!;
+    const viewport = q('.dc-tl__viewport')!;
+    pointer(clip(), 'pointerdown', { clientX: 0, clientY: 0 });
+    const historyBefore = ctx.store.get().history.past.length;
+    pointer(viewport, 'pointermove', { clientX: 200, clientY: 0 });
+    expect(clip().style.left).toBe('200px');
+    expect(ctx.store.get().history.past.length).toBe(historyBefore);
+    pointer(viewport, 'pointerup', { clientX: 200, clientY: 0 });
+    const v = activeVersion(ctx.store.get().project);
+    expect(v.rows.find((r) => r.id === rowId(v, 'Video 1'))?.clips[0]?.startSec).toBe(5);
+    expect(ctx.store.get().history.past.at(-1)?.label).toBe('Move clip');
+    expect(ctx.store.get().history.past.length).toBe(historyBefore + 1);
+  });
+
+  it('the Fit button zooms out to show the whole video', () => {
+    ctx.edit.addMedia('m-video');
+    Object.defineProperty(q('.dc-tl__viewport')!, 'clientWidth', { value: 448, configurable: true });
+    q<HTMLButtonElement>('[aria-label="Fit the whole video"]')!.click();
+    expect(ctx.store.get().editor.zoom).toBe(40);
+    ctx.actions.setZoom(200);
+    q<HTMLButtonElement>('[aria-label="Fit the whole video"]')!.click();
+    expect(ctx.store.get().editor.zoom).toBe(40);
+  });
+
   it('S splits the clip under the playhead; the Split button follows the playhead', () => {
     ctx.edit.addMedia('m-video');
     const split = q<HTMLButtonElement>('[aria-label="Split at playhead (S)"]')!;

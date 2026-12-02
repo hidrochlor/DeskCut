@@ -1,12 +1,13 @@
 import { MoveClip, TrimClip } from '@shared/commands/clipCommands';
+import { mediaUrl } from '@shared/media/mediaUrl';
 import { activeVersion } from '@shared/project/createProject';
 import { formatTime } from '@shared/project/resolution';
 import {
   clipDuration,
   findClip,
+  overlaps,
   snap,
   snapPoints,
-  sortClips,
   versionDuration,
 } from '@shared/timeline/timeline';
 import type { Clip, MediaItem, Row } from '@shared/types/project';
@@ -17,7 +18,6 @@ import { shallowEqual } from '../core/Store';
 import type { AppContext } from '../state/AppContext';
 import type { AppState } from '../state/AppState';
 import { MEDIA_DRAG_TYPE } from './dragTypes';
-import { mainVideoRow, rowColors, type RowColors } from './rowColors';
 import { drawPeaks, WaveformCache } from './waveforms';
 import './TimelineView.css';
 
@@ -39,7 +39,9 @@ type Drag =
       grabSec: number;
       startX: number;
       moved: boolean;
-      key: string;
+      /** Where it would land, shown live; written as one edit when the pointer is released. */
+      rowId: string;
+      start: number;
     }
   | { kind: 'trim'; clipId: string; edge: 'start' | 'end'; key: string };
 
@@ -75,9 +77,23 @@ export class TimelineView extends Component {
     this.labels = h('div', { class: 'dc-tl__labels' });
     this.ruler = h('div', { class: 'dc-tl__ruler', dataset: { zone: 'ruler' } });
     this.lanes = h('div', { class: 'dc-tl__lanes' });
-    this.playhead = h('div', { class: 'dc-tl__playhead', attrs: { 'aria-hidden': 'true' } });
+    this.playhead = h(
+      'div',
+      { class: 'dc-tl__playhead', attrs: { 'aria-hidden': 'true' } },
+      h('span', { class: 'dc-tl__playhead-head' }),
+    );
     this.content = h('div', { class: 'dc-tl__content' }, this.ruler, this.lanes, this.playhead);
     this.viewport = h('div', { class: 'dc-tl__viewport' }, this.content);
+
+    const fit = h(
+      'button',
+      {
+        class: 'dc-tl__tool',
+        attrs: { type: 'button', title: 'Fit the whole video', 'aria-label': 'Fit the whole video' },
+        on: { click: () => this.fit() },
+      },
+      icon('fit', 14),
+    );
 
     return h(
       'section',
@@ -85,9 +101,10 @@ export class TimelineView extends Component {
       h(
         'div',
         { class: 'dc-tl__header' },
-        h('span', { class: 'dc-tl__title' }, 'TIMELINE'),
+        h('span', { class: 'dc-label' }, 'Timeline'),
         h('div', { class: 'dc-tl__spacer' }),
-        h('span', { class: 'dc-tl__hint' }, 'CTRL + SCROLL TO ZOOM'),
+        h('span', { class: 'dc-label dc-tl__hint' }, 'Ctrl + scroll to zoom'),
+        fit,
       ),
       h('div', { class: 'dc-tl__body' }, this.labels, this.viewport),
     );
@@ -148,12 +165,9 @@ export class TimelineView extends Component {
     clear(this.lanes);
     this.labels.append(h('div', { class: 'dc-tl__ruler-gap' }));
 
-    const main = mainVideoRow(version);
-    const firstSound = version.rows.find((r) => r.kind === 'sound');
+    const firstVideo = version.rows.find((r) => r.kind === 'video');
     for (const row of version.rows) {
-      const height = row === main ? 40 : row.kind === 'video' ? 30 : row === firstSound ? 26 : 22;
-      const colors = rowColors(version, row);
-      this.labels.append(this.label(row, height, row === main));
+      this.labels.append(this.label(row));
       const lane = h('div', {
         class: cx(
           'dc-tl__lane',
@@ -162,17 +176,19 @@ export class TimelineView extends Component {
           row.locked && 'dc-tl__lane--locked',
         ),
         dataset: { row: row.id, zone: 'lane' },
-        style: { height: `${height}px` },
       });
-      if (row === main && version.rows.every((r) => r.clips.length === 0)) {
+      if (row === firstVideo && version.rows.every((r) => r.clips.length === 0)) {
         lane.append(h('span', { class: 'dc-tl__lane-hint' }, 'Drag files here from Media'));
       }
-      sortClips(row.clips).forEach((clip, i) => {
+      for (const clip of row.clips) {
         const item = clip.mediaId ? media.get(clip.mediaId) : undefined;
-        lane.append(
-          this.clipEl(clip, row, item, zoom, selectedClipIds.includes(clip.id), colors, i % 2 === 1),
-        );
-      });
+        const el = this.clipEl(clip, row, item, zoom, selectedClipIds.includes(clip.id));
+        if (clip.mediaId && state.session.missing.includes(clip.mediaId)) {
+          el.classList.add('dc-tl__clip--missing');
+          el.title = `File missing: ${item?.path ?? ''}`;
+        }
+        lane.append(el);
+      }
       this.lanes.append(lane);
     }
     this.movePlayhead(state.editor.playheadSec);
@@ -187,16 +203,15 @@ export class TimelineView extends Component {
     }
   }
 
-  private label(row: Row, height: number, main: boolean): HTMLElement {
+  private label(row: Row): HTMLElement {
     return h(
       'div',
       {
-        class: cx('dc-tl__label', main && 'dc-tl__label--main', row.hidden && 'dc-tl__label--hidden'),
+        class: cx('dc-tl__label', `dc-tl__label--${row.kind}`, row.hidden && 'dc-tl__label--hidden'),
         dataset: { row: row.id },
         attrs: { title: row.name },
-        style: { height: `${height}px` },
       },
-      h('span', { class: 'dc-tl__label-name' }, row.name.toUpperCase()),
+      h('span', { class: 'dc-tl__label-name' }, row.name),
       row.hidden ? icon(row.kind === 'sound' ? 'volumeOff' : 'eyeOff', 11) : null,
       row.locked ? icon('lock', 11) : null,
     );
@@ -208,29 +223,24 @@ export class TimelineView extends Component {
     item: MediaItem | undefined,
     zoom: number,
     selected: boolean,
-    colors: RowColors,
-    alternate: boolean,
   ): HTMLElement {
     const width = clipDuration(clip) * zoom;
-    const name = clip.text ?? item?.name ?? 'Missing file';
     const el = h(
       'div',
       {
         class: cx('dc-tl__clip', `dc-tl__clip--${row.kind}`, selected && 'dc-tl__clip--selected'),
         dataset: { clip: clip.id },
-        style: {
-          left: `${clip.startSec * zoom}px`,
-          width: `${Math.max(2, width)}px`,
-          background: alternate ? colors.altFill : colors.fill,
-          'border-color': alternate ? colors.altLine : colors.line,
-          color: colors.text,
-        },
-        attrs: { title: name },
+        style: { left: `${clip.startSec * zoom}px`, width: `${Math.max(2, width)}px` },
+        attrs: { title: item?.name ?? 'Missing file' },
       },
-      h('span', { class: 'dc-tl__clip-name' }, name),
+      h('span', { class: 'dc-tl__clip-name' }, item?.name ?? 'Missing file'),
     );
+    if (row.kind === 'video' && item?.thumbnailPath) {
+      el.style.setProperty('--dc-thumb', `url("${mediaUrl(item.thumbnailPath)}")`);
+      el.classList.add('dc-tl__clip--thumbs');
+    }
     if (row.kind === 'sound' && item?.waveformPath) {
-      const canvas = h('canvas', { class: 'dc-tl__wave', style: { color: colors.line } });
+      const canvas = h('canvas', { class: 'dc-tl__wave' });
       el.prepend(canvas);
       void this.waveforms.get(item.waveformPath).then((peaks) => {
         if (peaks && canvas.isConnected) drawPeaks(canvas, peaks, clip.inSec, clip.outSec, width);
@@ -304,7 +314,8 @@ export class TimelineView extends Component {
               grabSec: this.timeAt(event.clientX) - found.clip.startSec,
               startX: event.clientX,
               moved: false,
-              key: `move:${clipId}:${dragCounter}`,
+              rowId: found.row.id,
+              start: found.clip.startSec,
             };
     } else {
       // Empty lane or ruler: move the playhead there and keep following the pointer.
@@ -345,10 +356,20 @@ export class TimelineView extends Component {
     const duration = clipDuration(found.clip);
     const raw = Math.max(0, t - drag.grabSec);
     // Snap whichever edge is closer to a snap point.
-    const start = snapEdges(raw, duration, points, threshold);
+    const start = Math.max(0, snapEdges(raw, duration, points, threshold));
     const row = this.rowAt(event.clientY, found.row);
-    if (row.id === found.row.id && Math.abs(start - found.clip.startSec) < 1e-4) return;
-    this.ctx.actions.execute(new MoveClip(drag.clipId, row.id, Math.max(0, start)), { mergeKey: drag.key });
+    drag.rowId = row.id;
+    drag.start = start;
+
+    // Move the clip on screen only; the project changes once, on release.
+    const el = this.lanes.querySelector<HTMLElement>(`[data-clip="${drag.clipId}"].dc-tl__clip`);
+    const lane = this.lanes.querySelector<HTMLElement>(`[data-row="${row.id}"]`);
+    if (!el || !lane) return;
+    if (el.parentElement !== lane) lane.append(el);
+    el.style.left = `${start * state.editor.zoom}px`;
+    el.classList.add('dc-tl__clip--dragging');
+    // It would overlap here: on release it goes to the nearest free spot instead.
+    el.classList.toggle('dc-tl__clip--blocked', overlaps(row, start, duration, drag.clipId));
   }
 
   /** The unlocked row of the same kind under the pointer; the clip's own row otherwise. */
@@ -364,9 +385,21 @@ export class TimelineView extends Component {
   }
 
   private endDrag(event: PointerEvent): void {
-    if (!this.drag) return;
+    const drag = this.drag;
+    if (!drag) return;
     this.drag = null;
     this.viewport.releasePointerCapture?.(event.pointerId);
+    if (drag.kind !== 'move' || !drag.moved) return;
+    const found = findClip(activeVersion(this.ctx.store.get().project), drag.clipId);
+    const changed =
+      found && (found.row.id !== drag.rowId || Math.abs(found.clip.startSec - drag.start) > 1e-4);
+    if (event.type === 'pointerup' && changed) {
+      this.ctx.actions.execute(new MoveClip(drag.clipId, drag.rowId, drag.start));
+    }
+    // Put everything back where the project says it is (also after a move that didn't change anything).
+    if (!changed || event.type !== 'pointerup' || this.lanes.querySelector('.dc-tl__clip--dragging')) {
+      this.draw(this.ctx.store.get());
+    }
   }
 
   /* Wheel: Ctrl zooms around the pointer, otherwise scroll sideways */
