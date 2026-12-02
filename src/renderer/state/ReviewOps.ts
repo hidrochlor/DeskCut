@@ -4,6 +4,8 @@ import { DEFAULT_AI_PERMISSIONS, type Version } from '@shared/types/project';
 import type { Proposal, ProposedChange } from '@shared/types/proposals';
 import type { Store } from '../core/Store';
 import { REVIEW_PANEL_ID, type Actions } from './actions';
+import { VERSION_PANEL_ID } from './VersionOps';
+import { makeVersion } from '@shared/versions/versions';
 import type { AppState } from './AppState';
 
 /**
@@ -89,6 +91,22 @@ export class ReviewOps {
     const base = this.baseVersion(state);
     if (!base) return { error: 'This version no longer exists.' };
     try {
+      const p = this.proposal(state);
+      if (p?.newVersion) {
+        // Moments for a new version (e.g. a Short): made from the ticked ones.
+        const ranges = this.selectedChanges(state)
+          .flatMap((c) => c.ops)
+          .flatMap((o) => (o.op === 'keep' ? [{ from: o.from, to: o.to }] : []));
+        if (ranges.length === 0) return { error: 'Tick at least one moment.' };
+        return {
+          version: makeVersion(base, {
+            name: uniqueName(state, p.newVersion.name),
+            aspect: p.newVersion.aspect,
+            ranges,
+            ...(p.newVersion.layout ? { layout: p.newVersion.layout } : {}),
+          }),
+        };
+      }
       return { version: applyChanges(state.project, base, this.selectedChanges(state)) };
     } catch (error) {
       return { error: error instanceof Error ? error.message : String(error) };
@@ -104,7 +122,8 @@ export class ReviewOps {
       return;
     }
     if (state.project.activeVersionId !== base.id) this.actions.setActiveVersion(base.id);
-    this.actions.swapVersion(result.version, base);
+    // A new version previews in the place of the one it's made from.
+    this.actions.swapVersion({ ...result.version, id: base.id }, base);
     this.actions.setPlayhead(0);
   }
 
@@ -126,6 +145,19 @@ export class ReviewOps {
     }
     const label = `AI: ${p.summary}`;
     let ok: boolean;
+    if (p.newVersion) {
+      const result = this.result(state);
+      if ('error' in result) {
+        this.actions.notify(result.error);
+        return false;
+      }
+      this.actions.addVersion(result.version, label);
+      this.actions.openPanel(VERSION_PANEL_ID);
+      this.actions.setProposalStatus(p.id, 'applied');
+      this.actions.setReview({ proposalId: null, selected: [] });
+      this.actions.notify(`Made “${result.version.name}”. The ${base.name} is unchanged. Ctrl+Z undoes it.`);
+      return true;
+    }
     if (asNewVersion) {
       const result = this.result(state);
       if ('error' in result) {

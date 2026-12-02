@@ -26,6 +26,8 @@ export interface UiState {
   anchor: PanelAnchor | null;
   /** Files are being dragged over the window. */
   dropActive: boolean;
+  /** Version work running in the background ("Finding the action…"), or null. */
+  versionBusy?: string | null;
 }
 
 export interface AiState {

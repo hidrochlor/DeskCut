@@ -54,6 +54,46 @@ export interface ClipTransform {
   x: number;
   y: number;
   scale: number;
+  /**
+   * P7 (vertical layouts): the picture fills this strip of the frame, cropped to it. x / y are
+   * then the point of the picture kept in the middle of the strip (0..1 of the picture), and
+   * scale is a zoom (1 = just fills the strip).
+   */
+  band?: FrameBand;
+  /** P7 "follow the action": where the strip looks over time. Overrides x while set. */
+  focus?: FocusKey[];
+}
+
+/** A full-width strip of the frame, as fractions of its height. */
+export interface FrameBand {
+  top: number;
+  height: number;
+}
+
+/** At `s` seconds into the source file, look at `x` (0..1 of the picture's width). */
+export interface FocusKey {
+  s: number;
+  x: number;
+}
+
+/** P7: how a vertical version arranges the camera and the main picture. */
+export type VerticalLayout = 'camera-top' | 'no-camera' | 'split';
+
+export interface VerticalSettings {
+  layout: VerticalLayout;
+  /** The crop follows where things happen (from the picture's motion, or the AI). */
+  follow: boolean;
+  /** Shows where phone apps put their buttons (preview only). */
+  showZones: boolean;
+}
+
+/** P7: a version made from another one, so it can bring in that version's newer changes. */
+export interface VersionSource {
+  versionId: string;
+  /** Which parts were kept, by file and file time (survives edits that move them). Empty = all. */
+  moments: Array<{ mediaId: string; inSec: number; outSec: number }>;
+  /** When it was made or last brought up to date (ISO). */
+  at: string;
 }
 
 export interface Clip {
@@ -86,6 +126,8 @@ export interface Row {
   clips: Clip[];
   /** Text rows made by Auto captions (P6b): the row whose speech they show. */
   captionsFrom?: string;
+  /** P7: in a version made from another, the row it was copied from. */
+  from?: string;
 }
 
 export interface Transition {
@@ -106,6 +148,10 @@ export interface Version {
   /** Top to bottom, as shown in the timeline. */
   rows: Row[];
   transitions: Transition[];
+  /** P7: layout of a vertical (9:16) version. */
+  vertical?: VerticalSettings;
+  /** P7: the version this one was made from. */
+  source?: VersionSource;
 }
 
 export interface ProjectSettings {

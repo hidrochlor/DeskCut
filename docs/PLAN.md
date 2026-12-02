@@ -122,13 +122,19 @@ Each phase ends with something you can open and use. Don't start the next phase 
 
 **Not yet:** Windows x64 only (Mac/Linux show "not available yet"); captions don't follow clips you move after making them (Redo remakes them; cuts made with delete_range do follow).
 
-### P7 — Versions & Shorts
+### P7 — Versions & Shorts ✅
 
-- Versions share media, keep their own edit lists.
-- 9:16 Short (screen 11): camera-on-top layout, crop window, app button zones, "bring in changes from Full cut".
-- "Follow the action": the AI proposes crop positions over time.
+- Versions share media and keep their own edits (`shared/versions/versions.ts`). The version dropdown adds "New 9:16 Short from this", "Copy this version" and "Version settings…"; the 9:16 shape button opens (or makes) the Short of the version on screen, 16:9 goes back to it.
+- Vertical layouts: each picture fills a strip of the frame (`ClipTransform.band`), cropped to it: Camera on top (36 / 64), No camera (camera row hidden), Split 50/50. Preview cuts with CSS `clip-path`; export scales to cover and `crop`s, with the same maths (`placement` in `shared/timeline/geometry.ts`).
+- Drag a strip picture to move its crop (Clip panel: Zoom, Centre it). App button zones shown over the frame (right 15%, bottom 15%).
+- Follow the action: FFmpeg reads 64×36 grey frames at 2 per second (from the editing copy), finds where the picture changes most per crop-sized window, eases and speed-limits it (`shared/versions/action.ts`, cached per file). It becomes a few focus keys per clip; export moves the crop with an FFmpeg expression.
+- Bring in new changes: the Short remembers its moments by file and file time, so it can be remade from the Full cut as it is now (same moments, layout and crops; its own rows kept). One undo step.
+- Version card (screen 11): name (click to rename), layout, follow, app zones, bring in changes, delete (asks first; undo brings it back).
+- AI: `propose_short` (moments → Review, one checkbox each, "Make 9:16 version"; the original stays), `set_layout`, `set_focus` (crop path with timeline times); versions, layouts and crops in get_project / get_timeline.
 
-**Done when:** the AI makes a 60 s Short from the full cut and you can export both.
+**Done when:** the AI makes a 60 s Short from the full cut and you can export both. ✅ (real FFmpeg export of a moving crop checked in tests.)
+
+**Changed from the design:** closing the Version card just closes it (the design's ✕ went back to the Full cut; the shape buttons and the dropdown do that now).
 
 ### P8 — The rest
 

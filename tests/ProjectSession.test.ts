@@ -4,7 +4,7 @@ import type { BrandKit } from '@shared/style/brandKit';
 import type { SpeechSettings } from '@shared/ipc';
 import { fakeSpeech } from './helpers/fakeSpeech';
 import { createProject } from '@shared/project/createProject';
-import { DeleteClips } from '@shared/commands/clipCommands';
+import { DeleteClips, RippleDelete } from '@shared/commands/clipCommands';
 import { SetRowFlag } from '@shared/commands/rowCommands';
 import { activeVersion } from '@shared/project/createProject';
 import { versionDuration } from '@shared/timeline/timeline';
@@ -41,6 +41,12 @@ function fakeApi() {
     },
     media: {
       pickFiles: vi.fn(async () => ['C:\\Rec\\a.mp4', 'C:\\Rec\\b.mp4']),
+      actionTrack: vi.fn(async () => ({
+        schemaVersion: 1 as const,
+        rate: 2,
+        // The action moves from the left to the right over 10 s.
+        x: Array.from({ length: 21 }, (_, i) => Math.round((0.2 + (0.6 * i) / 20) * 1000) / 1000),
+      })),
       import: vi.fn(async () => undefined),
       pathForFile: (f: File) => `C:\\Drop\\${f.name}`,
       onEvent: () => () => undefined,
@@ -795,5 +801,117 @@ describe('Auto captions', () => {
     );
     expect(captionsRow()).toBeUndefined();
     expect(fake.speech.api.install).toHaveBeenCalledWith('small');
+  });
+});
+
+describe('Versions and Shorts', () => {
+  beforeEach(async () => {
+    await ctx.session.create('Ep. 12', 'gaming');
+    ctx.actions.mediaAdded({ ...MEDIA[0]!, fingerprint: 'fp-video' });
+    ctx.actions.mediaAdded({ ...MEDIA[1]! });
+    ctx.edit.addMedia('m-video');
+  });
+
+  const versions = () => ctx.store.get().project.versions;
+  const active = () => activeVersion(ctx.store.get().project);
+  const button = (text: string) => all('.dc-version__btn').find((b) => b.textContent === text)!;
+
+  it('9:16 makes a Short from the Full cut and shows its card; 16:9 goes back', () => {
+    q<HTMLButtonElement>('[aria-label="Vertical 9:16"]')!.click();
+    expect(versions().map((v) => [v.name, v.aspect])).toEqual([
+      ['Full cut', '16:9'],
+      ['Short', '9:16'],
+    ]);
+    expect(q('.dc-version__name')?.textContent).toBe('Short');
+    expect(q('.dc-version__sub')?.textContent).toBe('9:16 · 0:10 · MADE FROM FULL CUT');
+    expect(q('.dc-preview__zones')?.hidden).toBe(false);
+    q<HTMLButtonElement>('[aria-label="Landscape 16:9"]')!.click();
+    expect(active().name).toBe('Full cut');
+    expect(q('.dc-preview__zones')?.hidden).toBe(true);
+    // Back again: the same Short, not a new one.
+    q<HTMLButtonElement>('[aria-label="Vertical 9:16"]')!.click();
+    expect(versions()).toHaveLength(2);
+    ctx.actions.undo();
+    expect(versions()).toHaveLength(1);
+  });
+
+  it('the card changes the layout, follows the action and brings in changes', async () => {
+    ctx.versions.newShort();
+    all('.dc-style__chip')
+      .find((b) => b.textContent === 'Split 50/50')!
+      .click();
+    expect(active().vertical?.layout).toBe('split');
+
+    all('.dc-version .dc-style__switch')
+      .find((l) => l.textContent === 'Follow the action')!
+      .querySelector('input')!
+      .click();
+    await vi.waitFor(() => expect(active().vertical?.follow).toBe(true));
+    expect(fake.api.media.actionTrack).toHaveBeenCalledWith({
+      path: '/clips/game.mp4',
+      fingerprint: 'fp-video',
+    });
+    const main = active().rows.find((r) => r.name === 'Video 1')!.clips[0]!;
+    expect(main.transform?.focus?.[0]).toEqual({ s: 0, x: 0.2 });
+    expect(main.transform?.focus?.at(-1)).toEqual({ s: 10, x: 0.8 });
+
+    // The Full cut changes: the Short brings it in on request.
+    const short = active().id;
+    ctx.actions.setActiveVersion(versions()[0]!.id);
+    ctx.actions.execute(new RippleDelete(0, 4));
+    ctx.actions.setActiveVersion(short);
+    ctx.actions.openPanel('version');
+    button('Bring in new changes from Full cut').click();
+    const after = active().rows.find((r) => r.name === 'Video 1')!.clips[0]!;
+    expect([after.inSec, after.outSec]).toEqual([4, 10]);
+    expect(active().vertical).toMatchObject({ layout: 'split', follow: true });
+  });
+
+  it('renames and deletes a version (asking first)', () => {
+    ctx.versions.newShort();
+    q<HTMLButtonElement>('.dc-version__name')!.click();
+    const input = q<HTMLInputElement>('.dc-version__name-input')!;
+    input.value = '60 s Short';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(active().name).toBe('60 s Short');
+    expect(
+      all('.dc-topbar__version option')
+        .map((o) => o.textContent)
+        .slice(0, 2),
+    ).toEqual(['Full cut', '60 s Short']);
+
+    button('Delete this version').click();
+    expect(q('.dc-version__confirm')?.textContent).toContain('Delete “60 s Short”?');
+    button('Delete').click();
+    expect(versions().map((v) => v.name)).toEqual(['Full cut']);
+    expect(all('.dc-version__btn').find((b) => b.textContent === 'Delete this version')).toBeUndefined();
+  });
+
+  it("the AI's Short arrives as moments; Make makes it and leaves the Full cut alone", () => {
+    const base = active();
+    fake.ai.send({
+      type: 'proposal',
+      proposal: {
+        id: 'prop-short',
+        versionId: base.id,
+        summary: '6 s Short',
+        createdAt: new Date().toISOString(),
+        changes: [
+          { id: 'c1', title: 'Opening', ops: [{ op: 'keep', from: 0, to: 3 }] },
+          { id: 'c2', title: 'Ending', ops: [{ op: 'keep', from: 7, to: 10 }] },
+        ],
+        unsupported: [],
+        status: 'pending',
+        newVersion: { name: 'Short', aspect: '9:16' },
+      },
+    });
+    expect(q('.dc-review__apply')?.textContent).toBe('Make 9:16 version');
+    expect(all('.dc-review__secondary')).toHaveLength(0);
+    expect(all('.dc-tl__removed')).toHaveLength(1);
+    q<HTMLButtonElement>('.dc-review__apply')!.click();
+    expect(versions().map((v) => v.name)).toEqual(['Full cut', 'Short']);
+    expect(versionDuration(active())).toBe(6);
+    expect(versionDuration(versions()[0]!)).toBe(10);
+    expect(q('.dc-version__sub')?.textContent).toBe('9:16 · 0:06 · 2 MOMENTS FROM FULL CUT');
   });
 });

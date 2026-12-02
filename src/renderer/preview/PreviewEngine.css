@@ -85,3 +85,29 @@
   height: 100%;
   pointer-events: none;
 }
+
+/* Vertical versions: where phone apps put their buttons. */
+.dc-preview__zones {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+}
+
+.dc-preview__zone {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 1px dashed rgb(240 112 112 / 0.7);
+  background: rgb(240 112 112 / 0.08);
+  font-family: var(--dc-font-mono);
+  font-size: 9px;
+  color: #f5a3a3;
+}
+
+/* A strip's crop is moved by dragging; resizing stays on the corners. */
+.dc-preview__selection--strip {
+  cursor: grab;
+}

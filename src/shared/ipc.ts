@@ -10,19 +10,22 @@
  *   v6  settings.brandKit / setBrandKit, text.store
  *   v7  speech.* (local speech-to-text), settings.speech / setSpeech
  *   v8  project.rename / project.remove (Recent list on the Start screen)
+ *   v9  media.actionTrack (where the action is, for vertical crops)
  */
 import type { PrepareJob } from './types/media';
 import type { AspectRatio, MediaItem, Project, ProjectType } from './types/project';
 import type { BrandKit } from './style/brandKit';
 import type { SpeechModel, Transcript } from './speech/transcript';
+import type { ActionTrack } from './versions/action';
 import type { Proposal } from './types/proposals';
 
-export const API_VERSION = 8;
+export const API_VERSION = 9;
 
 export const IpcChannel = {
   appInfo: 'app:info',
   mediaPick: 'media:pick',
   mediaImport: 'media:import',
+  mediaActionTrack: 'media:action-track',
   mediaEvent: 'media:event',
   settingsGet: 'settings:get',
   settingsPickWatchFolder: 'settings:pick-watch-folder',
@@ -219,6 +222,8 @@ export interface DeskCutApi {
   media: {
     /** Opens the system file picker; resolves to the chosen paths (empty if cancelled). */
     pickFiles(): Promise<string[]>;
+    /** Where the action is in an imported video over time (cached; may take a while the first time). */
+    actionTrack(item: Pick<MediaItem, 'path' | 'proxyPath' | 'fingerprint'>): Promise<ActionTrack>;
     /** Starts importing; progress arrives through onEvent. */
     import(paths: string[]): Promise<void>;
     /** Path of a file dropped onto the window. */

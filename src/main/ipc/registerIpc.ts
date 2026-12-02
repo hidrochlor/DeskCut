@@ -11,6 +11,7 @@ import {
   type RecentProject,
 } from '@shared/ipc';
 import { PICKER_FILTERS } from '@shared/media/fileTypes';
+import type { ActionTrack } from '@shared/versions/action';
 import type { MediaItem, ProjectType } from '@shared/types/project';
 import type { FolderWatcher } from '../folders/FolderWatcher';
 import { defaultOutput, type ExportService } from '../export/ExportService';
@@ -73,6 +74,17 @@ export function registerIpc({ media, settings, watcher, projects, exporter, text
       throw new Error('media:import expects a list of file paths.');
     }
     await media.importPaths(paths, 'import');
+  });
+
+  ipcMain.handle(IpcChannel.mediaActionTrack, (_event, item: unknown): Promise<ActionTrack> => {
+    const i = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+    if (typeof i['path'] !== 'string' || typeof i['fingerprint'] !== 'string')
+      throw new Error('Expected an imported file.');
+    return media.actionTrack({
+      path: i['path'],
+      fingerprint: i['fingerprint'],
+      ...(typeof i['proxyPath'] === 'string' ? { proxyPath: i['proxyPath'] } : {}),
+    });
   });
 
   ipcMain.handle(IpcChannel.settingsGet, (): AppSettings => settings.get());

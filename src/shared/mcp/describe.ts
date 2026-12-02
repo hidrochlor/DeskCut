@@ -66,6 +66,13 @@ export function describeProject(project: Project, missing: readonly string[] = [
         lengthLabel: formatTime(length),
         rows: v.rows.length,
         clips: v.rows.reduce((n, r) => n + r.clips.length, 0),
+        ...(v.source
+          ? {
+              madeFrom:
+                project.versions.find((x) => x.id === v.source!.versionId)?.name ?? 'a deleted version',
+            }
+          : {}),
+        ...(v.vertical ? { layout: v.vertical.layout, followTheAction: v.vertical.follow } : {}),
       };
     }),
     files: project.media.map((m) => ({
@@ -110,10 +117,16 @@ export function describeTimeline(project: Project, version: Version): Record<str
           length: round(clipDuration(clip)),
           fileIn: round(clip.inSec),
           fileOut: round(clip.outSec),
-          ...(row.kind === 'video' && (t.x !== 0.5 || t.y !== 0.5 || t.scale !== 1)
+          ...(row.kind === 'video' && !t.band && (t.x !== 0.5 || t.y !== 0.5 || t.scale !== 1)
             ? { x: round(t.x, 3), y: round(t.y, 3), scale: round(t.scale, 3) }
             : {}),
           ...(clip.volume !== undefined && clip.volume !== 1 ? { volume: round(clip.volume) } : {}),
+          ...(t.band
+            ? {
+                strip: `${Math.round(t.band.top * 100)}–${Math.round((t.band.top + t.band.height) * 100)}% of the frame height`,
+                crop: t.focus?.length ? `moves (${t.focus.length} points)` : `looks at x ${round(t.x, 3)}`,
+              }
+            : {}),
         };
       }),
     })),
@@ -151,6 +164,19 @@ export function describeCapabilities(): Record<string, unknown> {
         'add_captions {row?} captions all speech in a row from the transcript (see get_transcript); single lines with add_text kind "caption"',
       style:
         'fonts and colours come from the brand kit (get_brand_kit); draft a new kit with propose_brand_kit',
+    },
+    versions: {
+      short: 'propose_short makes a new version from moments (9:16 by default); the original stays',
+      vertical: {
+        layouts: {
+          'camera-top': 'camera in the top 36%, main picture below',
+          'no-camera': 'main picture fills the frame',
+          split: 'camera top half, main bottom half',
+        },
+        crop: 'each picture fills its strip; set_focus aims it (x 0..1 of the picture), keys make it follow the action',
+        appZones:
+          'phone apps cover the right 15% (lower two thirds) and the bottom 15%: keep text and faces out of them',
+      },
     },
     transitions: 'not available yet',
     effects: 'not available yet',

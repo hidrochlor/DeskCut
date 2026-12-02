@@ -21,6 +21,7 @@ function fakeApi() {
     },
     media: {
       pickFiles: vi.fn(async () => ['C:\\Rec\\a.mp4']),
+      actionTrack: vi.fn(async () => ({ schemaVersion: 1 as const, rate: 2, x: [] })),
       import: vi.fn(async () => undefined),
       pathForFile: (file: File) => `C:\\Drop\\${file.name}`,
       onEvent: (l) => {

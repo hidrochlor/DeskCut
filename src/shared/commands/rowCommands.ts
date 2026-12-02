@@ -141,6 +141,22 @@ export class SetAspect implements Command {
   constructor(private readonly aspect: AspectRatio) {}
 
   apply(version: Version): Version {
-    return version.aspect === this.aspect ? version : { ...version, aspect: this.aspect };
+    if (version.aspect === this.aspect) return version;
+    if (this.aspect === '9:16') return { ...version, aspect: this.aspect };
+    // Strips belong to vertical layouts: leaving 9:16 puts pictures back to fitting the frame.
+    return {
+      ...version,
+      aspect: this.aspect,
+      rows: version.rows.map((r) =>
+        r.clips.some((c) => c.transform?.band)
+          ? {
+              ...r,
+              clips: r.clips.map((c) =>
+                c.transform?.band ? { ...c, transform: { x: 0.5, y: 0.5, scale: 1 } } : c,
+              ),
+            }
+          : r,
+      ),
+    };
   }
 }

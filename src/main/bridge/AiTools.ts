@@ -13,7 +13,7 @@ import {
   type Project,
   type Version,
 } from '@shared/types/project';
-import type { Proposal, UnsupportedRequest } from '@shared/types/proposals';
+import type { Proposal, ProposedChange, UnsupportedRequest } from '@shared/types/proposals';
 import {
   DEFAULT_KIT,
   STYLE_LABELS,
@@ -94,6 +94,8 @@ export class AiTools {
           return this.proposeEdits(args, client);
         case 'update_proposal':
           return this.updateProposal(args, client);
+        case 'propose_short':
+          return this.proposeShort(args, client);
         case 'get_transcript':
           return this.getTranscript(args);
         case 'get_brand_kit':
@@ -421,6 +423,82 @@ export class AiTools {
       args['changes'],
     );
     return this.reply(project, version, proposal, 'Proposed');
+  }
+
+  /**
+   * A new version from moments of an existing one (e.g. "a 60 s Short from the best 3 moments").
+   * Each moment is one checkbox in Review; applying makes the version, the original stays.
+   */
+  private proposeShort(args: Args, client: string | null): ToolResult {
+    const { project } = this.open();
+    const version = findVersion(project, str(args['version']));
+    const length = versionDuration(version);
+    const raw = Array.isArray(args['moments']) ? args['moments'] : [];
+    if (raw.length === 0 || raw.length > 20)
+      throw new ToolError('"moments" must list 1 to 20 stretches {from, to, title}.');
+    const shape = str(args['shape']) ?? '9:16';
+    if (shape !== '9:16' && shape !== '16:9' && shape !== '1:1')
+      throw new ToolError('"shape" must be 9:16, 16:9 or 1:1.');
+    const layout = str(args['layout']);
+    if (layout && layout !== 'camera-top' && layout !== 'no-camera' && layout !== 'split')
+      throw new ToolError('"layout" must be camera-top, no-camera or split.');
+    const rejected: UnsupportedRequest[] = [];
+    const changes: ProposedChange[] = [];
+    raw.forEach((m: unknown, i) => {
+      const o = (m ?? {}) as Args;
+      const from = num(o['from']);
+      const to = num(o['to']);
+      const title = str(o['title'])?.slice(0, 120) ?? `Moment ${i + 1}`;
+      if (from === undefined || to === undefined || to - from < 0.5) {
+        rejected.push({ title, reason: 'Each moment needs "from" and "to", at least 0.5 s apart.' });
+        return;
+      }
+      if (from < 0 || to > length + 1e-6) {
+        rejected.push({ title, reason: `Outside the video (0–${length.toFixed(2)} s).` });
+        return;
+      }
+      changes.push({
+        id: createId('chg'),
+        title,
+        detail: `${formatTime(from)}–${formatTime(to)}`,
+        ops: [{ op: 'keep', from, to }],
+      });
+    });
+    const proposal: Proposal = {
+      id: createId('prop'),
+      versionId: version.id,
+      summary: str(args['summary'])?.slice(0, 160) ?? `${shape} version`,
+      ...opt('request', str(args['request'])?.slice(0, 500)),
+      createdAt: (this.deps.now?.() ?? new Date()).toISOString(),
+      ...opt('client', client ?? undefined),
+      changes,
+      unsupported: [],
+      status: 'pending',
+      newVersion: {
+        name: str(args['name'])?.slice(0, 60) ?? (shape === '9:16' ? 'Short' : `${version.name} ${shape}`),
+        aspect: shape,
+        ...(layout ? { layout: layout as 'camera-top' | 'no-camera' | 'split' } : {}),
+      },
+    };
+    if (changes.length > 0) this.deps.propose(proposal);
+    const total = changes.reduce(
+      (n, c) =>
+        n + (c.ops[0] as { from: number; to: number }).to - (c.ops[0] as { from: number; to: number }).from,
+      0,
+    );
+    this.deps.log(
+      `Proposed a ${shape} version with ${changes.length} moment${changes.length === 1 ? '' : 's'}`,
+    );
+    return text({
+      proposalId: proposal.id,
+      status: changes.length
+        ? 'waiting for the user to review in DeskCut (applying makes a new version; the original stays)'
+        : 'nothing to review',
+      accepted: changes.map((c) => ({ title: c.title, detail: c.detail })),
+      rejected,
+      length: `about ${formatTime(total)} (overlapping moments count once)`,
+      next: 'After the user makes it, you can edit the new version with propose_edits (version = its name), e.g. set_focus or add_text.',
+    });
   }
 
   private updateProposal(args: Args, client: string | null): ToolResult {

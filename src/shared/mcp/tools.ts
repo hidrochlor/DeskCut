@@ -169,7 +169,12 @@ const opSchema = {
     },
     end: { type: 'number', description: 'trim_clip: new end on the timeline (s).' },
     row: { type: 'string', description: 'Row name or id. add_captions: the row whose speech to caption.' },
-    layout: { type: 'string', enum: ['full', 'corner', 'side_by_side'] },
+    layout: {
+      type: 'string',
+      enum: ['full', 'corner', 'side_by_side', 'camera-top', 'no-camera', 'split'],
+      description:
+        'set_clip: full|corner|side_by_side. set_layout (9:16 versions): camera-top|no-camera|split.',
+    },
     x: { type: 'number', minimum: -0.5, maximum: 1.5 },
     y: { type: 'number', minimum: -0.5, maximum: 1.5 },
     scale: { type: 'number', minimum: 0.05, maximum: 4 },
@@ -188,6 +193,17 @@ const opSchema = {
       description: 'add_text / set_text: the words. In captions, *star* words to highlight them.',
     },
     length: { type: 'number', description: 'add_text: seconds on screen (default 3).' },
+    keys: {
+      type: 'array',
+      maxItems: 200,
+      items: {
+        type: 'object',
+        properties: { at: { type: 'number' }, x: { type: 'number', minimum: 0, maximum: 1 } },
+        required: ['at', 'x'],
+      },
+      description:
+        'set_focus: where the crop looks over time: at = timeline seconds, x = 0 (left of the picture) .. 1 (right).',
+    },
   },
   required: ['op'],
 };
@@ -220,6 +236,7 @@ const EDIT_HELP =
   'add_clip {file,start,row?}; add_row {kind,name?}; set_row {row,hidden}; set_shape {shape}; ' +
   'add_text {text, start, length?, kind? title|caption|callout, row?} (styled by the brand kit; *stars* highlight words in captions); set_text {clip, text?, kind?}. ' +
   'add_captions {row?} captions everything said in a row (default: the first row with sound) on its own "Captions" row, from the transcript DeskCut makes on this PC. ' +
+  'In 9:16 versions: set_layout {layout camera-top|no-camera|split}; set_focus {clip, x? | keys [{at, x}]} aims the crop of a picture in its strip (x 0..1 of the picture; keys make it move with the action). ' +
   'Transitions, speed and effects are not available yet: say so instead of faking them. ' +
   'Follow the editing rules from get_brand_kit.';
 
@@ -322,6 +339,44 @@ export const EDIT_TOOLS: readonly ToolDefinition[] = [
     },
     annotations: { readOnlyHint: false, openWorldHint: false },
   },
+  {
+    name: 'propose_short',
+    title: 'Propose a Short (new version)',
+    description:
+      'Make a new version from moments of an existing one, e.g. "a 60 s Short from the best 3 moments". ' +
+      'Each moment is one checkbox in Review; the moments play one after another. Applying makes the new version ' +
+      '(9:16 by default, camera on top when there is a camera row); the original stays as it is. ' +
+      'Find moments with get_transcript, get_audio_levels, get_scene_changes and get_frames. ' +
+      'Afterwards edit the new version with propose_edits (version = its name): set_focus to aim the crop, add_text for a hook.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ...version,
+        summary: { type: 'string', description: 'One line, e.g. "60 s Short: 3 best moments".' },
+        request: { type: 'string' },
+        name: { type: 'string', description: 'Name of the new version. Default "Short".' },
+        shape: { type: 'string', enum: ['9:16', '16:9', '1:1'] },
+        layout: { type: 'string', enum: ['camera-top', 'no-camera', 'split'], description: 'For 9:16.' },
+        moments: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 20,
+          items: {
+            type: 'object',
+            properties: {
+              from: { type: 'number', description: 'Start on the timeline (s).' },
+              to: { type: 'number', description: 'End on the timeline (s).' },
+              title: { type: 'string', description: 'Plain words, e.g. "Clutch 1v3".' },
+            },
+            required: ['from', 'to'],
+          },
+        },
+      },
+      required: ['moments'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: false },
+  },
 ];
 
 export const TOOLS: readonly ToolDefinition[] = [...READ_TOOLS, ...EDIT_TOOLS, ...STYLE_TOOLS];
@@ -354,4 +409,5 @@ export const SERVER_INSTRUCTIONS =
   'For "where are the slow/quiet parts" use get_audio_levels and get_scene_changes; use get_frames to look at moments; use get_transcript for what is said. ' +
   'To change the project, use propose_edits: the user reviews and applies the changes in DeskCut. ' +
   'Group edits into changes the user can accept one by one, give each a plain title, and fix rejected ones with update_proposal. ' +
+  'For a Short or another cut of the same video, use propose_short (it makes a new version; the original stays). ' +
   'Read get_brand_kit and follow its editing rules. If the user has no kit yet or wants one, ask a few questions about their videos and send a draft with propose_brand_kit.';

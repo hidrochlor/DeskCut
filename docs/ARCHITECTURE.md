@@ -43,6 +43,7 @@ deskcut/
       capabilities.ts        what the editor can do (transitions, layouts, text styles)
       commands/              Command classes and undo history (see below)
       timeline/              timeline maths, frameAt (what plays at time t), picture geometry
+      versions/              versions.ts (Short from a version, keep moments, layouts, bring in changes, SetFocus…), action.ts (follow the action)
       speech/transcript.ts   whisper JSON → words, words → caption lines, lines on the timeline per clip
       style/                 brandKit (kit, this video's changes, cleaning untrusted kits), textImage (names a drawn text picture)
       ai/edits.ts            the AI's edit language → commands, and the shared checker
@@ -75,6 +76,7 @@ deskcut/
       timeline/              TimelineView (ruler, rows, clips, drag/trim/drop), waveforms
       services/              Playback (master clock), ProjectSession (autosave, open, create), Shortcuts, MediaBridge, WindowDropHandler
       state/EditOps.ts       everyday edits that pick rows/clips before running a Command
+      state/VersionOps.ts    new Short / copy / rename / delete, shape buttons, follow the action, bring in changes
       state/StyleOps.ts      brand kit + this video's style: set, reset, save to kit, kit drafts, add text
       text/drawText.ts       draws a title / caption / callout on a transparent canvas
       services/TextImages.ts draws text once per look, keeps it for the preview, hands it to main
@@ -96,6 +98,8 @@ Project
 
 Version
   id, name, aspect ("16:9" | "9:16" | "1:1")
+  vertical?: { layout, follow, showZones }      // P7
+  source?: { versionId, moments[{mediaId, inSec, outSec}], at }   // made from another version
   rows: [Row]                       // order = top to bottom on screen
   transitions: [Transition]
 
@@ -107,7 +111,7 @@ Clip
   id, mediaId | textContent
   start                             // position on the timeline (s)
   in, out                           // part of the source used (s)
-  transform: { x, y, scale, crop }  // video only
+  transform: { x, y, scale, band?, focus? }  // video only; band = strip of a vertical frame, focus = crop path
   look: { radius, shadow, opacity } // video only
   volume, speed
   text, textKind ("title" | "caption" | "callout")   // text only; *stars* highlight words

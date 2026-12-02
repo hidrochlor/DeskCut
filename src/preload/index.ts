@@ -17,6 +17,7 @@ import {
   type SpeechEvent,
 } from '@shared/ipc';
 import type { Transcript } from '@shared/speech/transcript';
+import type { ActionTrack } from '@shared/versions/action';
 import type { MediaItem } from '@shared/types/project';
 
 /** The only door between the UI and the rest of the computer. Keep it small and typed. */
@@ -33,6 +34,7 @@ const api: DeskCutApi = {
   },
   media: {
     pickFiles: () => ipcRenderer.invoke(IpcChannel.mediaPick) as Promise<string[]>,
+    actionTrack: (item) => ipcRenderer.invoke(IpcChannel.mediaActionTrack, item) as Promise<ActionTrack>,
     import: (paths) => ipcRenderer.invoke(IpcChannel.mediaImport, paths) as Promise<void>,
     pathForFile: (file) => webUtils.getPathForFile(file),
     onEvent: (listener) => {

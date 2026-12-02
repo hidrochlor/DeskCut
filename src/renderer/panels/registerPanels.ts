@@ -11,6 +11,8 @@ import { SettingsPanel } from './bodies/SettingsPanel';
 import { StylePanel } from './bodies/StylePanel';
 import { TextPanel } from './bodies/TextPanel';
 import { KitPanel } from './bodies/KitPanel';
+import { VersionPanel } from './bodies/VersionPanel';
+import { VERSION_PANEL_ID } from '../state/VersionOps';
 import { KIT_PANEL_ID } from '../state/StyleOps';
 import type { PanelRegistry } from './PanelRegistry';
 
@@ -27,6 +29,14 @@ export function registerPanels(registry: PanelRegistry): void {
     width: 440,
     createHeaderActions: mediaHeaderActions,
     createBody: (ctx) => new MediaPanel(ctx),
+  });
+  registry.register({
+    id: VERSION_PANEL_ID,
+    title: 'Version',
+    tone: 'yellow',
+    placement: 'top-left',
+    width: 290,
+    createBody: (ctx) => new VersionPanel(ctx),
   });
   registry.register({
     id: 'layers',

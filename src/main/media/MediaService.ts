@@ -1,5 +1,14 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { rename, stat, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
+import {
+  ACTION_HEIGHT,
+  ACTION_RATE,
+  ACTION_WIDTH,
+  ActionTracker,
+  readActionTrack,
+  type ActionTrack,
+} from '@shared/versions/action';
 import type { ImportSource, MediaEvent } from '@shared/ipc';
 import { createId } from '@shared/id';
 import { fileNameOf, kindFromExtension } from '@shared/media/fileTypes';
@@ -262,6 +271,68 @@ export class MediaService {
         return final;
       }
     }
+  }
+
+  /**
+   * Where the action is in a video, over time (P7 "follow the action"). Reads small grey frames
+   * from the editing copy when there is one (faster), and caches the result per file.
+   */
+  actionTrack(item: Pick<MediaItem, 'path' | 'proxyPath' | 'fingerprint'>): Promise<ActionTrack> {
+    const fingerprint = item.fingerprint;
+    if (!fingerprint || !/^[\w-]{4,64}$/.test(fingerprint)) return Promise.reject(new Error('Unknown file.'));
+    const final = join(this.deps.cache.folderFor(fingerprint), 'action.json');
+    try {
+      const cached = readActionTrack(JSON.parse(readFileSync(final, 'utf8')));
+      if (cached) return Promise.resolve(cached);
+    } catch {
+      // Not made yet.
+    }
+    const known = [...this.known.values()].find((m) => m.fingerprint === fingerprint);
+    const source =
+      (item.proxyPath && this.deps.cache.contains(item.proxyPath) && existsSync(item.proxyPath)
+        ? item.proxyPath
+        : known?.path) ?? null;
+    if (!source) return Promise.reject(new Error('DeskCut can only read files you imported.'));
+    return this.deps.queue.add({
+      id: `action:${fingerprint}`,
+      priority: 0,
+      run: async (signal) => {
+        const tracker = new ActionTracker();
+        const size = ACTION_WIDTH * ACTION_HEIGHT;
+        let pending: Buffer = Buffer.alloc(0);
+        await runProcess(
+          this.deps.ffmpeg.ffmpeg,
+          [
+            '-hide_banner',
+            '-nostdin',
+            '-v',
+            'error',
+            '-i',
+            source,
+            '-an',
+            '-vf',
+            `fps=${ACTION_RATE},scale=${ACTION_WIDTH}:${ACTION_HEIGHT},format=gray`,
+            '-f',
+            'rawvideo',
+            '-',
+          ],
+          {
+            signal,
+            onStdout: (chunk) => {
+              pending = pending.length ? Buffer.concat([pending, chunk]) : chunk;
+              while (pending.length >= size) {
+                tracker.push(new Uint8Array(pending.subarray(0, size)));
+                pending = pending.subarray(size);
+              }
+            },
+          },
+        );
+        const track = tracker.finish();
+        await writeFile(`${final}.tmp`, JSON.stringify(track));
+        await rename(`${final}.tmp`, final);
+        return track;
+      },
+    });
   }
 
   private skip(path: string, reason: string): null {

@@ -157,6 +157,8 @@ export class ReviewPanel extends Component {
     );
     if ('error' in result) this.body.append(h('div', { class: 'dc-review__reason' }, result.error));
     const none = state.review.selected.length === 0 || 'error' in result;
+    // Moments for a new version (a Short): one button makes it; the original stays.
+    const newVersion = review.proposal(state)?.newVersion;
     this.body.append(
       h(
         'button',
@@ -165,20 +167,22 @@ export class ReviewPanel extends Component {
           attrs: { type: 'button', disabled: none },
           on: { click: () => review.apply() },
         },
-        'Apply selected',
+        newVersion ? `Make ${newVersion.aspect} version` : 'Apply selected',
       ),
       h(
         'div',
         { class: 'dc-review__row' },
-        h(
-          'button',
-          {
-            class: 'dc-review__secondary',
-            attrs: { type: 'button', disabled: none },
-            on: { click: () => review.apply(true) },
-          },
-          'As new version',
-        ),
+        newVersion
+          ? null
+          : h(
+              'button',
+              {
+                class: 'dc-review__secondary',
+                attrs: { type: 'button', disabled: none },
+                on: { click: () => review.apply(true) },
+              },
+              'As new version',
+            ),
         h(
           'button',
           { class: 'dc-review__discard', attrs: { type: 'button' }, on: { click: () => review.discard() } },

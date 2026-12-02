@@ -51,7 +51,7 @@ export class BottomBar extends Component {
         {
           class: 'dc-bottombar__btn',
           attrs: { type: 'button', 'aria-label': s.label, title: s.label, 'aria-pressed': 'false' },
-          on: { click: () => this.ctx.actions.setAspect(s.aspect) },
+          on: { click: () => this.ctx.versions.goToShape(s.aspect) },
         },
         icon(s.icon, 16),
       );

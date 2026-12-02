@@ -12,6 +12,7 @@ import { createInitialState, type AppState } from './AppState';
 import { EditOps } from './EditOps';
 import { ReviewOps } from './ReviewOps';
 import { StyleOps } from './StyleOps';
+import { VersionOps } from './VersionOps';
 import { TextImages, type TextPainter } from '../services/TextImages';
 import { SpeechBridge } from '../services/SpeechBridge';
 
@@ -30,6 +31,7 @@ export interface AppContext {
   style: StyleOps;
   text: TextImages;
   speech: SpeechBridge;
+  versions: VersionOps;
 }
 
 export interface AppContextOptions {
@@ -69,5 +71,6 @@ export function createAppContext(options: AppContextOptions = {}): AppContext {
     style,
     text,
     speech: new SpeechBridge(store, actions, options.api),
+    versions: new VersionOps(store, actions, options.api),
   };
 }

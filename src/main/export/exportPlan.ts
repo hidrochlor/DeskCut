@@ -1,6 +1,7 @@
 import type { ExportQuality } from '@shared/ipc';
 import { resolutionFor } from '@shared/project/resolution';
-import { pictureBox } from '@shared/timeline/geometry';
+import { placement } from '@shared/timeline/geometry';
+import type { FocusKey } from '@shared/types/project';
 import { clipDuration, clipEnd, sortClips, transformOf, versionDuration } from '@shared/timeline/timeline';
 import type { AspectRatio, Clip, MediaItem, Project, ProjectSettings } from '@shared/types/project';
 
@@ -141,13 +142,29 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
         item.kind === 'image'
           ? addInput(['-loop', '1', '-framerate', String(fps), '-t', num(length), '-i', item.path])
           : addInput(['-ss', num(clip.inSec), '-t', num(length), '-i', source(item)]);
-      const box = pictureBox(item, options.aspect, transformOf(clip));
-      const w = Math.max(2, even(box.width * W));
-      const h = Math.max(2, even(box.height * H));
-      const x = Math.round(box.left * W);
-      const y = Math.round(box.top * H);
+      const transform = transformOf(clip);
+      const { box, clip: strip } = placement(item, options.aspect, transform, clip.inSec);
+      // Strips round up so they never leave a 1-pixel gap at their edge.
+      const size = strip ? evenUp : even;
+      const w = Math.max(2, size(box.width * W));
+      const h = Math.max(2, size(box.height * H));
+      let x = Math.round(box.left * W);
+      let y = Math.round(box.top * H);
+      let crop = '';
+      if (strip) {
+        // A strip of a vertical frame: cover it, then cut out the window (which may move).
+        const top = Math.round(strip.top * H);
+        const bw = Math.min(w, evenUp(strip.width * W));
+        const bh = Math.min(h, evenUp(Math.round((strip.top + strip.height) * H) - top));
+        const cy = clampPx(Math.round((strip.top - box.top) * H), h - bh);
+        const cropX = (sec: number): number =>
+          clampPx(Math.round(-placement(item, options.aspect, transform, sec).box.left * W), w - bw);
+        crop = `,crop=${bw}:${bh}:'${focusExpression(transform.focus ?? [], clip.inSec, cropX)}':${cy}`;
+        x = Math.round(strip.left * W);
+        y = top;
+      }
       filters.push(
-        `[${input}:v]fps=${fps},scale=${w}:${h},setsar=1,format=yuv420p,setpts=PTS-STARTPTS+${num(start)}/TB[v${input}]`,
+        `[${input}:v]fps=${fps},scale=${w}:${h},setsar=1${crop},format=yuv420p,setpts=PTS-STARTPTS+${num(start)}/TB[v${input}]`,
       );
       filters.push(
         `[${current}][v${input}]overlay=x=${x}:y=${y}:eof_action=pass:enable='between(t,${num(start)},${num(clipEnd(clip))})'[o${input}]`,
@@ -245,4 +262,34 @@ function even(value: number): number {
 /** Seconds with millisecond precision, no exponent notation. */
 function num(value: number): string {
   return String(Math.round(value * 1000) / 1000);
+}
+
+function evenUp(value: number): number {
+  return Math.max(2, 2 * Math.ceil(Math.round(value * 1000) / 2000));
+}
+
+function clampPx(v: number, max: number): number {
+  return Math.max(0, Math.min(Math.max(0, max), v));
+}
+
+/**
+ * The crop's left edge over time, for FFmpeg: straight lines between the focus keys
+ * (t = seconds since the clip's first frame). A fixed number without keys.
+ */
+export function focusExpression(
+  keys: readonly FocusKey[],
+  inSec: number,
+  cropX: (sourceSec: number) => number,
+): string {
+  if (keys.length === 0) return String(cropX(inSec));
+  const points = keys.map((k) => ({ t: Math.max(0, k.s - inSec), x: cropX(k.s) }));
+  let expr = String(points.at(-1)!.x);
+  for (let i = points.length - 1; i >= 1; i--) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    const span = b.t - a.t;
+    const line = span > 0 ? `${a.x}+(${b.x - a.x})*(t-${num(a.t)})/${num(span)}` : String(b.x);
+    expr = `if(lt(t,${num(b.t)}),${line},${expr})`;
+  }
+  return `if(lt(t,${num(points[0]!.t)}),${points[0]!.x},${expr})`;
 }

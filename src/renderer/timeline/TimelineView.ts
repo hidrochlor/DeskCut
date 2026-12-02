@@ -214,7 +214,9 @@ export class TimelineView extends Component {
       state.ui.openPanel === REVIEW_PANEL_ID &&
       state.review.original === null &&
       this.ctx.review.proposal(state)?.status === 'pending';
-    const ranges = reviewing ? removedRanges(this.ctx.review.selectedChanges(state)) : [];
+    const ranges = reviewing
+      ? removedRanges(this.ctx.review.selectedChanges(state), versionDuration(activeVersion(state.project)))
+      : [];
     this.legend.hidden = ranges.length === 0;
     for (const r of ranges) {
       this.content.append(

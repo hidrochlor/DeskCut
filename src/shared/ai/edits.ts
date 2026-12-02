@@ -1,4 +1,5 @@
 import { MAX_CAPTIONS, SetCaptions } from '../commands/captionCommands';
+import { SetFocus, SetVerticalLayout } from '../versions/versions';
 import {
   AddClip,
   AddText,
@@ -60,6 +61,8 @@ export const SUPPORTED_OPS = [
   'add_text',
   'set_text',
   'add_captions',
+  'set_layout',
+  'set_focus',
 ] as const;
 
 /** An edit DeskCut doesn't have (yet). */
@@ -194,6 +197,31 @@ function readOp(raw: unknown): EditOp {
         { length: n('length', false), kind, row: s('row', false) },
       );
     }
+    case 'keep':
+      return { op, from: n('from')!, to: n('to')! };
+    case 'set_layout': {
+      const layout = s('layout')!;
+      if (layout !== 'camera-top' && layout !== 'no-camera' && layout !== 'split')
+        throw new Error('"layout" must be camera-top, no-camera or split.');
+      return { op, layout };
+    }
+    case 'set_focus': {
+      const raw = o['keys'];
+      if (raw !== undefined && (!Array.isArray(raw) || raw.length > 200))
+        throw new Error('"keys" must be a list of {at, x} (at most 200).');
+      const keys = (raw as unknown[] | undefined)?.map((k) => {
+        const q = (k ?? {}) as Record<string, unknown>;
+        const at = Number(q['at']);
+        const x = Number(q['x']);
+        if (!Number.isFinite(at) || !Number.isFinite(x) || x < 0 || x > 1)
+          throw new Error('Each key needs "at" (seconds) and "x" (0..1).');
+        return { at, x };
+      });
+      const x = n('x', false);
+      if (x !== undefined && (x < 0 || x > 1)) throw new Error('"x" must be 0..1.');
+      if (x === undefined && !keys) throw new Error('"set_focus" needs "x" or "keys".');
+      return with_({ op, clip: s('clip')! }, { x, keys });
+    }
     case 'set_captions': {
       const list = o['phrases'];
       if (!Array.isArray(list) || list.length > MAX_CAPTIONS)
@@ -298,6 +326,10 @@ export function opToCommands(project: Project, version: Version, op: EditOp): Co
       const next = { x: op.x ?? preset.x, y: op.y ?? preset.y, scale: op.scale ?? preset.scale };
       if (op.layout || op.x !== undefined || op.y !== undefined || op.scale !== undefined) {
         if (found.row.kind !== 'video') throw new CommandError('Position and size only apply to video rows.');
+        if (t.band)
+          throw new CommandError(
+            'This picture is in a vertical layout: use set_layout for the layout and set_focus to aim its crop.',
+          );
         commands.push(new SetClipTransform(op.clip, next));
       }
       if (op.volume !== undefined) commands.push(new SetClipVolume(op.clip, op.volume));
@@ -331,6 +363,34 @@ export function opToCommands(project: Project, version: Version, op: EditOp): Co
     }
     case 'set_captions':
       return [new SetCaptions(rowRef(version, op.from).id, op.phrases)];
+    case 'keep':
+      // Moments for a new version: checked here, used by makeVersion when applied.
+      inside(op.from, 'Start');
+      inside(op.to, 'End');
+      if (op.to - op.from < 0.2) throw new CommandError('A moment must be at least 0.2 s long.');
+      return [];
+    case 'set_layout':
+      if (version.aspect !== '9:16') throw new CommandError('Layouts are for vertical (9:16) versions.');
+      return [new SetVerticalLayout(op.layout)];
+    case 'set_focus': {
+      const found = clipRef(version, op.clip);
+      if (!found.clip.transform?.band)
+        throw new CommandError('Only pictures in a vertical layout have a crop (use set_layout first).');
+      const keys = op.keys
+        ?.map((k) => ({ s: found.clip.inSec + (k.at - found.clip.startSec), x: k.x }))
+        .filter((k) => k.s >= found.clip.inSec - 1e-6 && k.s <= found.clip.outSec + 1e-6)
+        .sort((a, b) => a.s - b.s);
+      if (op.keys && (!keys || keys.length === 0))
+        throw new CommandError(
+          'None of the keys fall inside that clip (use timeline times from get_timeline).',
+        );
+      return [
+        new SetFocus(op.clip, {
+          ...(op.x !== undefined ? { x: op.x } : {}),
+          ...(keys ? { keys } : { keys: null }),
+        }),
+      ];
+    }
     case 'set_text': {
       const found = clipRef(version, op.clip);
       if (found.clip.text === undefined) throw new CommandError('That clip is not text.');
@@ -414,7 +474,24 @@ export function checkChanges(
 }
 
 /** Stretches the selected changes would remove (for the hatched preview), on the current timeline. */
-export function removedRanges(changes: readonly ProposedChange[]): Array<{ from: number; to: number }> {
+export function removedRanges(
+  changes: readonly ProposedChange[],
+  length?: number,
+): Array<{ from: number; to: number }> {
+  const keeps = changes
+    .flatMap((c) => c.ops)
+    .filter((o): o is Extract<EditOp, { op: 'keep' }> => o.op === 'keep');
+  if (keeps.length > 0 && length !== undefined) {
+    // A new version from moments: everything else would be left out.
+    const out: Array<{ from: number; to: number }> = [];
+    let at = 0;
+    for (const k of [...keeps].sort((a, b) => a.from - b.from)) {
+      if (k.from > at) out.push({ from: at, to: k.from });
+      at = Math.max(at, k.to);
+    }
+    if (length > at) out.push({ from: at, to: length });
+    return out;
+  }
   return changes
     .flatMap((c) => c.ops)
     .filter((o): o is Extract<EditOp, { op: 'delete_range' }> => o.op === 'delete_range')

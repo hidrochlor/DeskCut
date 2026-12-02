@@ -3,11 +3,14 @@ import { clear, h } from '../core/dom';
 import { icon } from '../core/icons';
 import { shallowEqual } from '../core/Store';
 import type { AppContext } from '../state/AppContext';
+import { VERSION_PANEL_ID } from '../state/VersionOps';
 import type { AiState } from '../state/AppState';
 import { anchorOf } from './anchor';
 import './TopBar.css';
 
 /** Full-width top bar: project name, version, AI connection status, Export. Doubles as the window drag area. */
+const ACTION = { short: '__new-short', copy: '__copy', settings: '__settings' } as const;
+
 export class TopBar extends Component {
   private nameEl: HTMLElement | null = null;
   private versionSelect: HTMLSelectElement | null = null;
@@ -28,7 +31,7 @@ export class TopBar extends Component {
     this.versionSelect = h('select', {
       class: 'dc-topbar__version',
       attrs: { 'aria-label': 'Version' },
-      on: { change: (e) => actions.setActiveVersion((e.target as HTMLSelectElement).value) },
+      on: { change: (e) => this.pickVersion((e.target as HTMLSelectElement).value) },
     });
     this.plugDot = h('span', { class: 'dc-topbar__plug-dot' });
     this.plugButton = h(
@@ -91,6 +94,12 @@ export class TopBar extends Component {
           for (const v of versions) {
             select.append(h('option', { attrs: { value: v.id, selected: v.id === active } }, v.name));
           }
+          select.append(
+            h('option', { attrs: { disabled: true } }, '──────────'),
+            h('option', { attrs: { value: ACTION.short } }, '＋ New 9:16 Short from this'),
+            h('option', { attrs: { value: ACTION.copy } }, '＋ Copy this version'),
+            h('option', { attrs: { value: ACTION.settings } }, 'Version settings…'),
+          );
           select.value = active;
         },
         shallowEqual,
@@ -102,6 +111,22 @@ export class TopBar extends Component {
         (ai) => this.showAi(ai),
       ),
     );
+  }
+
+  /** The version dropdown: a version to show, or one of the actions at its end. */
+  private pickVersion(value: string): void {
+    const { actions, versions, store } = this.ctx;
+    if (value === ACTION.short) versions.newShort();
+    else if (value === ACTION.copy) versions.duplicate();
+    else if (value === ACTION.settings) actions.openPanel(VERSION_PANEL_ID);
+    else {
+      actions.setActiveVersion(value);
+      const v = store.get().project.versions.find((x) => x.id === value);
+      // Versions made from another one show their card (screen 11).
+      if (v?.source) actions.openPanel(VERSION_PANEL_ID);
+      else if (store.get().ui.openPanel === VERSION_PANEL_ID) actions.closePanel();
+    }
+    if (this.versionSelect) this.versionSelect.value = store.get().project.activeVersionId;
   }
 
   private rename(): void {

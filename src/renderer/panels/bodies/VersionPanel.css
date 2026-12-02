@@ -1,0 +1,136 @@
+/* Screen 11 · Version card. Values follow the design canvas (scene "short"). */
+.dc-version {
+  display: flex;
+  flex-direction: column;
+}
+
+.dc-version__head {
+  padding: 4px var(--dc-space-4) 14px;
+  border-bottom: 1px solid var(--dc-color-border);
+}
+
+.dc-version__name,
+.dc-version__name-input {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--dc-radius-sm);
+  background: transparent;
+  color: var(--dc-color-text);
+  font-family: var(--dc-font-display);
+  font-size: 22px;
+  font-weight: 600;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.dc-version__name:hover {
+  border-color: var(--dc-color-border);
+}
+
+.dc-version__name-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border-color: var(--dc-color-accent);
+  background: var(--dc-color-canvas);
+}
+
+.dc-version__sub {
+  margin-top: 4px;
+  font-family: var(--dc-font-mono);
+  font-size: var(--dc-text-sm);
+  color: var(--dc-color-text-muted);
+}
+
+.dc-version__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px var(--dc-space-4);
+  border-bottom: 1px solid var(--dc-color-border);
+}
+
+.dc-version__section--switches {
+  gap: 0;
+  padding: 6px var(--dc-space-4);
+}
+
+.dc-version__section--switches .dc-style__switch {
+  min-height: 44px;
+}
+
+.dc-version__section .dc-style__chips {
+  flex-wrap: wrap;
+}
+
+.dc-version__section .dc-style__chip {
+  flex: 0 0 auto;
+}
+
+.dc-version__label {
+  font-size: var(--dc-text-md);
+  color: var(--dc-color-text-muted);
+}
+
+.dc-version__note {
+  margin: 0 0 8px;
+  font-size: var(--dc-text-sm);
+  line-height: 1.5;
+  color: var(--dc-color-text-muted);
+}
+
+.dc-version__text {
+  margin: 0;
+  font-size: var(--dc-text-md);
+  line-height: 1.5;
+  color: var(--dc-color-text-soft);
+}
+
+.dc-version__btn {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--dc-radius-md);
+  border: 1px solid var(--dc-color-border);
+  background: var(--dc-color-panel-2);
+  color: var(--dc-color-text);
+  font-size: var(--dc-text-md);
+  cursor: pointer;
+}
+
+.dc-version__btn--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--dc-color-text-muted);
+}
+
+.dc-version__btn--danger {
+  border-color: transparent;
+  background: var(--dc-color-red);
+  color: #1a0c0c;
+  font-weight: 600;
+}
+
+.dc-version__btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.dc-version__footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px var(--dc-space-3);
+}
+
+.dc-version__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  font-size: var(--dc-text-md);
+}

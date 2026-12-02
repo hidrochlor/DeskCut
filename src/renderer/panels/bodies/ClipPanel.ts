@@ -1,4 +1,5 @@
 import { SetClipText, SetClipTransform, SetClipVolume } from '@shared/commands/clipCommands';
+import { SetFocus } from '@shared/versions/versions';
 import type { TextKind } from '@shared/style/brandKit';
 import { CommandBundle, type Command } from '@shared/commands/Command';
 import { SetRowFlag } from '@shared/commands/rowCommands';
@@ -61,6 +62,7 @@ export class ClipPanel extends Component {
   private volumeValue: HTMLElement | null = null;
   private meta: HTMLElement | null = null;
   private titleEl: HTMLElement | null = null;
+  private cropText: HTMLElement | null = null;
   private gridButtons: HTMLButtonElement[] = [];
   private layoutButtons = new Map<string, HTMLButtonElement>();
   private textInput: HTMLTextAreaElement | null = null;
@@ -110,6 +112,7 @@ export class ClipPanel extends Component {
           one.row.name,
           one.media?.info?.hasAudio,
           state.ai.status,
+          Boolean(one.clip.transform?.band),
         ].join('|')
       : `many:${selected.length}`;
     if (signature !== this.builtFor) {
@@ -117,6 +120,7 @@ export class ClipPanel extends Component {
       clear(this.body);
       this.sizeInput = this.volumeInput = null;
       this.textInput = null;
+      this.cropText = null;
       this.gridButtons = [];
       this.layoutButtons.clear();
       this.kindButtons.clear();
@@ -180,7 +184,9 @@ export class ClipPanel extends Component {
       return;
     }
 
-    if (picture) {
+    if (picture && clip.transform?.band) {
+      this.buildStrip(clip, row, locked);
+    } else if (picture) {
       this.sizeValue = h('span', { class: 'dc-clip__value' });
       this.sizeInput = h('input', {
         class: 'dc-clip__range',
@@ -394,6 +400,53 @@ export class ClipPanel extends Component {
     );
   }
 
+  /** A picture in a vertical layout's strip: zoom and where the crop looks. */
+  private buildStrip(clip: Clip, row: Row, locked: boolean): void {
+    this.sizeValue = h('span', { class: 'dc-clip__value' });
+    this.sizeInput = h('input', {
+      class: 'dc-clip__range',
+      attrs: { id: 'dc-clip-size', type: 'range', min: 100, max: 300, step: 5, disabled: locked },
+      on: { input: () => this.setScale(clip.id, Number(this.sizeInput?.value ?? 100) / 100) },
+    });
+    this.cropText = h('span', { class: 'dc-clip__soon' });
+    this.body.append(
+      h(
+        'div',
+        { class: 'dc-clip__section' },
+        h('label', { class: 'dc-clip__label', attrs: { for: 'dc-clip-size' } }, 'Zoom', this.sizeValue),
+        this.sizeInput,
+      ),
+      h(
+        'div',
+        { class: 'dc-clip__section' },
+        h('span', { class: 'dc-clip__label' }, 'Crop'),
+        this.cropText,
+        h(
+          'div',
+          { class: 'dc-clip__kinds' },
+          h(
+            'button',
+            {
+              class: 'dc-clip__layout',
+              attrs: { type: 'button', disabled: locked },
+              on: { click: () => this.run(new SetFocus(clip.id, { x: 0.5, y: 0.5, keys: null })) },
+            },
+            'Centre it',
+          ),
+          h(
+            'button',
+            {
+              class: 'dc-clip__layout dc-clip__layout--dashed',
+              attrs: { type: 'button' },
+              on: { click: () => this.run(new SetRowFlag(row.id, 'hidden', !row.hidden)) },
+            },
+            row.hidden ? `Show ${row.name}` : `Hide ${row.name}`,
+          ),
+        ),
+      ),
+    );
+  }
+
   private footer(aiConnected: boolean, hint = 'or ask your AI “move my camera left”'): HTMLElement {
     return h(
       'div',
@@ -433,7 +486,12 @@ export class ClipPanel extends Component {
     const t = transformOf(clip);
     const scale = Math.round(t.scale * 100);
     if (this.sizeInput && document.activeElement !== this.sizeInput)
-      this.sizeInput.value = String(Math.min(100, scale));
+      this.sizeInput.value = String(t.band ? scale : Math.min(100, scale));
+    this.cropText?.replaceChildren(
+      t.focus?.length
+        ? 'Following the action. Drag in the frame to fix it in place.'
+        : 'Fixed. Drag the picture in the frame to choose what shows.',
+    );
     this.sizeValue?.replaceChildren(`${scale}%`);
     const volume = Math.round(Math.min(1, clip.volume ?? 1) * 100);
     if (this.volumeInput && document.activeElement !== this.volumeInput)

@@ -348,6 +348,27 @@ export class Actions {
     }));
   }
 
+  /** Replaces the whole list of versions in one undo step (rename, delete, bring in changes). */
+  setVersions(versions: Version[], activeVersionId: string, label: string): void {
+    if (this.store.get().review.original) {
+      this.notify('Stop the preview first (Review → Stop preview).');
+      return;
+    }
+    this.store.update(`edit/${label}`, (s) => {
+      const result = executeVersions(s.project, s.history, label, versions, activeVersionId);
+      return {
+        ...s,
+        project: result.project,
+        history: result.history,
+        editor: { ...s.editor, selectedClipIds: [] },
+      };
+    });
+  }
+
+  setVersionBusy(busy: string | null): void {
+    this.store.update('ui/version-busy', (s) => ({ ...s, ui: { ...s.ui, versionBusy: busy } }));
+  }
+
   /** "As new version": adds a version (undoable) and switches to it. */
   addVersion(version: Version, label: string): void {
     this.store.update(`edit/${label}`, (s) => {

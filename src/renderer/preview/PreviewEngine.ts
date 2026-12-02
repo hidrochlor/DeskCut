@@ -1,8 +1,9 @@
 import { SetClipTransform } from '@shared/commands/clipCommands';
+import { SetFocus } from '@shared/versions/versions';
 import { mediaUrl } from '@shared/media/mediaUrl';
 import { activeVersion } from '@shared/project/createProject';
 import { frameAt, type ActiveLayer } from '@shared/timeline/frameAt';
-import { pictureBox } from '@shared/timeline/geometry';
+import { APP_ZONES, placement, type Box } from '@shared/timeline/geometry';
 import { findClip, transformOf } from '@shared/timeline/timeline';
 import type { AspectRatio, ClipTransform } from '@shared/types/project';
 import { Component } from '../core/Component';
@@ -26,6 +27,8 @@ interface Drag {
   startY: number;
   start: ClipTransform;
   frame: DOMRect;
+  /** Pictures in a strip: dragging moves the crop window, not the picture. */
+  strip: { pictureWidth: number; pictureHeight: number } | null;
   /** Distance from the picture's centre to the pointer when scaling started. */
   startDistance: number;
   moved: boolean;
@@ -44,6 +47,7 @@ export class PreviewEngine extends Component {
   private readonly sounds = new Map<string, HTMLAudioElement>();
   private selection: HTMLElement | null = null;
   private badge: HTMLElement | null = null;
+  private zones: HTMLElement | null = null;
   private drag: Drag | null = null;
 
   constructor(private readonly ctx: AppContext) {
@@ -61,7 +65,27 @@ export class PreviewEngine extends Component {
       ...handles,
       this.badge,
     );
-    const root = h('div', { class: 'dc-preview', attrs: { 'aria-label': 'Preview' } }, this.selection);
+    // Where phone apps put their buttons (vertical versions).
+    this.zones = h(
+      'div',
+      { class: 'dc-preview__zones', attrs: { hidden: true, 'aria-hidden': 'true' } },
+      ...APP_ZONES.map((z, i) =>
+        h(
+          'div',
+          {
+            class: 'dc-preview__zone',
+            style: { left: pct(z.left), top: pct(z.top), width: pct(z.width), height: pct(z.height) },
+          },
+          i === 1 ? 'APP BUTTONS COVER THIS' : '',
+        ),
+      ),
+    );
+    const root = h(
+      'div',
+      { class: 'dc-preview', attrs: { 'aria-label': 'Preview' } },
+      this.zones,
+      this.selection,
+    );
     root.addEventListener('pointerdown', (e) => this.onPointerDown(e));
     root.addEventListener('pointermove', (e) => this.onPointerMove(e));
     root.addEventListener('pointerup', (e) => this.onPointerUp(e));
@@ -102,6 +126,7 @@ export class PreviewEngine extends Component {
     const { editor } = state;
     const frame = frameAt(version, media, editor.playheadSec);
     const wantedPictures = new Set<string>();
+    if (this.zones) this.zones.hidden = !(version.aspect === '9:16' && (version.vertical?.showZones ?? true));
 
     for (const layer of frame.pictures) {
       if (layer.clip.text !== undefined) {
@@ -206,12 +231,14 @@ export class PreviewEngine extends Component {
     return el;
   }
 
-  private place(el: HTMLElement, layer: ActiveLayer, aspect: Parameters<typeof pictureBox>[1]): void {
-    const box = pictureBox(layer.media, aspect, layer.transform);
-    el.style.left = `${box.left * 100}%`;
-    el.style.top = `${box.top * 100}%`;
-    el.style.width = `${box.width * 100}%`;
-    el.style.height = `${box.height * 100}%`;
+  private place(el: HTMLElement, layer: ActiveLayer, aspect: AspectRatio): void {
+    const { box, clip } = placement(layer.media, aspect, layer.transform, layer.sourceSec);
+    el.style.left = pct(box.left);
+    el.style.top = pct(box.top);
+    el.style.width = pct(box.width);
+    el.style.height = pct(box.height);
+    // A strip shows only its part of the frame.
+    el.style.clipPath = clip ? insetOf(box, clip) : '';
   }
 
   private showSelection(state: Readonly<AppState>, pictures: readonly ActiveLayer[]): void {
@@ -223,15 +250,24 @@ export class PreviewEngine extends Component {
       sel.hidden = true;
       return;
     }
-    const box = pictureBox(layer.media, activeVersion(state.project).aspect, layer.transform);
+    const placed = placement(
+      layer.media,
+      activeVersion(state.project).aspect,
+      layer.transform,
+      layer.sourceSec,
+    );
+    const box = placed.clip ?? placed.box;
     sel.hidden = false;
     sel.dataset['clip'] = layer.clip.id;
-    sel.style.left = `${box.left * 100}%`;
-    sel.style.top = `${box.top * 100}%`;
-    sel.style.width = `${box.width * 100}%`;
-    sel.style.height = `${box.height * 100}%`;
+    sel.classList.toggle('dc-preview__selection--strip', placed.clip !== null);
+    sel.style.left = pct(box.left);
+    sel.style.top = pct(box.top);
+    sel.style.width = pct(box.width);
+    sel.style.height = pct(box.height);
     this.badge?.replaceChildren(
-      `${layer.row.name.toUpperCase()} · ${Math.round(layer.transform.scale * 100)}%`,
+      placed.clip
+        ? `${layer.row.name.toUpperCase()} · ${layer.transform.focus?.length ? 'FOLLOWING' : 'DRAG TO MOVE THE CROP'}`
+        : `${layer.row.name.toUpperCase()} · ${Math.round(layer.transform.scale * 100)}%`,
     );
   }
 
@@ -256,6 +292,14 @@ export class PreviewEngine extends Component {
 
     const frame = this.el.getBoundingClientRect();
     const start = transformOf(found.clip);
+    const placed = start.band
+      ? placement(
+          state.project.media.find((m) => m.id === found.clip.mediaId),
+          activeVersion(state.project).aspect,
+          start,
+          found.clip.inSec,
+        )
+      : null;
     const cx = frame.left + start.x * frame.width;
     const cy = frame.top + start.y * frame.height;
     this.drag = {
@@ -266,6 +310,9 @@ export class PreviewEngine extends Component {
       start,
       frame,
       startDistance: Math.max(1, Math.hypot(event.clientX - cx, event.clientY - cy)),
+      strip: placed
+        ? { pictureWidth: placed.box.width * frame.width, pictureHeight: placed.box.height * frame.height }
+        : null,
       moved: false,
       key: `transform:${clipId}:${(dragCounter += 1)}`,
     };
@@ -281,6 +328,18 @@ export class PreviewEngine extends Component {
     if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
     drag.moved = true;
 
+    if (drag.strip && drag.mode === 'move') {
+      // Moving the picture right shows more of its left side; a manual crop stops following.
+      this.ctx.actions.execute(
+        new SetFocus(drag.clipId, {
+          x: drag.start.x - dx / drag.strip.pictureWidth,
+          y: drag.start.y - dy / drag.strip.pictureHeight,
+          keys: null,
+        }),
+        { mergeKey: drag.key },
+      );
+      return;
+    }
     let next: ClipTransform;
     if (drag.mode === 'move') {
       next = {
@@ -328,4 +387,17 @@ function stopMedia(el: HTMLElement): void {
     el.load?.();
   }
   el.remove();
+}
+
+function pct(v: number): string {
+  return `${v * 100}%`;
+}
+
+/** CSS clip-path that cuts an element (placed at `box`) down to `clip`; both in frame fractions. */
+function insetOf(box: Box, clip: Box): string {
+  const top = Math.max(0, (clip.top - box.top) / box.height);
+  const bottom = Math.max(0, (box.top + box.height - (clip.top + clip.height)) / box.height);
+  const left = Math.max(0, (clip.left - box.left) / box.width);
+  const right = Math.max(0, (box.left + box.width - (clip.left + clip.width)) / box.width);
+  return `inset(${top * 100}% ${right * 100}% ${bottom * 100}% ${left * 100}%)`;
 }

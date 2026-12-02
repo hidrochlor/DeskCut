@@ -2,6 +2,7 @@
  * Edits an AI app suggests (P5). Each change is one checkbox in Review and holds one or more
  * edit operations. All times refer to the timeline as it was when the AI looked at it.
  */
+import type { AspectRatio, VerticalLayout } from './project';
 
 export type EditOp =
   | { op: 'delete_range'; from: number; to: number; ripple?: boolean }
@@ -31,6 +32,12 @@ export type EditOp =
       row?: string;
     }
   | { op: 'set_text'; clip: string; text?: string; kind?: 'title' | 'caption' | 'callout' }
+  /** P7: a moment to keep in a new version (only in proposals with `newVersion`). */
+  | { op: 'keep'; from: number; to: number }
+  /** P7: vertical layout of a 9:16 version. */
+  | { op: 'set_layout'; layout: 'camera-top' | 'no-camera' | 'split' }
+  /** P7: where a strip's crop looks; `keys` (timeline times) make it move. */
+  | { op: 'set_focus'; clip: string; x?: number; keys?: Array<{ at: number; x: number }> }
   /** Auto captions: DeskCut turns the AI's `add_captions` into this, using the transcript. */
   | { op: 'set_captions'; from: string; phrases: Array<{ start: number; end: number; text: string }> };
 
@@ -65,6 +72,11 @@ export interface Proposal {
   /** Things the AI was asked for that DeskCut can't do (yet). */
   unsupported: UnsupportedRequest[];
   status: ProposalStatus;
+  /**
+   * P7: the changes are moments (`keep`) for a new version made from `versionId`, e.g. a
+   * 60 s Short. Applying makes that version; the original stays as it is.
+   */
+  newVersion?: { name: string; aspect: AspectRatio; layout?: VerticalLayout };
 }
 
 /** Something a user asked their AI for that DeskCut couldn't do: the roadmap, in users' words. */

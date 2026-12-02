@@ -59,10 +59,11 @@ Style (P6, built):
 - `propose_brand_kit(answers[], kit)` → the kit interview result; DeskCut shows the Brand kit dialog (screen 10) and nothing changes until the user saves. Unknown fonts or bad colours fall back to the current kit.
 - A video's own style is changed by the user in the Text / Style panels; the AI changes how text looks only through the kit draft (approval required).
 
-Versions (P7):
+Versions (P7, built):
 
-- `create_version(from, name, aspect, edits[])` — e.g. the 60 s Short
-- `propose_crop_path(version, clipId, keyframes[])` — "follow the action"
+- `propose_short(version?, summary, name?, shape?, layout?, moments[{from, to, title}])` → a proposal whose changes are moments; Review shows "Make 9:16 version", applying makes the new version (the original stays)
+- edits in 9:16 versions: `set_layout {layout: camera-top | no-camera | split}`, `set_focus {clip, x? | keys [{at, x}]}` (where the crop looks; keys use timeline times and make it move)
+- get_project lists each version's shape, layout and what it was made from; get_timeline shows each strip picture's strip and crop
 
 Export:
 
