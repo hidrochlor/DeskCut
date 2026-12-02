@@ -24,7 +24,7 @@ const INSERT_TOOLS: ReadonlyArray<{ id: ToolId; icon: IconName; label: string; l
   { id: 'split', icon: 'scissors', label: 'Split at playhead (S)' },
   { id: 'text', icon: 'text', label: 'Add text at the playhead (T)' },
   { id: 'image', icon: 'image', label: 'Add a video or image from Media' },
-  { id: 'transition', icon: 'diamond', label: 'Add transition', later: 'P5' },
+  { id: 'transition', icon: 'diamond', label: 'Add transition to the selected clip' },
   { id: 'pip', icon: 'pip', label: 'Picture in picture: move the selected clip to the corner' },
 ];
 
@@ -129,6 +129,7 @@ export class BottomBar extends Component {
     set('text', true);
     const ids = state.editor.selectedClipIds;
     const found = ids.length === 1 ? findClip(version, ids[0]!) : null;
+    set('transition', found !== null && found.row.kind === 'video' && found.clip.text === undefined);
     set('pip', found !== null && found.row.kind === 'video' && !found.row.locked);
 
     const { past, future } = state.history;
@@ -172,6 +173,7 @@ export class BottomBar extends Component {
     if (id === 'split') this.ctx.edit.splitAtPlayhead();
     if (id === 'text') this.ctx.style.addTextAtPlayhead();
     if (id === 'image') this.ctx.actions.openPanel('media', anchorOf(button));
+    if (id === 'transition') this.ctx.actions.openPanel('transitions', anchorOf(button));
     if (id === 'pip') {
       const clipId = this.ctx.store.get().editor.selectedClipIds[0];
       if (clipId) this.ctx.actions.execute(new SetClipTransform(clipId, CORNER_TRANSFORM));

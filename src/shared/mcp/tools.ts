@@ -151,6 +151,7 @@ const opSchema = {
         'add_row',
         'set_row',
         'set_shape',
+        'add_transition',
       ],
     },
     from: { type: 'number', description: 'delete_range: start (s).' },
@@ -193,6 +194,17 @@ const opSchema = {
       description: 'add_text / set_text: the words. In captions, *star* words to highlight them.',
     },
     length: { type: 'number', description: 'add_text: seconds on screen (default 3).' },
+    type: {
+      type: 'string',
+      description:
+        'add_transition: a built-in name (fade, slide-left, slide-right, slide-up, slide-down, zoom).',
+    },
+    motion: {
+      type: 'object',
+      description:
+        'add_transition: a motion you made instead of a built-in (see deskcut://capabilities, transitions, motionFormat). Check it first with check_motion.',
+    },
+    duration: { type: 'number', description: 'add_transition: total seconds (default 0.6).' },
     keys: {
       type: 'array',
       maxItems: 200,
@@ -237,7 +249,9 @@ const EDIT_HELP =
   'add_text {text, start, length?, kind? title|caption|callout, row?} (styled by the brand kit; *stars* highlight words in captions); set_text {clip, text?, kind?}. ' +
   'add_captions {row?} captions everything said in a row (default: the first row with sound) on its own "Captions" row, from the transcript DeskCut makes on this PC. ' +
   'In 9:16 versions: set_layout {layout camera-top|no-camera|split}; set_focus {clip, x? | keys [{at, x}]} aims the crop of a picture in its strip (x 0..1 of the picture; keys make it move with the action). ' +
-  'Transitions, speed and effects are not available yet: say so instead of faking them. ' +
+  'add_transition {row, at, type | motion, duration?} puts a transition at a cut (a time where one clip ends and the next starts on that row; also the very start or end of a row). ' +
+  'If DeskCut has no built-in that matches what the user wants (e.g. "morph in right, fly out top-left"), build it as a motion (see capabilities) and send it as "motion". ' +
+  'Speed and effects are not available yet: say so instead of faking them. ' +
   'Follow the editing rules from get_brand_kit.';
 
 export const STYLE_TOOLS: readonly ToolDefinition[] = [
@@ -297,6 +311,26 @@ export const STYLE_TOOLS: readonly ToolDefinition[] = [
       additionalProperties: false,
     },
     annotations: { readOnlyHint: false, openWorldHint: false },
+  },
+];
+
+export const MOTION_TOOLS: readonly ToolDefinition[] = [
+  {
+    name: 'check_motion',
+    title: 'Check a motion',
+    description:
+      'Dry run for a transition or animation you made up: DeskCut reads your motion, says what it kept or changed, and shows where the picture is at 0, 25, 50, 75 and 100% of each phase. ' +
+      'Nothing changes in the project. When it looks right, send it as "motion" in an add_transition edit. ' +
+      'Format: {name, in?: {dur, ease, from, to}, out?: {...}}. "out" plays on the clip before the cut, "in" on the clip after. ' +
+      'from/to are poses with x, y (fractions of the frame, 1 = a whole frame), scale (1 = normal), opacity (0..1); anything left out stays at rest. ' +
+      'ease: linear, in, out, inOut, outBack, inBack. No code or expressions.',
+    inputSchema: {
+      type: 'object',
+      properties: { motion: { type: 'object', description: 'The motion to check.' } },
+      required: ['motion'],
+      additionalProperties: false,
+    },
+    annotations: readOnly,
   },
 ];
 
@@ -379,7 +413,12 @@ export const EDIT_TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
-export const TOOLS: readonly ToolDefinition[] = [...READ_TOOLS, ...EDIT_TOOLS, ...STYLE_TOOLS];
+export const TOOLS: readonly ToolDefinition[] = [
+  ...READ_TOOLS,
+  ...EDIT_TOOLS,
+  ...STYLE_TOOLS,
+  ...MOTION_TOOLS,
+];
 
 export const RESOURCES: readonly ResourceDefinition[] = [
   {

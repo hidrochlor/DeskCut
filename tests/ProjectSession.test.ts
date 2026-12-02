@@ -434,14 +434,17 @@ describe('AI connection', () => {
       ),
     );
 
-    const frames = q<HTMLInputElement>('input[aria-label="Look at still frames when it asks"]')!;
-    frames.checked = false;
-    frames.dispatchEvent(new Event('change'));
-    expect(ctx.store.get().project.ai).toMatchObject({ frames: false, readTimeline: true });
+    expect(q('input[aria-label="Look at still frames when it asks"]')).toBeNull();
 
     fake.ai.send({ type: 'status', status: 'connected', client: 'Some AI app' });
     expect(q('.dc-connect__status-text')?.textContent).toContain('Connected · Some AI app');
     expect(q('.dc-topbar__plug-dot')?.dataset['status']).toBe('connected');
+
+    ctx.actions.openPanel('settings');
+    const frames = q<HTMLInputElement>('input[aria-label="Look at still frames when it asks"]')!;
+    frames.checked = false;
+    frames.dispatchEvent(new Event('change'));
+    expect(ctx.store.get().project.ai).toMatchObject({ frames: false, readTimeline: true });
   });
 
   it('activity lights the ✦ dot until the AI panel is opened', () => {

@@ -170,3 +170,7 @@
   line-height: 1.5;
   color: var(--dc-color-text-muted);
 }
+
+.dc-review__motion {
+  display: block;
+}

@@ -60,14 +60,14 @@ describe('reading what the AI sends', () => {
   it('keeps good changes, flags unknown and not-yet edits, rejects broken ones', () => {
     const read = readChanges([
       { title: 'Remove a slow bit', ops: [{ op: 'delete_range', from: 2, to: 5 }] },
-      { title: 'Fade in left', requested: 'fade in left', ops: [{ op: 'add_transition', at: 4 }] },
+      { title: 'Fade in left', requested: 'fade in left', ops: [{ op: 'add_effect', at: 4 }] },
       { title: 'Spin', ops: [{ op: 'spin_3d' }] },
       { title: 'Broken', ops: [{ op: 'delete_range', from: 'soon' }] },
       { title: 'No ops' },
     ]);
     expect(read.changes.map((c) => c.title)).toEqual(['Remove a slow bit']);
     expect(read.unsupported).toEqual([
-      { title: 'Fade in left', reason: "DeskCut can't do transitions yet." },
+      { title: 'Fade in left', reason: "DeskCut can't do effects yet." },
       { title: 'Spin', reason: expect.stringContaining('no edit called "spin_3d"') },
     ]);
     expect(read.invalid.map((i) => i.title)).toEqual(['Broken', 'No ops']);

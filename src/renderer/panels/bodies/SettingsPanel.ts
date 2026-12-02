@@ -1,5 +1,5 @@
 import { DEFAULT_KIT, FONTS, type BrandKit, type FontName } from '@shared/style/brandKit';
-import type { ProjectType } from '@shared/types/project';
+import { DEFAULT_AI_PERMISSIONS, type AiPermissions, type ProjectType } from '@shared/types/project';
 import { Component } from '../../core/Component';
 import { clear, cx, h } from '../../core/dom';
 import { icon } from '../../core/icons';
@@ -64,6 +64,14 @@ const RESOLUTIONS: ReadonlyArray<[number, number]> = [
   [1280, 720],
 ];
 const RATES = [30, 60, 24];
+
+const AI_SWITCHES: ReadonlyArray<{ key: keyof AiPermissions; label: string }> = [
+  { key: 'readTimeline', label: 'Read the timeline and clip names' },
+  { key: 'soundLevels', label: 'Listen to sound levels' },
+  { key: 'frames', label: 'Look at still frames when it asks' },
+  { key: 'speech', label: "Read what's said (written down on this PC)" },
+  { key: 'autoApply', label: 'Apply edits without asking me' },
+];
 
 /**
  * Settings (screen 10): this project's own settings, and the ones every project shares.
@@ -537,6 +545,7 @@ export class SettingsPanel extends Component {
         ),
       ),
       h('div', { class: 'dc-settings__rows' }, this.watchRow(state, 'Auto-import new recordings')),
+      this.aiPermissions(state),
       h(
         'div',
         { class: 'dc-settings__saved', attrs: { title: session.folder ?? '' } },
@@ -545,6 +554,29 @@ export class SettingsPanel extends Component {
           : 'NOT SAVED · this project only lives in this window',
       ),
     ];
+  }
+
+  /** What the connected AI may do in this project. */
+  private aiPermissions(state: Readonly<AppState>): HTMLElement {
+    const perms = { ...DEFAULT_AI_PERMISSIONS, ...state.project.ai };
+    return h(
+      'div',
+      { class: 'dc-settings__rows' },
+      h('span', { class: 'dc-settings__label' }, 'WHAT YOUR AI CAN DO'),
+      ...AI_SWITCHES.map((s) => {
+        const input = h('input', {
+          attrs: { type: 'checkbox', role: 'switch', 'aria-label': s.label },
+          on: { change: () => this.ctx.actions.setAiPermissions({ [s.key]: input.checked }) },
+        });
+        input.checked = perms[s.key] !== false && perms[s.key] !== undefined;
+        return h(
+          'label',
+          { class: 'dc-settings__row' },
+          h('span', { class: 'dc-settings__row-text' }, s.label),
+          input,
+        );
+      }),
+    );
   }
 
   private importSection(state: Readonly<AppState>): HTMLElement[] {

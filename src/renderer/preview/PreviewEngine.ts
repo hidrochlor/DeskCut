@@ -2,6 +2,7 @@ import { SetClipTransform } from '@shared/commands/clipCommands';
 import { SetFocus } from '@shared/versions/versions';
 import { mediaUrl } from '@shared/media/mediaUrl';
 import { activeVersion } from '@shared/project/createProject';
+import { poseBox } from '@shared/motion/motionWindows';
 import { frameAt, type ActiveLayer } from '@shared/timeline/frameAt';
 import { APP_ZONES, placement, type Box } from '@shared/timeline/geometry';
 import { findClip, transformOf } from '@shared/timeline/timeline';
@@ -232,7 +233,12 @@ export class PreviewEngine extends Component {
   }
 
   private place(el: HTMLElement, layer: ActiveLayer, aspect: AspectRatio): void {
-    const { box, clip } = placement(layer.media, aspect, layer.transform, layer.sourceSec);
+    const placed = placement(layer.media, aspect, layer.transform, layer.sourceSec);
+    const { clip } = placed;
+    // A transition may be moving this picture: same maths the export uses (poseBox).
+    // Strips of a vertical layout don't take part in transitions yet.
+    const box = clip ? placed.box : poseBox(placed.box, layer.pose);
+    el.style.opacity = clip || layer.pose.opacity === 1 ? '' : String(layer.pose.opacity);
     el.style.left = pct(box.left);
     el.style.top = pct(box.top);
     el.style.width = pct(box.width);

@@ -145,3 +145,37 @@
     animation: none;
   }
 }
+
+/* Panels on the right can be moved by their title bar. */
+.dc-panel__header--draggable {
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.dc-panel__header--dragging {
+  cursor: grabbing;
+}
+
+.dc-panel__grip {
+  flex: 0 0 auto;
+  margin-right: var(--dc-space-1);
+  font-size: var(--dc-text-lg);
+  line-height: 1;
+  letter-spacing: 0.1em;
+  color: var(--dc-color-text-muted);
+  opacity: 0.45;
+  transition: opacity var(--dc-duration-fast) var(--dc-ease);
+}
+
+.dc-panel__header--draggable:hover .dc-panel__grip,
+.dc-panel__header--dragging .dc-panel__grip {
+  opacity: 0.9;
+}
+
+/* Once moved, a panel is placed by its own top-left corner. */
+.dc-panel--moved {
+  right: auto;
+  bottom: auto;
+  max-height: calc(100% - 2 * var(--dc-space-3));
+}

@@ -5,11 +5,11 @@ import { ConnectPanel } from './bodies/ConnectPanel';
 import { ExportPanel } from './bodies/ExportPanel';
 import { LayersPanel } from './bodies/LayersPanel';
 import { MediaPanel, mediaHeaderActions } from './bodies/MediaPanel';
-import { PlaceholderBody } from './bodies/PlaceholderBody';
 import { ReviewPanel } from './bodies/ReviewPanel';
 import { SettingsPanel } from './bodies/SettingsPanel';
 import { StylePanel } from './bodies/StylePanel';
 import { TextPanel } from './bodies/TextPanel';
+import { TransitionsPanel } from './bodies/TransitionsPanel';
 import { KitPanel } from './bodies/KitPanel';
 import { VersionPanel } from './bodies/VersionPanel';
 import { VERSION_PANEL_ID } from '../state/VersionOps';
@@ -59,9 +59,9 @@ export function registerPanels(registry: PanelRegistry): void {
     id: 'transitions',
     title: 'Transitions',
     tone: 'accent',
-    placement: 'near',
-    width: 300,
-    createBody: () => new PlaceholderBody('Pick how one clip turns into the next, and for how long.', 'P2'),
+    placement: 'top-right',
+    width: 320,
+    createBody: (ctx) => new TransitionsPanel(ctx),
   });
   registry.register({
     id: 'text',

@@ -3,10 +3,13 @@ import { cx, h } from '../core/dom';
 import { icon } from '../core/icons';
 import type { AppContext } from '../state/AppContext';
 import type { PanelAnchor } from '../state/AppState';
+import { PanelDrag } from './PanelDrag';
 import type { PanelDefinition } from './types';
 import './FloatingPanel.css';
 
 const GAP = 12;
+/** Panels on the right sit over the frame and timeline, so they can be moved out of the way. */
+const DRAGGABLE: readonly string[] = ['top-right', 'side'];
 
 /** The frame every panel shares: coloured dot, title, close button, scrollable body. */
 export class FloatingPanel extends Component {
@@ -48,12 +51,25 @@ export class FloatingPanel extends Component {
             { class: cx('dc-panel__header', def.divider === false && 'dc-panel__header--plain') },
             h('span', { class: cx('dc-panel__dot', `dc-panel__dot--${def.tone}`) }),
             h('span', { class: 'dc-panel__title' }, def.title),
+            DRAGGABLE.includes(def.placement)
+              ? h(
+                  'span',
+                  { class: 'dc-panel__grip', attrs: { 'aria-hidden': 'true', title: 'Drag to move' } },
+                  '⋯',
+                )
+              : null,
             ...(def.createHeaderActions?.(this.ctx) ?? []),
             this.closeButton,
           ),
       body,
     );
     this.child(def.createBody(this.ctx), body);
+    const header = this.card.querySelector<HTMLElement>('.dc-panel__header');
+    if (header && DRAGGABLE.includes(def.placement)) {
+      const drag = new PanelDrag(def.id, this.card, header);
+      drag.attach();
+      this.own(() => drag.detach());
+    }
 
     if (def.placement === 'dialog') {
       const backdrop = h('div', { class: 'dc-dialog' }, this.card);

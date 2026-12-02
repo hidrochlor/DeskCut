@@ -3,6 +3,9 @@ import type { AiSnapshot } from '@shared/ipc';
 import { describeCapabilities, describeProject, describeTimeline, findVersion } from '@shared/mcp/describe';
 import { applyChanges, checkChanges, readChanges } from '@shared/ai/edits';
 import { createId } from '@shared/id';
+import { evalMotion } from '@shared/motion/evalMotion';
+import { ANIMATED_CHANNELS } from '@shared/motion/MotionSpec';
+import { parseMotionSpec } from '@shared/motion/parseMotionSpec';
 import { formatTime } from '@shared/project/resolution';
 import { versionDuration } from '@shared/timeline/timeline';
 import type { WaveformData } from '@shared/types/media';
@@ -102,6 +105,8 @@ export class AiTools {
           return this.getBrandKit();
         case 'propose_brand_kit':
           return this.proposeBrandKit(args);
+        case 'check_motion':
+          return this.checkMotion(args);
         default:
           throw new ToolError(`DeskCut has no tool called "${name}".`);
       }
@@ -147,7 +152,7 @@ export class AiTools {
     const allowed = { ...DEFAULT_AI_PERMISSIONS, ...project.ai };
     if (permission && !allowed[permission]) {
       throw new ToolError(
-        `The user turned off ${PERMISSION_TEXT[permission]} for this project (DeskCut → plug icon → What it can do).`,
+        `The user turned off ${PERMISSION_TEXT[permission]} for this project (DeskCut → Settings → This project → What your AI can do).`,
       );
     }
     return { project, missing };
@@ -324,6 +329,41 @@ export class AiTools {
       ok: true,
       shown: 'DeskCut is showing the draft to the user. They can save it, skip it, or ask you to change it.',
       draft: { ...draft, answers: undefined },
+    });
+  }
+
+  /** Dry run of a motion the AI wants to build: what DeskCut would keep, and where it ends up. */
+  private checkMotion(args: Args): ToolResult {
+    const parsed = parseMotionSpec(args['motion']);
+    this.deps.log('Checked a motion');
+    if (!parsed.spec)
+      return {
+        content: [{ type: 'text', text: JSON.stringify({ ok: false, problems: parsed.issues }, null, 2) }],
+        isError: true,
+      };
+    const spec = parsed.spec;
+    const round = (v: number): number => Math.round(v * 1000) / 1000;
+    const steps = [0, 0.25, 0.5, 0.75, 1];
+    const keyframes = Object.fromEntries(
+      (['in', 'out'] as const)
+        .filter((phase) => spec[phase])
+        .map((phase) => [
+          phase,
+          steps.map((p) => {
+            const pose = evalMotion(spec, phase, p);
+            return {
+              progress: p,
+              ...Object.fromEntries(ANIMATED_CHANNELS.map((ch) => [ch, round(pose[ch])])),
+            };
+          }),
+        ]),
+    );
+    return text({
+      ok: true,
+      motion: spec,
+      notes: parsed.issues,
+      keyframes,
+      use: 'Pass this as "motion" in an add_transition edit (propose_edits). It plays "out" on the clip before the cut and "in" on the clip after.',
     });
   }
 
@@ -530,7 +570,7 @@ export class AiTools {
     version: Version,
     base: Proposal,
     raw: unknown,
-  ): Proposal & { rejected: UnsupportedRequest[] } {
+  ): Proposal & { rejected: UnsupportedRequest[]; notes: UnsupportedRequest[] } {
     const expanded = this.expandCaptions(project, version, raw);
     const read = readChanges(expanded.raw);
     const checked = checkChanges(project, version, read.changes);
@@ -539,16 +579,17 @@ export class AiTools {
       changes: checked.accepted,
       unsupported: read.unsupported,
       rejected: [...expanded.rejected, ...read.invalid, ...checked.rejected],
+      notes: read.notes,
     };
   }
 
   private reply(
     project: Project,
     version: Version,
-    proposal: Proposal & { rejected: UnsupportedRequest[] },
+    proposal: Proposal & { rejected: UnsupportedRequest[]; notes: UnsupportedRequest[] },
     verb: string,
   ): ToolResult {
-    const { rejected, ...stored } = proposal;
+    const { rejected, notes, ...stored } = proposal;
     const before = versionDuration(version);
     let after = before;
     try {
@@ -572,6 +613,7 @@ export class AiTools {
             : 'waiting for the user to review in DeskCut',
       accepted: stored.changes.map((c) => ({ title: c.title, ...(c.detail ? { detail: c.detail } : {}) })),
       rejected,
+      ...(notes.length ? { adjusted: notes } : {}),
       notSupportedYet: stored.unsupported,
       length: { before: formatTime(before), after: formatTime(after) },
     });

@@ -4,6 +4,8 @@
  */
 import type { AspectRatio, VerticalLayout } from './project';
 
+import type { MotionSpec } from '../motion/MotionSpec';
+
 export type EditOp =
   | { op: 'delete_range'; from: number; to: number; ripple?: boolean }
   | { op: 'split'; at: number; rows?: string[] }
@@ -38,6 +40,11 @@ export type EditOp =
   | { op: 'set_layout'; layout: 'camera-top' | 'no-camera' | 'split' }
   /** P7: where a strip's crop looks; `keys` (timeline times) make it move. */
   | { op: 'set_focus'; clip: string; x?: number; keys?: Array<{ at: number; x: number }> }
+  /**
+   * A transition at a cut. `type` names one of DeskCut's own; `motion` is a motion the AI made
+   * (already cleaned by DeskCut), and then the transition uses it.
+   */
+  | { op: 'add_transition'; row: string; at: number; type?: string; motion?: MotionSpec; duration?: number }
   /** Auto captions: DeskCut turns the AI's `add_captions` into this, using the transcript. */
   | { op: 'set_captions'; from: string; phrases: Array<{ start: number; end: number; text: string }> };
 

@@ -7,6 +7,7 @@
  *   PROJECT_SCHEMA_VERSION and adding a migration step.
  */
 
+import type { MotionSpec } from '../motion/MotionSpec';
 import type { MediaInfo } from './media';
 import type { Proposal, RequestedFeature } from './proposals';
 import type { StyleOverrides, TextKind } from '../style/brandKit';
@@ -138,6 +139,12 @@ export interface Transition {
   type: string;
   direction?: 'left' | 'right' | 'up' | 'down';
   durationSec: number;
+  /**
+   * Added in P8: the motion itself, when it isn't one of DeskCut's own (made by an AI app).
+   * Stored here so the transition carries everything it needs: undo, copies of a version and
+   * export all see the same data.
+   */
+  motion?: MotionSpec;
 }
 
 /** A cut of the project (e.g. "Full cut", "60 s Short"). Versions share media, not edits. */

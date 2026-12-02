@@ -1,3 +1,5 @@
+import { BUILTIN_MOTIONS } from '../motion/builtins';
+import { EASES } from '../motion/MotionSpec';
 import { activeVersion } from '../project/createProject';
 import { formatTime, resolutionFor } from '../project/resolution';
 import { clipDuration, clipEnd, sortClips, transformOf, versionDuration } from '../timeline/timeline';
@@ -98,6 +100,16 @@ export function describeTimeline(project: Project, version: Version): Record<str
     length: round(versionDuration(version)),
     lengthLabel: formatTime(versionDuration(version)),
     note: 'Rows top to bottom. Picture rows higher up show on top. x/y = centre of the picture in the frame (0..1), scale 1 = fits the frame.',
+    ...(version.transitions.length
+      ? {
+          transitions: version.transitions.map((t) => ({
+            row: version.rows.find((r) => r.id === t.rowId)?.name ?? t.rowId,
+            at: round(t.atSec),
+            type: t.motion ? `${t.motion.name} (made by an AI app)` : t.type,
+            duration: round(t.durationSec),
+          })),
+        }
+      : {}),
     rows: version.rows.map((row) => ({
       id: row.id,
       name: row.name,
@@ -178,7 +190,31 @@ export function describeCapabilities(): Record<string, unknown> {
           'phone apps cover the right 15% (lower two thirds) and the bottom 15%: keep text and faces out of them',
       },
     },
-    transitions: 'not available yet',
+    transitions: {
+      add: 'add_transition {row, at, type | motion, duration?} in propose_edits; "at" is a cut between two clips on a picture row, or the first clip start / last clip end',
+      builtIn: BUILTIN_MOTIONS.map((m) => m.id),
+      how: 'The transition plays "out" on the clip before the cut and "in" on the clip after, sharing the length (default 0.6 s, 0.1 to 6 s). Sound is not changed. It dips through whatever is below (black when nothing is); it is not a crossfade.',
+      buildYourOwn:
+        'If no built-in matches, make a motion and check it with check_motion, then send it as "motion" in add_transition. Preview and export play exactly the same numbers.',
+      motionFormat: {
+        shape:
+          '{ name, in?: Phase, out?: Phase }  where Phase = { dur (0.05 to 3 s), ease, from: Pose, to: Pose }',
+        poses: {
+          x: 'sideways move as a fraction of the frame width, -2..2 (1 = one whole frame to the right)',
+          y: 'vertical move as a fraction of the frame height, -2..2 (1 = one whole frame down)',
+          scale: '0..4, 1 = normal size, grows or shrinks around the middle',
+          opacity: '0..1',
+          notYet: 'rotation, blur and wipe are not available yet',
+        },
+        ease: EASES,
+        note: 'Pose channels left out stay at rest. "in" ends at rest and "out" starts at rest, so usually set only "from" for in and only "to" for out.',
+        example: {
+          name: 'Morph in right, fly out top-left',
+          out: { dur: 0.4, ease: 'in', from: {}, to: { x: -0.6, y: -0.6, scale: 0.3, opacity: 0 } },
+          in: { dur: 0.5, ease: 'outBack', from: { x: 0.6, scale: 0.4, opacity: 0 }, to: {} },
+        },
+      },
+    },
     effects: 'not available yet',
     export: { formats: ['mp4'], quality: ['720p', '1080p', 'original'] },
     aiCanEdit: true,

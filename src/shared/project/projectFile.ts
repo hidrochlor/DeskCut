@@ -1,4 +1,5 @@
 import { createId } from '../id';
+import { parseMotionSpec } from '../motion/parseMotionSpec';
 import { isRecord, MigrationError, runMigrations, type Migration } from '../schema/migrations';
 import { validOverrides } from '../style/brandKit';
 import { PROJECT_SCHEMA_VERSION, type Project } from '../types/project';
@@ -41,7 +42,22 @@ export function loadProject(raw: unknown): Project {
     if (Object.keys(style).length > 0) data.style = style;
     else delete data.style;
   }
+  cleanMotions(data);
   return data;
+}
+
+/** Motions made by an AI app are data from outside: keep only what reads as a valid spec. */
+function cleanMotions(data: Record<string, unknown>): void {
+  if (!Array.isArray(data['versions'])) return;
+  for (const version of data['versions']) {
+    if (!isRecord(version) || !Array.isArray(version['transitions'])) continue;
+    version['transitions'] = version['transitions'].map((t: unknown) => {
+      if (!isRecord(t) || !('motion' in t)) return t;
+      const { motion, ...rest } = t;
+      const parsed = parseMotionSpec(motion).spec;
+      return parsed ? { ...rest, motion: parsed } : rest;
+    });
+  }
 }
 
 function assertProjectShape(

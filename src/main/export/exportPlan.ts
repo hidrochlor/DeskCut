@@ -1,9 +1,11 @@
 import type { ExportQuality } from '@shared/ipc';
+import { windowsOf } from '@shared/motion/motionWindows';
 import { resolutionFor } from '@shared/project/resolution';
 import { placement } from '@shared/timeline/geometry';
 import type { FocusKey } from '@shared/types/project';
 import { clipDuration, clipEnd, sortClips, transformOf, versionDuration } from '@shared/timeline/timeline';
 import type { AspectRatio, Clip, MediaItem, Project, ProjectSettings } from '@shared/types/project';
+import { motionFilters } from './motionFilters';
 
 /** A sentence for the user explaining why the export can't start. */
 export class ExportError extends Error {
@@ -166,10 +168,28 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
       filters.push(
         `[${input}:v]fps=${fps},scale=${w}:${h},setsar=1${crop},format=yuv420p,setpts=PTS-STARTPTS+${num(start)}/TB[v${input}]`,
       );
-      filters.push(
-        `[${current}][v${input}]overlay=x=${x}:y=${y}:eof_action=pass:enable='between(t,${num(start)},${num(clipEnd(clip))})'[o${input}]`,
-      );
-      current = `o${input}`;
+      const windows = row.kind === 'video' && !strip ? windowsOf(version, row, clip) : [];
+      if (windows.length > 0) {
+        // A transition moves this picture: the moving stretches are drawn by expressions.
+        const moved = motionFilters({
+          label: `v${input}`,
+          id: `m${input}`,
+          current,
+          fps,
+          frame: { width: W, height: H },
+          rest: { w, h, x, y },
+          startSec: start,
+          endSec: clipEnd(clip),
+          windows,
+        });
+        filters.push(...moved.filters);
+        current = moved.current;
+      } else {
+        filters.push(
+          `[${current}][v${input}]overlay=x=${x}:y=${y}:eof_action=pass:enable='between(t,${num(start)},${num(clipEnd(clip))})'[o${input}]`,
+        );
+        current = `o${input}`;
+      }
       if (!options.still && item.kind === 'video' && hasSound(item) && volume > 0)
         sounds.push({ input, start, volume });
     }

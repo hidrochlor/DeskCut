@@ -14,6 +14,8 @@ import {
 } from '../commands/clipCommands';
 import { CommandError, type Command, type CommandContext } from '../commands/Command';
 import { AddRow, SetAspect, SetRowFlag } from '../commands/rowCommands';
+import { AddTransition } from '../commands/transitionCommands';
+import { parseMotionSpec } from '../motion/parseMotionSpec';
 import { createId } from '../id';
 import { formatTime } from '../project/resolution';
 import { CORNER_TRANSFORM } from '../timeline/geometry';
@@ -36,7 +38,6 @@ import type { EditOp, ProposedChange, UnsupportedRequest } from '../types/propos
 
 /** Edits people ask for that DeskCut doesn't do yet; reported honestly and logged. */
 const NOT_YET: Record<string, string> = {
-  add_transition: 'transitions',
   add_captions: 'automatic captions from speech',
   auto_captions: 'automatic captions from speech',
   set_speed: 'speed changes',
@@ -63,6 +64,7 @@ export const SUPPORTED_OPS = [
   'add_captions',
   'set_layout',
   'set_focus',
+  'add_transition',
 ] as const;
 
 /** An edit DeskCut doesn't have (yet). */
@@ -77,11 +79,13 @@ export interface ReadChanges {
   unsupported: UnsupportedRequest[];
   /** Changes that can't be read at all, with the reason. */
   invalid: UnsupportedRequest[];
+  /** Things DeskCut adjusted or ignored in a change that still works (e.g. a motion value out of range). */
+  notes: UnsupportedRequest[];
 }
 
 /** Turns the AI's `changes` argument into checked data. Never throws. */
 export function readChanges(raw: unknown): ReadChanges {
-  const out: ReadChanges = { changes: [], unsupported: [], invalid: [] };
+  const out: ReadChanges = { changes: [], unsupported: [], invalid: [], notes: [] };
   if (!Array.isArray(raw)) {
     out.invalid.push({ title: 'changes', reason: '"changes" must be a list.' });
     return out;
@@ -100,7 +104,7 @@ export function readChanges(raw: unknown): ReadChanges {
     const ops: EditOp[] = [];
     for (const o of opsRaw) {
       try {
-        ops.push(readOp(o));
+        ops.push(readOp(o, (reason) => out.notes.push({ title, reason })));
       } catch (error) {
         if (error instanceof UnsupportedEdit) out.unsupported.push({ title, reason: error.message });
         else out.invalid.push({ title, reason: error instanceof Error ? error.message : String(error) });
@@ -122,7 +126,7 @@ export function readChanges(raw: unknown): ReadChanges {
   return out;
 }
 
-function readOp(raw: unknown): EditOp {
+function readOp(raw: unknown, note: (reason: string) => void = () => undefined): EditOp {
   const o = (raw ?? {}) as Record<string, unknown>;
   const op = typeof o['op'] === 'string' ? o['op'] : '';
   const n = (key: string, required = true): number | undefined => {
@@ -221,6 +225,23 @@ function readOp(raw: unknown): EditOp {
       if (x !== undefined && (x < 0 || x > 1)) throw new Error('"x" must be 0..1.');
       if (x === undefined && !keys) throw new Error('"set_focus" needs "x" or "keys".');
       return with_({ op, clip: s('clip')! }, { x, keys });
+    }
+    case 'add_transition': {
+      const type = s('type', false);
+      let motion;
+      if (o['motion'] !== undefined) {
+        const parsed = parseMotionSpec(o['motion']);
+        for (const issue of parsed.issues) note(issue);
+        if (!parsed.spec)
+          throw new Error(`The motion can't be used: ${parsed.issues.join(' ') || 'it is empty.'}`);
+        motion = parsed.spec;
+      } else if (!type) {
+        throw new Error('"add_transition" needs a "type" (a built-in name) or a "motion" you made.');
+      }
+      return with_(
+        { op, row: s('row')!, at: n('at')! },
+        { type: motion ? undefined : type, motion, duration: n('duration', false) },
+      );
     }
     case 'set_captions': {
       const list = o['phrases'];
@@ -360,6 +381,13 @@ export function opToCommands(project: Project, version: Version, op: EditOp): Co
       // No text row yet: make one (it goes on top).
       const add = new AddRow('text');
       return [add, new AddText(add.row.id, op.text, kind, op.start, op.length)];
+    }
+    case 'add_transition': {
+      inside(op.at, 'Transition');
+      const row = rowRef(version, op.row);
+      return [
+        new AddTransition(row.id, op.at, op.motion?.id ?? op.type ?? '', op.duration, undefined, op.motion),
+      ];
     }
     case 'set_captions':
       return [new SetCaptions(rowRef(version, op.from).id, op.phrases)];

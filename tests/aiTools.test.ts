@@ -259,7 +259,7 @@ describe('proposing edits', () => {
                 { op: 'delete_range', from: 20, to: 24 },
               ],
             },
-            { title: 'Fade in left', requested: 'fade in left', ops: [{ op: 'add_transition', at: 4 }] },
+            { title: 'Fade in left', requested: 'fade in left', ops: [{ op: 'add_effect', at: 4 }] },
             { title: 'Bad', ops: [{ op: 'move_clip', clip: 'x', start: 1 }] },
           ],
         },
@@ -270,7 +270,7 @@ describe('proposing edits', () => {
       status: 'waiting for the user to review in DeskCut',
       accepted: [{ title: 'Remove 2 slow stretches', detail: '−0:05' }],
       rejected: [{ title: 'Bad' }],
-      notSupportedYet: [{ title: 'Fade in left', reason: "DeskCut can't do transitions yet." }],
+      notSupportedYet: [{ title: 'Fade in left', reason: "DeskCut can't do effects yet." }],
       length: { before: '0:30', after: '0:25' },
     });
     expect(proposals).toEqual([

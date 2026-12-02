@@ -1,10 +1,12 @@
 import { formatTime } from '@shared/project/resolution';
+import type { EditOp } from '@shared/types/proposals';
 import { versionDuration } from '@shared/timeline/timeline';
 import { Component } from '../../core/Component';
 import { clear, cx, h } from '../../core/dom';
 import { shallowEqual } from '../../core/Store';
 import type { AppContext } from '../../state/AppContext';
 import type { AppState } from '../../state/AppState';
+import { MotionStrip } from './MotionStrip';
 import './ReviewPanel.css';
 
 /**
@@ -47,7 +49,20 @@ export class ReviewPanel extends Component {
     this.own(() => review.stopPreview());
   }
 
+  private strips: MotionStrip[] = [];
+
+  /** "Your AI built a transition": a sketch of each motion the change brings with it. */
+  private builtMotions(ops: readonly EditOp[]): HTMLElement[] {
+    return ops.flatMap((op) => {
+      if (op.op !== 'add_transition' || !op.motion) return [];
+      const holder = h('span', { class: 'dc-review__motion' });
+      this.strips.push(new MotionStrip(op.motion).mount(holder));
+      return [h('span', { class: 'dc-review__tag' }, `Your AI built “${op.motion.name}”`), holder];
+    });
+  }
+
   private draw(state: Readonly<AppState>): void {
+    for (const strip of this.strips.splice(0)) strip.destroy();
     clear(this.body);
     const review = this.ctx.review;
     const p = review.proposal(state);
@@ -121,6 +136,7 @@ export class ReviewPanel extends Component {
                     '≈ closest match · not built in',
                   )
                 : null,
+              ...this.builtMotions(c.ops),
               reason ? h('span', { class: 'dc-review__reason' }, `No longer fits: ${reason}`) : null,
             ),
           );

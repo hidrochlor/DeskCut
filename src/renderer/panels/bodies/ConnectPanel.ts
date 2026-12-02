@@ -1,19 +1,10 @@
 import type { AiConnectionInfo } from '@shared/ipc';
-import { DEFAULT_AI_PERMISSIONS, type AiPermissions } from '@shared/types/project';
 import { Component } from '../../core/Component';
 import { clear, cx, h } from '../../core/dom';
 import { shallowEqual } from '../../core/Store';
 import type { AppContext } from '../../state/AppContext';
 import type { AppState } from '../../state/AppState';
 import './ConnectPanel.css';
-
-const SWITCHES: ReadonlyArray<{ key: keyof AiPermissions; label: string; later?: string }> = [
-  { key: 'readTimeline', label: 'Read the timeline and clip names' },
-  { key: 'soundLevels', label: 'Listen to sound levels' },
-  { key: 'frames', label: 'Look at still frames when it asks' },
-  { key: 'speech', label: "Read what's said (written down on this PC)" },
-  { key: 'autoApply', label: 'Apply edits without asking me' },
-];
 
 /**
  * Connect your AI (screen 2): add DeskCut to an AI app, the key, what the AI may do in this
@@ -58,7 +49,7 @@ export class ConnectPanel extends Component {
         h(
           'p',
           { class: 'dc-connect__text' },
-          'Your AI app plugs into DeskCut through MCP, a standard connector. It can read the timeline, sound levels and still frames of the project you have open. Nothing changes in your project without you.',
+          'Your AI app plugs into DeskCut through MCP, a standard connector. It can read the timeline, sound levels and still frames of the project you have open. Nothing changes in your project without you. You can change what it may do in Settings.',
         ),
       ),
     );
@@ -72,7 +63,7 @@ export class ConnectPanel extends Component {
       );
       return;
     }
-    this.body.append(this.addSection(), this.keySection(), this.permissions(state), this.statusRow(state));
+    this.body.append(this.addSection(), this.keySection(), this.statusRow(state));
   }
 
   private addSection(): HTMLElement {
@@ -173,39 +164,6 @@ export class ConnectPanel extends Component {
         { class: 'dc-connect__hint' },
         'Works only on this PC, for whichever project is open. After a new key, add DeskCut to your AI app again.',
       ),
-    );
-  }
-
-  private permissions(state: Readonly<AppState>): HTMLElement {
-    const perms = { ...DEFAULT_AI_PERMISSIONS, ...state.project.ai };
-    const inProject = state.session.screen === 'editor';
-    return h(
-      'div',
-      { class: 'dc-connect__section dc-connect__section--switches' },
-      h('span', { class: 'dc-connect__label' }, `3 · WHAT IT CAN DO${inProject ? ' IN THIS PROJECT' : ''}`),
-      ...SWITCHES.map((s) => {
-        const input = h('input', {
-          attrs: {
-            type: 'checkbox',
-            role: 'switch',
-            disabled: Boolean(s.later) || !inProject,
-            'aria-label': s.label,
-          },
-          on: { change: () => this.ctx.actions.setAiPermissions({ [s.key]: input.checked }) },
-        });
-        input.checked = perms[s.key] ?? false;
-        return h(
-          'label',
-          { class: 'dc-connect__switch' },
-          h(
-            'span',
-            {},
-            s.label,
-            s.later ? h('span', { class: 'dc-connect__hint dc-connect__block' }, s.later) : null,
-          ),
-          input,
-        );
-      }),
     );
   }
 

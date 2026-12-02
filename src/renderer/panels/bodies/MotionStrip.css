@@ -1,0 +1,40 @@
+.dc-motion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dc-space-2);
+  margin-top: var(--dc-space-2);
+}
+
+.dc-motion__phase {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dc-motion__label {
+  font-family: var(--dc-font-mono);
+  font-size: var(--dc-text-xs);
+  letter-spacing: var(--dc-label-tracking);
+  color: var(--dc-color-text-muted);
+}
+
+.dc-motion__frames {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.dc-motion__frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--dc-color-border);
+  border-radius: 3px;
+  background: var(--dc-color-panel-2);
+}
+
+.dc-motion__picture {
+  position: absolute;
+  background: var(--dc-color-accent);
+  border-radius: 2px;
+}
