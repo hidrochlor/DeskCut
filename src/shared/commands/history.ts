@@ -70,6 +70,24 @@ export function execute(
   return { project: { ...project, versions }, history: { past, future: [] } };
 }
 
+/**
+ * Records a change to the list of versions (e.g. "As new version"), so it can be undone like any edit.
+ */
+export function executeVersions(
+  project: Project,
+  history: HistoryState,
+  label: string,
+  versions: Version[],
+  activeVersionId: string,
+  now = Date.now(),
+): ExecuteResult {
+  const entry: HistoryEntry = { label, before: project.versions, after: versions, at: now };
+  return {
+    project: { ...project, versions, activeVersionId },
+    history: { past: [...history.past, entry].slice(-HISTORY_LIMIT), future: [] },
+  };
+}
+
 export function undo(project: Project, history: HistoryState): ExecuteResult {
   const entry = history.past[history.past.length - 1];
   if (!entry) return { project, history };

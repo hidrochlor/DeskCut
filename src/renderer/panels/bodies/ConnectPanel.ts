@@ -11,7 +11,7 @@ const SWITCHES: ReadonlyArray<{ key: keyof AiPermissions; label: string; later?:
   { key: 'readTimeline', label: 'Read the timeline and clip names' },
   { key: 'soundLevels', label: 'Listen to sound levels' },
   { key: 'frames', label: 'Look at still frames when it asks' },
-  { key: 'autoApply', label: 'Apply edits without asking me', later: 'Arrives with AI edits (next update)' },
+  { key: 'autoApply', label: 'Apply edits without asking me' },
 ];
 
 /**

@@ -1,7 +1,12 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppSettings, DeskCutApi, OpenedProject } from '@shared/ipc';
 import { createProject } from '@shared/project/createProject';
+import { DeleteClips } from '@shared/commands/clipCommands';
+import { SetRowFlag } from '@shared/commands/rowCommands';
+import { activeVersion } from '@shared/project/createProject';
+import { versionDuration } from '@shared/timeline/timeline';
 import type { Project } from '@shared/types/project';
+import type { Proposal } from '@shared/types/proposals';
 import { startShortcuts } from '@renderer/services/Shortcuts';
 import { Shell } from '@renderer/shell/Shell';
 import { fakeAi } from './helpers/fakeAi';
@@ -372,7 +377,6 @@ describe('AI connection', () => {
     frames.checked = false;
     frames.dispatchEvent(new Event('change'));
     expect(ctx.store.get().project.ai).toMatchObject({ frames: false, readTimeline: true });
-    expect(q<HTMLInputElement>('input[aria-label="Apply edits without asking me"]')!.disabled).toBe(true);
 
     fake.ai.send({ type: 'status', status: 'connected', client: 'Some AI app' });
     expect(q('.dc-connect__status-text')?.textContent).toContain('Connected · Some AI app');
@@ -388,5 +392,130 @@ describe('AI connection', () => {
     expect(q('.dc-ai__line')?.textContent).toBe('21:14Read the timeline');
     fake.ai.send({ type: 'activity', at: '21:15', text: 'Checked sound levels' });
     expect(ctx.store.get().ai.unread).toBe(0);
+  });
+});
+
+describe('Review (AI proposals)', () => {
+  let clipId = '';
+  const proposal = (over: Partial<Proposal> = {}): Proposal => ({
+    id: 'prop_1',
+    versionId: ctx.store.get().project.activeVersionId,
+    summary: 'Tighter cut',
+    request: 'Cut the slow parts and use fade in left',
+    createdAt: new Date().toISOString(),
+    client: 'Some AI app',
+    changes: [
+      {
+        id: 'c1',
+        title: 'Remove 2 slow stretches',
+        detail: '−0:03',
+        ops: [
+          { op: 'delete_range', from: 1, to: 2 },
+          { op: 'delete_range', from: 5, to: 7 },
+        ],
+      },
+      { id: 'c2', title: 'Camera in the corner', ops: [{ op: 'set_clip', clip: clipId, layout: 'corner' }] },
+    ],
+    unsupported: [{ title: 'Fade in left', reason: "DeskCut can't do transitions yet." }],
+    status: 'pending',
+    ...over,
+  });
+
+  beforeEach(async () => {
+    await ctx.session.create('Ep. 12', 'talking');
+    ctx.actions.mediaAdded({ ...MEDIA[0]! });
+    ctx.edit.addMedia('m-video');
+    clipId = ctx.store.get().editor.selectedClipIds[0]!;
+    ctx.actions.selectClips([]);
+    ctx.actions.closePanel();
+  });
+
+  it('opens Review with every change ticked and shows what would be removed', () => {
+    fake.ai.send({ type: 'proposal', proposal: proposal() });
+    expect(q('.dc-panel')?.dataset['panel']).toBe('review');
+    expect(all('.dc-review__item-title').map((t) => t.textContent)).toEqual([
+      'Remove 2 slow stretches',
+      'Camera in the corner',
+    ]);
+    expect(q('.dc-review__asked')?.textContent).toContain('Cut the slow parts');
+    expect(q('.dc-review__unsupported')?.textContent).toContain(
+      "Fade in left — DeskCut can't do transitions yet.",
+    );
+    expect(q('.dc-review__length')?.textContent).toBe('New length0:10 → 0:07');
+    expect(all('.dc-tl__removed')).toHaveLength(2);
+    expect(q('.dc-reviewbar')?.hidden).toBe(false);
+    expect(ctx.store.get().project.requestedFeatures?.[0]?.text).toContain('Fade in left');
+
+    // Unticking the cut removes the hatching and changes the length.
+    all('.dc-review__item input')[0]!.dispatchEvent(new Event('change'));
+    expect(all('.dc-tl__removed')).toHaveLength(0);
+    expect(q('.dc-review__length')?.textContent).toBe('New length0:10 → 0:10');
+  });
+
+  it('applies the ticked changes as one undo step', () => {
+    fake.ai.send({ type: 'proposal', proposal: proposal() });
+    q<HTMLButtonElement>('.dc-review__apply')!.click();
+    const state = ctx.store.get();
+    expect(versionDuration(activeVersion(state.project))).toBe(7);
+    expect(state.history.past.at(-1)?.label).toBe('AI: Tighter cut');
+    expect(state.project.proposals?.[0]?.status).toBe('applied');
+    expect(q('.dc-panel')).toBeNull();
+    ctx.actions.undo();
+    expect(versionDuration(activeVersion(ctx.store.get().project))).toBe(10);
+  });
+
+  it('"As new version" leaves the original alone', () => {
+    fake.ai.send({ type: 'proposal', proposal: proposal() });
+    all('.dc-review__secondary')[0]!.click();
+    const project = ctx.store.get().project;
+    expect(project.versions.map((v) => v.name)).toEqual(['Full cut', 'Full cut · AI']);
+    expect(versionDuration(project.versions[0]!)).toBe(10);
+    expect(versionDuration(activeVersion(project))).toBe(7);
+  });
+
+  it('preview shows the result, blocks other edits and is never saved', async () => {
+    fake.ai.send({ type: 'proposal', proposal: proposal() });
+    q<HTMLButtonElement>('.dc-reviewbar__btn')!.click();
+    expect(versionDuration(activeVersion(ctx.store.get().project))).toBe(7);
+    expect(q('.dc-reviewbar__text')?.textContent).toContain('Previewing 2 AI edits');
+    expect(
+      ctx.actions.execute(new SetRowFlag(activeVersion(ctx.store.get().project).rows[0]!.id, 'hidden', true)),
+    ).toBe(false);
+    await ctx.session.saveNow();
+    expect(fake.saved.every((p) => versionDuration(p.versions[0]!) === 10)).toBe(true);
+    q<HTMLButtonElement>('.dc-reviewbar__btn')!.click();
+    expect(versionDuration(activeVersion(ctx.store.get().project))).toBe(10);
+  });
+
+  it('discard keeps the timeline and records the choice', () => {
+    fake.ai.send({ type: 'proposal', proposal: proposal() });
+    q<HTMLButtonElement>('.dc-review__discard')!.click();
+    expect(ctx.store.get().project.proposals?.[0]?.status).toBe('discarded');
+    expect(versionDuration(activeVersion(ctx.store.get().project))).toBe(10);
+  });
+
+  it('applies right away when the user allowed it', () => {
+    ctx.actions.setAiPermissions({ autoApply: true });
+    fake.ai.send({ type: 'proposal', proposal: proposal() });
+    expect(versionDuration(activeVersion(ctx.store.get().project))).toBe(7);
+    expect(ctx.store.get().project.proposals?.[0]?.status).toBe('applied');
+  });
+
+  it('flags changes that no longer fit after the user edited the timeline', () => {
+    fake.ai.send({ type: 'proposal', proposal: proposal() });
+    ctx.actions.closePanel();
+    ctx.edit.splitAtPlayhead(); // nothing selected, playhead at 0: no-op notice
+    ctx.actions.execute(new DeleteClips([clipId]));
+    ctx.review.open('prop_1');
+    expect(q('.dc-review__reason')?.textContent).toMatch(/No longer fits/);
+  });
+
+  it('the ✦ panel links to a waiting proposal', () => {
+    ctx.actions.openPanel('layers');
+    fake.ai.send({ type: 'proposal', proposal: proposal() });
+    expect(q('.dc-panel')?.dataset['panel']).toBe('layers');
+    ctx.actions.openPanel('ai');
+    q<HTMLButtonElement>('.dc-ai__review')!.click();
+    expect(q('.dc-panel')?.dataset['panel']).toBe('review');
   });
 });

@@ -232,3 +232,69 @@ export function fitsAt(
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
+
+/**
+ * Removes a stretch of time from every row (the "cut the slow parts" edit). Clips are cut at
+ * both ends of the stretch; with `ripple` everything after it moves left to close the gap.
+ * Locked rows that have anything at or after the cut stop it, since closing the gap would
+ * move the other rows out of step with them.
+ */
+export class RippleDelete implements Command {
+  readonly label = 'Remove a stretch';
+
+  constructor(
+    private readonly from: number,
+    private readonly to: number,
+    private readonly ripple = true,
+  ) {}
+
+  apply(version: Version): Version {
+    const from = Math.max(0, Math.min(this.from, this.to));
+    const to = Math.max(this.from, this.to);
+    if (to - from < MIN_CLIP_SEC) throw new CommandError('The stretch to remove is too short.');
+    const gap = this.ripple ? to - from : 0;
+
+    for (const row of version.rows) {
+      if (!row.locked) continue;
+      const affected = row.clips.some((c) =>
+        this.ripple ? clipEnd(c) > from + 1e-6 : clipEnd(c) > from && c.startSec < to,
+      );
+      if (affected) {
+        throw new CommandError(
+          `"${row.name}" is locked. Unlock it first, or the cut would move the other rows out of step with it.`,
+        );
+      }
+    }
+
+    let changed = false;
+    const rows = version.rows.map((row) => {
+      if (row.locked) return row;
+      const clips: Clip[] = [];
+      for (const c of row.clips) {
+        const s = c.startSec;
+        const e = clipEnd(c);
+        if (e <= from + 1e-6) {
+          clips.push(c);
+          continue;
+        }
+        changed = true;
+        if (s >= to - 1e-6) {
+          clips.push(gap > 0 ? { ...c, startSec: s - gap } : c);
+          continue;
+        }
+        const left = s < from ? { ...c, outSec: c.inSec + (from - s) } : null;
+        const right =
+          e > to
+            ? { ...c, id: left ? createId('clip') : c.id, startSec: to - gap, inSec: c.inSec + (to - s) }
+            : null;
+        if (left && clipDuration(left) >= MIN_CLIP_SEC) clips.push(left);
+        if (right && clipDuration(right) >= MIN_CLIP_SEC) clips.push(right);
+      }
+      return clips.length === row.clips.length && clips.every((c, i) => c === row.clips[i])
+        ? row
+        : { ...row, clips };
+    });
+    if (!changed) throw new CommandError('Nothing on the timeline in that stretch.');
+    return { ...version, rows };
+  }
+}

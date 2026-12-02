@@ -1,5 +1,6 @@
 import { CommandError, type Command } from '@shared/commands/Command';
-import { execute, redo, undo, type ExecuteOptions } from '@shared/commands/history';
+import { execute, executeVersions, redo, undo, type ExecuteOptions } from '@shared/commands/history';
+import type { Proposal, ProposalStatus } from '@shared/types/proposals';
 import { SetAspect } from '@shared/commands/rowCommands';
 import type { AppInfo, AppSettings, RecentProject } from '@shared/ipc';
 import { activeVersion } from '@shared/project/createProject';
@@ -12,6 +13,7 @@ import type {
   Project,
   ProjectSettings,
   ProjectType,
+  Version,
 } from '@shared/types/project';
 import { DEFAULT_AI_PERMISSIONS } from '@shared/types/project';
 import { emptyHistory } from '@shared/commands/history';
@@ -22,6 +24,7 @@ import {
   type AppState,
   type ExportState,
   type PanelAnchor,
+  type ReviewState,
   type PanelId,
   type SaveState,
 } from './AppState';
@@ -34,6 +37,9 @@ const MAX_ZOOM = 400;
 
 /** The AI panel's id; opening it marks AI activity as seen. */
 export const AI_PANEL_ID = 'ai';
+export const REVIEW_PANEL_ID = 'review';
+const PROPOSALS_KEPT = 10;
+const REQUESTS_KEPT = 50;
 
 /**
  * Every way the UI state can change. Components call these; nothing else calls store.update.
@@ -70,6 +76,10 @@ export class Actions {
    * nothing changes and the reason is shown to the user. Returns whether it applied.
    */
   execute(command: Command, options: ExecuteOptions = {}): boolean {
+    if (this.store.get().review.original) {
+      this.notify('Stop the preview first (Review → Stop preview).');
+      return false;
+    }
     try {
       this.store.update(`edit/${command.label}`, (s) => {
         const result = execute(s.project, s.history, command, options);
@@ -92,7 +102,7 @@ export class Actions {
 
   undo(): void {
     this.store.update('edit/undo', (s) => {
-      if (s.history.past.length === 0) return s;
+      if (s.history.past.length === 0 || s.review.original) return s;
       const result = undo(s.project, s.history);
       return {
         ...s,
@@ -105,7 +115,7 @@ export class Actions {
 
   redo(): void {
     this.store.update('edit/redo', (s) => {
-      if (s.history.future.length === 0) return s;
+      if (s.history.future.length === 0 || s.review.original) return s;
       const result = redo(s.project, s.history);
       return {
         ...s,
@@ -261,6 +271,80 @@ export class Actions {
   setExport(patch: Partial<ExportState>): void {
     this.store.update('export/update', (s) => ({ ...s, exporting: { ...s.exporting, ...patch } }), {
       quiet: patch.status === undefined,
+    });
+  }
+
+  /* AI proposals and Review */
+
+  /** Adds a proposal from the AI, or replaces it when the AI updated it. Saved with the project. */
+  upsertProposal(proposal: Proposal): void {
+    this.store.update('ai/proposal', (s) => {
+      const list = (s.project.proposals ?? []).filter((p) => p.id !== proposal.id);
+      const requested = proposal.unsupported.map((u) => ({
+        text: `${u.title}: ${u.reason}`,
+        at: proposal.createdAt,
+      }));
+      return {
+        ...s,
+        project: {
+          ...s.project,
+          proposals: [...list, proposal].slice(-PROPOSALS_KEPT),
+          ...(requested.length
+            ? {
+                requestedFeatures: [...(s.project.requestedFeatures ?? []), ...requested].slice(
+                  -REQUESTS_KEPT,
+                ),
+              }
+            : {}),
+        },
+        review:
+          s.review.proposalId === proposal.id
+            ? { ...s.review, selected: proposal.changes.map((c) => c.id) }
+            : s.review,
+      };
+    });
+  }
+
+  setProposalStatus(id: string, status: ProposalStatus): void {
+    this.store.update('ai/proposal-status', (s) => ({
+      ...s,
+      project: {
+        ...s.project,
+        proposals: (s.project.proposals ?? []).map((p) => (p.id === id ? { ...p, status } : p)),
+      },
+    }));
+  }
+
+  setReview(patch: Partial<ReviewState>): void {
+    this.store.update('review/set', (s) => ({ ...s, review: { ...s.review, ...patch } }));
+  }
+
+  /** Shows `shown` in place of the version with the same id, without recording it (preview). */
+  swapVersion(shown: Version, original: Version | null): void {
+    this.store.update('review/swap', (s) => ({
+      ...s,
+      project: { ...s.project, versions: s.project.versions.map((v) => (v.id === shown.id ? shown : v)) },
+      review: { ...s.review, original },
+      editor: { ...s.editor, playing: false, selectedClipIds: [] },
+    }));
+  }
+
+  /** "As new version": adds a version (undoable) and switches to it. */
+  addVersion(version: Version, label: string): void {
+    this.store.update(`edit/${label}`, (s) => {
+      const result = executeVersions(
+        s.project,
+        s.history,
+        label,
+        [...s.project.versions, version],
+        version.id,
+      );
+      return {
+        ...s,
+        project: result.project,
+        history: result.history,
+        editor: { ...s.editor, selectedClipIds: [] },
+      };
     });
   }
 

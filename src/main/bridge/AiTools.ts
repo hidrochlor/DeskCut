@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import type { AiSnapshot } from '@shared/ipc';
 import { describeCapabilities, describeProject, describeTimeline, findVersion } from '@shared/mcp/describe';
+import { applyChanges, checkChanges, readChanges } from '@shared/ai/edits';
+import { createId } from '@shared/id';
 import { formatTime } from '@shared/project/resolution';
 import { versionDuration } from '@shared/timeline/timeline';
 import type { WaveformData } from '@shared/types/media';
@@ -9,7 +11,9 @@ import {
   type AiPermissions,
   type MediaItem,
   type Project,
+  type Version,
 } from '@shared/types/project';
+import type { Proposal, UnsupportedRequest } from '@shared/types/proposals';
 import { timelineLevels, type Peaks } from './audioLevels';
 import { frameTimes, renderFrame } from './frames';
 import { findSceneChanges, sceneParts } from './sceneChanges';
@@ -27,6 +31,9 @@ export interface AiToolsDeps {
   snapshot: () => AiSnapshot;
   /** One line for the activity list in the app. */
   log: (text: string) => void;
+  /** Hands a new or updated proposal to the app for Review. */
+  propose: (proposal: Proposal) => void;
+  now?: () => Date;
 }
 
 /** A reason the AI can read and pass on to the user. */
@@ -47,7 +54,7 @@ export class AiTools {
 
   constructor(private readonly deps: AiToolsDeps) {}
 
-  async call(name: string, args: Args = {}): Promise<ToolResult> {
+  async call(name: string, args: Args = {}, client: string | null = null): Promise<ToolResult> {
     try {
       switch (name) {
         case 'get_project':
@@ -60,6 +67,10 @@ export class AiTools {
           return await this.getSceneChanges(args);
         case 'get_frames':
           return await this.getFrames(args);
+        case 'propose_edits':
+          return this.proposeEdits(args, client);
+        case 'update_proposal':
+          return this.updateProposal(args, client);
         default:
           throw new ToolError(`DeskCut has no tool called "${name}".`);
       }
@@ -176,6 +187,104 @@ export class AiTools {
     }
     this.deps.log(`Looked at ${times.length} frame${times.length === 1 ? '' : 's'}`);
     return { content };
+  }
+
+  private proposeEdits(args: Args, client: string | null): ToolResult {
+    const { project } = this.open();
+    const version = findVersion(project, str(args['version']));
+    const summary = str(args['summary'])?.slice(0, 160) ?? 'Suggested edits';
+    const proposal = this.check(
+      project,
+      version,
+      {
+        id: createId('prop'),
+        versionId: version.id,
+        summary,
+        ...opt('request', str(args['request'])?.slice(0, 500)),
+        createdAt: (this.deps.now?.() ?? new Date()).toISOString(),
+        ...opt('client', client ?? undefined),
+        changes: [],
+        unsupported: [],
+        status: 'pending',
+      },
+      args['changes'],
+    );
+    return this.reply(project, version, proposal, 'Proposed');
+  }
+
+  private updateProposal(args: Args, client: string | null): ToolResult {
+    const { project } = this.open();
+    const id = str(args['id']);
+    const existing = (project.proposals ?? []).find((p) => p.id === id);
+    if (!existing) throw new ToolError(`No proposal "${id ?? ''}". Use propose_edits to make a new one.`);
+    if (existing.status !== 'pending')
+      throw new ToolError(`That proposal was already ${existing.status}. Make a new one with propose_edits.`);
+    const version = project.versions.find((v) => v.id === existing.versionId) ?? findVersion(project);
+    const proposal = this.check(
+      project,
+      version,
+      {
+        ...existing,
+        ...opt('summary', str(args['summary'])?.slice(0, 160)),
+        ...opt('client', client ?? existing.client),
+        changes: [],
+        unsupported: [],
+      },
+      args['changes'],
+    );
+    return this.reply(project, version, proposal, 'Updated');
+  }
+
+  /** Reads and checks the AI's changes into the proposal; remembers what couldn't be done. */
+  private check(
+    project: Project,
+    version: Version,
+    base: Proposal,
+    raw: unknown,
+  ): Proposal & { rejected: UnsupportedRequest[] } {
+    const read = readChanges(raw);
+    const checked = checkChanges(project, version, read.changes);
+    return {
+      ...base,
+      changes: checked.accepted,
+      unsupported: read.unsupported,
+      rejected: [...read.invalid, ...checked.rejected],
+    };
+  }
+
+  private reply(
+    project: Project,
+    version: Version,
+    proposal: Proposal & { rejected: UnsupportedRequest[] },
+    verb: string,
+  ): ToolResult {
+    const { rejected, ...stored } = proposal;
+    const before = versionDuration(version);
+    let after = before;
+    try {
+      after = versionDuration(applyChanges(project, version, stored.changes));
+    } catch {
+      // Changes that work one by one but clash together: the user sees them in Review anyway.
+    }
+    if (stored.changes.length > 0 || stored.unsupported.length > 0) this.deps.propose(stored);
+    const auto = { ...DEFAULT_AI_PERMISSIONS, ...project.ai }.autoApply;
+    const n = stored.changes.length;
+    this.deps.log(
+      `${verb} ${n} edit${n === 1 ? '' : 's'}${rejected.length ? ` (${rejected.length} rejected)` : ''}`,
+    );
+    return text({
+      proposalId: stored.id,
+      status:
+        n === 0
+          ? 'nothing to review: every change was rejected or not supported'
+          : auto
+            ? 'applied automatically (the user allowed this); they can undo it'
+            : 'waiting for the user to review in DeskCut',
+      accepted: stored.changes.map((c) => ({ title: c.title, ...(c.detail ? { detail: c.detail } : {}) })),
+      rejected,
+      notSupportedYet: stored.unsupported,
+      length: { before: formatTime(before), after: formatTime(after) },
+    });
   }
 
   /** Waveform peaks from the file made at import; cached per file. */

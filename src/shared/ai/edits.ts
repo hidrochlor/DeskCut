@@ -1,0 +1,365 @@
+import {
+  AddClip,
+  DeleteClips,
+  MoveClip,
+  RippleDelete,
+  SetClipTransform,
+  SetClipVolume,
+  SplitClips,
+  TrimClip,
+} from '../commands/clipCommands';
+import { CommandError, type Command, type CommandContext } from '../commands/Command';
+import { AddRow, SetAspect, SetRowFlag } from '../commands/rowCommands';
+import { createId } from '../id';
+import { formatTime } from '../project/resolution';
+import { CORNER_TRANSFORM } from '../timeline/geometry';
+import {
+  clipAt,
+  DEFAULT_TRANSFORM,
+  findClip,
+  rowKindFor,
+  transformOf,
+  versionDuration,
+} from '../timeline/timeline';
+import type { Project, Row, Version } from '../types/project';
+import type { EditOp, ProposedChange, UnsupportedRequest } from '../types/proposals';
+
+/**
+ * The edit language AI apps use (P5), checked and turned into ordinary editor commands.
+ * Everything here works on plain data, so the app's main process (when the AI proposes)
+ * and the UI (when the user applies) agree on what an edit means.
+ */
+
+/** Edits people ask for that DeskCut doesn't do yet; reported honestly and logged. */
+const NOT_YET: Record<string, string> = {
+  add_transition: 'transitions',
+  add_text: 'text and titles',
+  add_caption: 'captions',
+  add_captions: 'captions',
+  set_speed: 'speed changes',
+  speed: 'speed changes',
+  crop: 'cropping',
+  fade: 'fades',
+  add_effect: 'effects',
+  color: 'colour changes',
+};
+
+export const SUPPORTED_OPS = [
+  'delete_range',
+  'split',
+  'trim_clip',
+  'move_clip',
+  'delete_clip',
+  'set_clip',
+  'add_clip',
+  'add_row',
+  'set_row',
+  'set_shape',
+] as const;
+
+/** An edit DeskCut doesn't have (yet). */
+export class UnsupportedEdit extends Error {
+  override name = 'UnsupportedEdit';
+}
+
+/* Reading the AI's JSON (untrusted) */
+
+export interface ReadChanges {
+  changes: ProposedChange[];
+  unsupported: UnsupportedRequest[];
+  /** Changes that can't be read at all, with the reason. */
+  invalid: UnsupportedRequest[];
+}
+
+/** Turns the AI's `changes` argument into checked data. Never throws. */
+export function readChanges(raw: unknown): ReadChanges {
+  const out: ReadChanges = { changes: [], unsupported: [], invalid: [] };
+  if (!Array.isArray(raw)) {
+    out.invalid.push({ title: 'changes', reason: '"changes" must be a list.' });
+    return out;
+  }
+  raw.slice(0, 50).forEach((item, i) => {
+    const c = (item ?? {}) as Record<string, unknown>;
+    const title =
+      typeof c['title'] === 'string' && c['title'].trim()
+        ? c['title'].trim().slice(0, 120)
+        : `Change ${i + 1}`;
+    const opsRaw = Array.isArray(c['ops']) ? c['ops'] : [];
+    if (opsRaw.length === 0) {
+      out.invalid.push({ title, reason: 'Each change needs a list of "ops".' });
+      return;
+    }
+    const ops: EditOp[] = [];
+    for (const o of opsRaw) {
+      try {
+        ops.push(readOp(o));
+      } catch (error) {
+        if (error instanceof UnsupportedEdit) out.unsupported.push({ title, reason: error.message });
+        else out.invalid.push({ title, reason: error instanceof Error ? error.message : String(error) });
+        return;
+      }
+    }
+    out.changes.push({
+      id: createId('chg'),
+      title,
+      ...(typeof c['detail'] === 'string' && c['detail'].trim()
+        ? { detail: c['detail'].trim().slice(0, 120) }
+        : {}),
+      ...(typeof c['requested'] === 'string' && c['requested'].trim()
+        ? { requested: c['requested'].trim().slice(0, 120) }
+        : {}),
+      ops,
+    });
+  });
+  return out;
+}
+
+function readOp(raw: unknown): EditOp {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  const op = typeof o['op'] === 'string' ? o['op'] : '';
+  const n = (key: string, required = true): number | undefined => {
+    const v = o[key];
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+    if (required) throw new Error(`"${op}" needs a number "${key}".`);
+    return undefined;
+  };
+  const s = (key: string, required = true): string | undefined => {
+    const v = o[key];
+    if (typeof v === 'string' && v.trim()) return v.trim();
+    if (required) throw new Error(`"${op}" needs "${key}".`);
+    return undefined;
+  };
+  const with_ = <T extends object>(base: T, extra: Record<string, unknown>): T => {
+    for (const [k, v] of Object.entries(extra)) if (v !== undefined) (base as Record<string, unknown>)[k] = v;
+    return base;
+  };
+  switch (op) {
+    case 'delete_range':
+      return with_(
+        { op, from: n('from')!, to: n('to')! },
+        { ripple: typeof o['ripple'] === 'boolean' ? o['ripple'] : undefined },
+      );
+    case 'split':
+      return with_(
+        { op, at: n('at')! },
+        {
+          rows: Array.isArray(o['rows'])
+            ? o['rows'].filter((r): r is string => typeof r === 'string')
+            : undefined,
+        },
+      );
+    case 'trim_clip':
+      return with_({ op, clip: s('clip')! }, { start: n('start', false), end: n('end', false) });
+    case 'move_clip':
+      return with_({ op, clip: s('clip')!, start: n('start')! }, { row: s('row', false) });
+    case 'delete_clip':
+      return { op, clip: s('clip')! };
+    case 'set_clip': {
+      const layout = s('layout', false);
+      if (layout && !['full', 'corner', 'side_by_side'].includes(layout))
+        throw new Error('"layout" must be "full", "corner" or "side_by_side".');
+      return with_(
+        { op, clip: s('clip')! },
+        { layout, x: n('x', false), y: n('y', false), scale: n('scale', false), volume: n('volume', false) },
+      );
+    }
+    case 'add_clip':
+      return with_({ op, file: s('file')!, start: n('start')! }, { row: s('row', false) });
+    case 'add_row': {
+      const kind = s('kind')!;
+      if (kind !== 'video' && kind !== 'sound' && kind !== 'text')
+        throw new Error('"kind" must be video, sound or text.');
+      return with_({ op, kind }, { name: s('name', false) });
+    }
+    case 'set_row':
+      if (typeof o['hidden'] !== 'boolean') throw new Error('"set_row" needs "hidden": true or false.');
+      return { op, row: s('row')!, hidden: o['hidden'] };
+    case 'set_shape': {
+      const shape = s('shape')!;
+      if (shape !== '16:9' && shape !== '9:16' && shape !== '1:1')
+        throw new Error('"shape" must be 16:9, 9:16 or 1:1.');
+      return { op, shape };
+    }
+    default:
+      if (NOT_YET[op]) throw new UnsupportedEdit(`DeskCut can't do ${NOT_YET[op]} yet.`);
+      throw new UnsupportedEdit(
+        `DeskCut has no edit called "${op}". Edits it has: ${SUPPORTED_OPS.join(', ')}.`,
+      );
+  }
+}
+
+/* Turning edits into commands */
+
+function rowRef(version: Version, ref: string): Row {
+  const lower = ref.toLowerCase();
+  const row = version.rows.find((r) => r.id === ref || r.name.toLowerCase() === lower);
+  if (!row)
+    throw new CommandError(`No row "${ref}". Rows: ${version.rows.map((r) => `"${r.name}"`).join(', ')}.`);
+  return row;
+}
+
+function clipRef(version: Version, id: string): ReturnType<typeof findClip> & object {
+  const found = findClip(version, id);
+  if (!found) throw new CommandError(`No clip "${id}" (clip ids come from get_timeline).`);
+  return found;
+}
+
+function fileRef(project: Project, ref: string): string {
+  const lower = ref.toLowerCase();
+  const item = project.media.find((m) => m.id === ref || (m.name ?? '').toLowerCase() === lower);
+  if (!item) throw new CommandError(`No imported file "${ref}".`);
+  return item.id;
+}
+
+/** The commands for one edit, checked against the version as it is at that moment. */
+export function opToCommands(project: Project, version: Version, op: EditOp): Command[] {
+  const length = versionDuration(version);
+  const inside = (t: number, label: string): void => {
+    if (t < 0 || t > length + 1e-6)
+      throw new CommandError(`${label} ${t.toFixed(2)} s is outside the video (0–${length.toFixed(2)} s).`);
+  };
+  switch (op.op) {
+    case 'delete_range':
+      inside(op.from, 'Start');
+      inside(op.to, 'End');
+      if (op.to <= op.from) throw new CommandError('"to" must come after "from".');
+      return [new RippleDelete(op.from, op.to, op.ripple ?? true)];
+    case 'split': {
+      inside(op.at, 'Split point');
+      const rows = op.rows?.length
+        ? op.rows.map((r) => rowRef(version, r))
+        : version.rows.filter((r) => !r.locked);
+      const ids = rows.map((r) => clipAt(r, op.at)?.id).filter((id): id is string => Boolean(id));
+      if (ids.length === 0) throw new CommandError(`Nothing to split at ${formatTime(op.at)}.`);
+      return [new SplitClips(ids, op.at)];
+    }
+    case 'trim_clip': {
+      clipRef(version, op.clip);
+      const commands: Command[] = [];
+      if (op.start !== undefined) commands.push(new TrimClip(op.clip, 'start', op.start));
+      if (op.end !== undefined) commands.push(new TrimClip(op.clip, 'end', op.end));
+      if (commands.length === 0) throw new CommandError('"trim_clip" needs "start" and/or "end".');
+      return commands;
+    }
+    case 'move_clip': {
+      const found = clipRef(version, op.clip);
+      const row = op.row ? rowRef(version, op.row) : found.row;
+      return [new MoveClip(op.clip, row.id, Math.max(0, op.start))];
+    }
+    case 'delete_clip':
+      clipRef(version, op.clip);
+      return [new DeleteClips([op.clip])];
+    case 'set_clip': {
+      const found = clipRef(version, op.clip);
+      const commands: Command[] = [];
+      const t = transformOf(found.clip);
+      const preset =
+        op.layout === 'full'
+          ? DEFAULT_TRANSFORM
+          : op.layout === 'corner'
+            ? CORNER_TRANSFORM
+            : op.layout === 'side_by_side'
+              ? { x: 0.75, y: 0.5, scale: 0.5 }
+              : t;
+      const next = { x: op.x ?? preset.x, y: op.y ?? preset.y, scale: op.scale ?? preset.scale };
+      if (op.layout || op.x !== undefined || op.y !== undefined || op.scale !== undefined) {
+        if (found.row.kind !== 'video') throw new CommandError('Position and size only apply to video rows.');
+        commands.push(new SetClipTransform(op.clip, next));
+      }
+      if (op.volume !== undefined) commands.push(new SetClipVolume(op.clip, op.volume));
+      if (commands.length === 0) throw new CommandError('"set_clip" needs a layout, x, y, scale or volume.');
+      return commands;
+    }
+    case 'add_clip': {
+      const mediaId = fileRef(project, op.file);
+      const item = project.media.find((m) => m.id === mediaId)!;
+      const row = op.row
+        ? rowRef(version, op.row)
+        : version.rows.find((r) => r.kind === rowKindFor(item.kind) && !r.locked);
+      if (!row) throw new CommandError(`No unlocked ${rowKindFor(item.kind)} row to put "${item.name}" on.`);
+      return [new AddClip(row.id, mediaId, Math.max(0, op.start))];
+    }
+    case 'add_row':
+      return [new AddRow(op.kind, op.name)];
+    case 'set_row':
+      return [new SetRowFlag(rowRef(version, op.row).id, 'hidden', op.hidden)];
+    case 'set_shape':
+      return [new SetAspect(op.shape)];
+  }
+}
+
+/**
+ * Applies changes to a version. Times refer to the version as it is now, so every other edit
+ * runs first and the cuts (delete_range) last, latest first, so earlier times don't move.
+ */
+export function applyChanges(
+  project: Project,
+  version: Version,
+  changes: readonly ProposedChange[],
+): Version {
+  const ops = changes.flatMap((c) => c.ops);
+  const others = ops.filter((o) => o.op !== 'delete_range');
+  const cuts = ops
+    .filter((o): o is Extract<EditOp, { op: 'delete_range' }> => o.op === 'delete_range')
+    .sort((a, b) => b.from - a.from);
+  const context = { media: project.media };
+  let next = version;
+  for (const op of [...others, ...cuts]) {
+    for (const command of opToCommands(project, next, op)) next = command.apply(next, context);
+  }
+  return next;
+}
+
+/** The selected changes as one undoable editor command. Checked again when it runs. */
+export class ApplyChanges implements Command {
+  constructor(
+    readonly label: string,
+    private readonly project: Project,
+    private readonly changes: readonly ProposedChange[],
+  ) {}
+
+  apply(version: Version, context: CommandContext): Version {
+    return applyChanges({ ...this.project, media: [...context.media] }, version, this.changes);
+  }
+}
+
+export interface Checked {
+  accepted: ProposedChange[];
+  rejected: UnsupportedRequest[];
+}
+
+/** Tries every change on its own; keeps the ones that work and says why the others don't. */
+export function checkChanges(
+  project: Project,
+  version: Version,
+  changes: readonly ProposedChange[],
+): Checked {
+  const out: Checked = { accepted: [], rejected: [] };
+  for (const change of changes) {
+    try {
+      const before = versionDuration(version);
+      const after = versionDuration(applyChanges(project, version, [change]));
+      const detail =
+        change.detail ??
+        (Math.abs(after - before) >= 0.5
+          ? `${after < before ? '−' : '+'}${formatTime(Math.abs(after - before))}`
+          : undefined);
+      out.accepted.push({ ...change, ...(detail ? { detail } : {}) });
+    } catch (error) {
+      out.rejected.push({
+        title: change.title,
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+  return out;
+}
+
+/** Stretches the selected changes would remove (for the hatched preview), on the current timeline. */
+export function removedRanges(changes: readonly ProposedChange[]): Array<{ from: number; to: number }> {
+  return changes
+    .flatMap((c) => c.ops)
+    .filter((o): o is Extract<EditOp, { op: 'delete_range' }> => o.op === 'delete_range')
+    .map((o) => ({ from: Math.min(o.from, o.to), to: Math.max(o.from, o.to) }))
+    .sort((a, b) => a.from - b.from);
+}

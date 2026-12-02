@@ -297,3 +297,36 @@
   outline: 1px dashed var(--dc-color-red);
   outline-offset: 1px;
 }
+
+/* Reviewing AI edits: what would be removed */
+.dc-tl__removed {
+  position: absolute;
+  top: 19px;
+  bottom: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  border: 1px dashed #6b6b76;
+  border-radius: 5px;
+  background: repeating-linear-gradient(135deg, rgb(44 44 51 / 0.92) 0 5px, rgb(23 23 27 / 0.92) 5px 10px);
+  pointer-events: none;
+}
+
+.dc-tl__legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--dc-text-sm);
+  color: var(--dc-color-text-muted);
+}
+
+.dc-tl__legend[hidden] {
+  display: none;
+}
+
+.dc-tl__legend-swatch {
+  width: 14px;
+  height: 8px;
+  border-radius: 2px;
+  border: 1px dashed #6b6b76;
+  background: repeating-linear-gradient(135deg, #2c2c33 0 3px, #17171b 3px 6px);
+}

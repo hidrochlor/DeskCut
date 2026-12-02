@@ -17,6 +17,8 @@ import { icon } from '../core/icons';
 import { shallowEqual } from '../core/Store';
 import type { AppContext } from '../state/AppContext';
 import type { AppState } from '../state/AppState';
+import { removedRanges } from '@shared/ai/edits';
+import { REVIEW_PANEL_ID } from '../state/actions';
 import { MEDIA_DRAG_TYPE } from './dragTypes';
 import { drawPeaks, WaveformCache } from './waveforms';
 import './TimelineView.css';
@@ -62,6 +64,12 @@ export class TimelineView extends Component {
   private lanes!: HTMLElement;
   private playhead!: HTMLElement;
   private drag: Drag | null = null;
+  private readonly legend = h(
+    'span',
+    { class: 'dc-tl__legend', attrs: { hidden: true } },
+    h('span', { class: 'dc-tl__legend-swatch' }),
+    'Would be removed',
+  );
   private lastDuration = 0;
   private readonly waveforms: WaveformCache;
 
@@ -103,6 +111,7 @@ export class TimelineView extends Component {
         { class: 'dc-tl__header' },
         h('span', { class: 'dc-label' }, 'Timeline'),
         h('div', { class: 'dc-tl__spacer' }),
+        this.legend,
         h('span', { class: 'dc-label dc-tl__hint' }, 'Ctrl + scroll to zoom'),
         fit,
       ),
@@ -129,6 +138,9 @@ export class TimelineView extends Component {
           s.editor.zoom,
           s.editor.selectedClipIds,
           s.session.missing,
+          s.ui.openPanel,
+          s.review,
+          s.project.proposals,
         ],
         () => this.draw(this.ctx.store.get()),
         shallowEqual,
@@ -191,7 +203,28 @@ export class TimelineView extends Component {
       }
       this.lanes.append(lane);
     }
+    this.drawRemoved(state, zoom);
     this.movePlayhead(state.editor.playheadSec);
+  }
+
+  /** While reviewing AI edits: the stretches they would remove, hatched over every row. */
+  private drawRemoved(state: Readonly<AppState>, zoom: number): void {
+    for (const el of Array.from(this.content.querySelectorAll('.dc-tl__removed'))) el.remove();
+    const reviewing =
+      state.ui.openPanel === REVIEW_PANEL_ID &&
+      state.review.original === null &&
+      this.ctx.review.proposal(state)?.status === 'pending';
+    const ranges = reviewing ? removedRanges(this.ctx.review.selectedChanges(state)) : [];
+    this.legend.hidden = ranges.length === 0;
+    for (const r of ranges) {
+      this.content.append(
+        h('div', {
+          class: 'dc-tl__removed',
+          style: { left: `${r.from * zoom}px`, width: `${Math.max(2, (r.to - r.from) * zoom)}px` },
+          attrs: { title: `Would be removed: ${formatTime(r.from)}–${formatTime(r.to)}` },
+        }),
+      );
+    }
   }
 
   private drawRuler(seconds: number, zoom: number): void {

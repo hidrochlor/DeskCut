@@ -155,23 +155,31 @@ export class ProjectSession {
   }
 
   private onProjectChanged(project: Project): void {
-    const { session } = this.store.get();
-    if (!session.folder || project === this.saved) return;
+    const { session, review } = this.store.get();
+    if (!session.folder || project === this.saved || review.original) return;
     if (session.save !== 'saving') this.actions.setSaveState('unsaved');
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.saveNow(), this.autosaveMs);
   }
 
   private async write(): Promise<boolean> {
-    const { session, project } = this.store.get();
+    const { session, review } = this.store.get();
     if (!session.folder || !this.api?.project) return false;
+    // Never save a preview: it isn't part of the project until it's applied.
+    const original = review.original;
+    const project = original
+      ? {
+          ...this.store.get().project,
+          versions: this.store.get().project.versions.map((v) => (v.id === original.id ? original : v)),
+        }
+      : this.store.get().project;
     if (project === this.saved) return true;
     this.actions.setSaveState('saving');
     try {
       await this.api.project.save(session.folder, project);
-      this.saved = project;
+      this.saved = original ? this.saved : project;
       // Something may have changed while the write was running; that schedules another one.
-      this.actions.setSaveState(this.store.get().project === project ? 'saved' : 'unsaved');
+      this.actions.setSaveState(original || this.store.get().project === project ? 'saved' : 'unsaved');
       return true;
     } catch (error) {
       this.actions.setSaveState('failed', messageOf(error));

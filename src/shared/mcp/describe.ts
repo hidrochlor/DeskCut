@@ -74,6 +74,12 @@ export function describeProject(project: Project, missing: readonly string[] = [
       ...(missing.includes(m.id) ? { missing: true } : {}),
     })),
     aiMay: { ...DEFAULT_AI_PERMISSIONS, ...project.ai },
+    proposals: (project.proposals ?? []).slice(-5).map((p) => ({
+      id: p.id,
+      summary: p.summary,
+      status: p.status === 'pending' ? 'waiting for the user' : p.status,
+      changes: p.changes.length,
+    })),
   };
 }
 

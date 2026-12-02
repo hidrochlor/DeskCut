@@ -28,7 +28,13 @@ function run(project: Project, ...commands: Command[]): Project {
 
 function tools(snapshot: AiSnapshot, ffmpeg = 'ffmpeg') {
   const log: string[] = [];
-  const t = new AiTools({ ffmpeg, tempDir: tmpdir(), snapshot: () => snapshot, log: (x) => log.push(x) });
+  const t = new AiTools({
+    ffmpeg,
+    tempDir: tmpdir(),
+    snapshot: () => snapshot,
+    log: (x) => log.push(x),
+    propose: () => undefined,
+  });
   return { t, log };
 }
 
@@ -219,4 +225,96 @@ describe.skipIf(!ffmpegWorks)('with real FFmpeg', () => {
     expect(changes.some((c) => Math.abs(c.at - 2) < 0.1)).toBe(true);
     expect(log).toEqual(['Looked at 2 frames', expect.stringMatching(/^Looked for scene changes/)]);
   }, 60_000);
+});
+
+describe('proposing edits', () => {
+  const p0 = projectWithMedia();
+  const v = activeVersion(p0);
+  const project = run(
+    p0,
+    new AddClip(rowId(v, 'Video 1'), 'm-video', 0),
+    new AddClip(rowId(v, 'Sound 1'), 'm-song', 0),
+  );
+
+  it('checks the changes, hands the proposal to the app and tells the AI what happened', async () => {
+    const proposals: unknown[] = [];
+    const t = new AiTools({
+      ffmpeg: 'ffmpeg',
+      tempDir: tmpdir(),
+      snapshot: () => ({ project, folder: null, missing: [] }),
+      log: () => undefined,
+      propose: (p) => proposals.push(p),
+    });
+    const out = json(
+      await t.call(
+        'propose_edits',
+        {
+          summary: 'Tighter cut',
+          request: 'cut the slow parts and fade in left at 0:04',
+          changes: [
+            {
+              title: 'Remove 2 slow stretches',
+              ops: [
+                { op: 'delete_range', from: 1, to: 2 },
+                { op: 'delete_range', from: 20, to: 24 },
+              ],
+            },
+            { title: 'Fade in left', requested: 'fade in left', ops: [{ op: 'add_transition', at: 4 }] },
+            { title: 'Bad', ops: [{ op: 'move_clip', clip: 'x', start: 1 }] },
+          ],
+        },
+        'Some AI app',
+      ),
+    );
+    expect(out).toMatchObject({
+      status: 'waiting for the user to review in DeskCut',
+      accepted: [{ title: 'Remove 2 slow stretches', detail: '−0:05' }],
+      rejected: [{ title: 'Bad' }],
+      notSupportedYet: [{ title: 'Fade in left', reason: "DeskCut can't do transitions yet." }],
+      length: { before: '0:30', after: '0:25' },
+    });
+    expect(proposals).toEqual([
+      expect.objectContaining({
+        summary: 'Tighter cut',
+        client: 'Some AI app',
+        status: 'pending',
+        request: 'cut the slow parts and fade in left at 0:04',
+      }),
+    ]);
+  });
+
+  it('updates a waiting proposal, and refuses one already applied', async () => {
+    const pending = {
+      id: 'prop_1',
+      versionId: v.id,
+      summary: 'Cut',
+      createdAt: '',
+      changes: [],
+      unsupported: [],
+      status: 'pending' as const,
+    };
+    const sent: Array<{ id: string; changes: unknown[] }> = [];
+    const make = (status: 'pending' | 'applied') =>
+      new AiTools({
+        ffmpeg: 'ffmpeg',
+        tempDir: tmpdir(),
+        snapshot: () => ({
+          project: { ...project, proposals: [{ ...pending, status }] },
+          folder: null,
+          missing: [],
+        }),
+        log: () => undefined,
+        propose: (p) => sent.push(p),
+      });
+    await make('pending').call('update_proposal', {
+      id: 'prop_1',
+      changes: [{ title: 'Keep only one cut', ops: [{ op: 'delete_range', from: 1, to: 2 }] }],
+    });
+    expect(sent[0]).toMatchObject({ id: 'prop_1', changes: [{ title: 'Keep only one cut' }] });
+    const refused = await make('applied').call('update_proposal', { id: 'prop_1', changes: [] });
+    expect(refused).toMatchObject({
+      isError: true,
+      content: [{ text: expect.stringMatching(/already applied/) }],
+    });
+  });
 });

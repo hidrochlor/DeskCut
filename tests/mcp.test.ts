@@ -204,6 +204,7 @@ describe.skipIf(!existsSync(BUILT))('the built MCP program, end to end', () => {
       tempDir: dir,
       snapshot: () => ({ project, folder: dir, missing: [] }),
       log: () => undefined,
+      propose: () => undefined,
     });
     const bridge = new BridgeServer(
       () => key,

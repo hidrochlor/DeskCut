@@ -157,3 +157,14 @@
 .dc-ai__copy:hover {
   color: var(--dc-color-text);
 }
+
+.dc-ai__review {
+  margin-top: 6px;
+  height: 36px;
+  border-radius: var(--dc-radius-md);
+  border: 1px solid var(--dc-color-accent);
+  background: var(--dc-color-accent-soft);
+  color: var(--dc-color-text);
+  font-size: var(--dc-text-md);
+  font-weight: 500;
+}

@@ -184,3 +184,56 @@
 .dc-playback__total {
   color: var(--dc-color-text-muted);
 }
+
+/* Reviewing AI edits (screen 6) */
+.dc-reviewbar {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: var(--dc-space-3);
+  padding: 6px 6px 6px 14px;
+  border-radius: var(--dc-radius-xl);
+  border: 1px solid var(--dc-color-accent);
+  background: var(--dc-color-panel);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+  color: var(--dc-color-accent-text);
+  white-space: nowrap;
+}
+
+.dc-reviewbar[hidden] {
+  display: none;
+}
+
+.dc-reviewbar__text {
+  font-size: var(--dc-text-base);
+  color: var(--dc-color-text);
+}
+
+.dc-reviewbar__muted {
+  color: var(--dc-color-text-muted);
+}
+
+.dc-reviewbar__btn,
+.dc-reviewbar__apply {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--dc-radius-md);
+  font-size: var(--dc-text-md);
+}
+
+.dc-reviewbar__btn {
+  border: 1px solid var(--dc-color-border);
+  background: var(--dc-color-panel-2);
+  color: var(--dc-color-text);
+}
+
+.dc-reviewbar__apply {
+  border: none;
+  background: var(--dc-color-accent);
+  color: var(--dc-color-on-accent);
+  font-weight: 600;
+}

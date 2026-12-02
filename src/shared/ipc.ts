@@ -10,6 +10,7 @@
  */
 import type { PrepareJob } from './types/media';
 import type { AspectRatio, MediaItem, Project, ProjectType } from './types/project';
+import type { Proposal } from './types/proposals';
 
 export const API_VERSION = 5;
 
@@ -139,7 +140,9 @@ export type AiLinkStatus = 'disconnected' | 'waiting' | 'connected';
 
 export type AiEvent =
   | { type: 'status'; status: AiLinkStatus; client: string | null }
-  | { type: 'activity'; at: string; text: string };
+  | { type: 'activity'; at: string; text: string }
+  /** A new or updated proposal from the AI, for Review. */
+  | { type: 'proposal'; proposal: Proposal };
 
 /** What the app shares with the AI side in main: the open project and session details. */
 export interface AiSnapshot {

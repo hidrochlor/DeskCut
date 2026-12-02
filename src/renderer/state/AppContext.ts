@@ -10,6 +10,7 @@ import { ProjectSession, type ProjectSessionOptions } from '../services/ProjectS
 import { Actions } from './actions';
 import { createInitialState, type AppState } from './AppState';
 import { EditOps } from './EditOps';
+import { ReviewOps } from './ReviewOps';
 
 /** Everything a component needs, passed in instead of imported, so components stay testable. */
 export interface AppContext {
@@ -22,6 +23,7 @@ export interface AppContext {
   session: ProjectSession;
   exporter: ExportBridge;
   ai: AiBridge;
+  review: ReviewOps;
 }
 
 export interface AppContextOptions {
@@ -39,6 +41,7 @@ export function createAppContext(options: AppContextOptions = {}): AppContext {
   const actions = new Actions(store);
   const panels = new PanelRegistry();
   registerPanels(panels);
+  const review = new ReviewOps(store, actions);
   return {
     store,
     actions,
@@ -48,6 +51,7 @@ export function createAppContext(options: AppContextOptions = {}): AppContext {
     media: new MediaBridge(store, actions, options.api),
     session: new ProjectSession(store, actions, options.api, options.session),
     exporter: new ExportBridge(actions, options.api),
-    ai: new AiBridge(store, actions, options.api),
+    ai: new AiBridge(store, actions, options.api, review),
+    review,
   };
 }

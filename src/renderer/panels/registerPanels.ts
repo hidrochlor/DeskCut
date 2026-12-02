@@ -1,4 +1,4 @@
-import { AI_PANEL_ID, CLIP_PANEL_ID } from '../state/actions';
+import { AI_PANEL_ID, CLIP_PANEL_ID, REVIEW_PANEL_ID } from '../state/actions';
 import { AiPanel } from './bodies/AiPanel';
 import { ClipPanel } from './bodies/ClipPanel';
 import { ConnectPanel } from './bodies/ConnectPanel';
@@ -6,6 +6,7 @@ import { ExportPanel } from './bodies/ExportPanel';
 import { LayersPanel } from './bodies/LayersPanel';
 import { MediaPanel, mediaHeaderActions } from './bodies/MediaPanel';
 import { PlaceholderBody } from './bodies/PlaceholderBody';
+import { ReviewPanel } from './bodies/ReviewPanel';
 import { SettingsPanel } from './bodies/SettingsPanel';
 import type { PanelRegistry } from './PanelRegistry';
 
@@ -67,6 +68,14 @@ export function registerPanels(registry: PanelRegistry): void {
     placement: 'side',
     divider: false,
     createBody: (ctx) => new AiPanel(ctx),
+  });
+  registry.register({
+    id: REVIEW_PANEL_ID,
+    title: 'Review',
+    tone: 'accent',
+    placement: 'side',
+    divider: false,
+    createBody: (ctx) => new ReviewPanel(ctx),
   });
   registry.register({
     id: 'style',

@@ -87,11 +87,15 @@ Each phase ends with something you can open and use. Don't start the next phase 
 
 **Changed from the design:** one key per PC instead of one per project. A per-project key would mean editing the AI app's settings for every new project. The key still only reaches the project that's open, and the switches are per project.
 
-### P5 — Proposals & Review
+### P5 — Proposals & Review ✅
 
-- `propose_edits` tool; shared validator; Review panel (screen 6) with per-edit checkboxes.
-- "≈ closest match" when the AI translates a request; honest "not supported" + Requested-features log.
-- Apply as one undoable bundle, or "As new version".
+- `propose_edits` / `update_proposal` tools. Edits are a small JSON language (`delete_range`, `split`, `trim_clip`, `move_clip`, `delete_clip`, `set_clip`, `add_clip`, `add_row`, `set_row`, `set_shape`) in `shared/ai/edits.ts`, turned into ordinary commands; all times refer to the timeline as the AI saw it (cuts run last, latest first).
+- Shared checker: every change is tried on its own; rejected ones go back to the AI with a reason it can act on ("No clip … (clip ids come from get_timeline)", "… is locked").
+- New `RippleDelete` command: removes a stretch from every row and closes the gap, so picture and sound stay in step.
+- Review panel (screen 6): you asked, one checkbox per change, "≈ closest match · not built in", "Not built in yet" list, new length, Apply selected / As new version / Discard; changes that no longer fit after your own edits are flagged.
+- Hatched "Would be removed" stretches on the timeline; bar over the frame with Play preview (shows the result, blocks other edits, never saved) and Apply.
+- One undo step per apply (`AI: <summary>`); "As new version" is undoable too. "Apply edits without asking me" works.
+- Requests DeskCut can't do are kept in the project as `requestedFeatures`.
 
 **Done when:** "cut the slow parts" in your AI app ends in a hatched preview you can apply or discard.
 

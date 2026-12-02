@@ -6,6 +6,7 @@ import { cx, h } from '../core/dom';
 import { icon, type IconName } from '../core/icons';
 import { shallowEqual } from '../core/Store';
 import { PreviewEngine } from '../preview/PreviewEngine';
+import { ReviewBar } from './ReviewBar';
 import type { AppContext } from '../state/AppContext';
 import { anchorOf } from './anchor';
 import './Canvas.css';
@@ -137,6 +138,7 @@ export class Canvas extends Component {
       ),
     );
     if (this.frameEl) this.child(new PreviewEngine(this.ctx), this.frameEl);
+    this.child(new ReviewBar(this.ctx), this.el);
   }
 
   private showEmpty(count: number, end: number): void {

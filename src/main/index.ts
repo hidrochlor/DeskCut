@@ -128,6 +128,7 @@ void app.whenReady().then(() => {
     tempDir: tmpdir(),
     snapshot: () => snapshot,
     log: (text) => link.log(text),
+    propose: (proposal) => broadcastAiEvent({ type: 'proposal', proposal }),
   });
   const bridgeFile = join(userData, 'bridge.json');
   const bridge = new BridgeServer(
@@ -138,7 +139,11 @@ void app.whenReady().then(() => {
         case 'hello':
           return { ok: true };
         case 'call_tool':
-          return tools.call(String(params['name']), (params['arguments'] ?? {}) as Record<string, unknown>);
+          return tools.call(
+            String(params['name']),
+            (params['arguments'] ?? {}) as Record<string, unknown>,
+            typeof params['client'] === 'string' ? params['client'] : null,
+          );
         case 'read_resource':
           return tools.read(String(params['uri']));
         default:

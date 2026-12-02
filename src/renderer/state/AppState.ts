@@ -2,7 +2,7 @@ import { emptyHistory, type HistoryState } from '@shared/commands/history';
 import type { AppInfo, AppSettings, RecentProject } from '@shared/ipc';
 import type { MediaJobs } from '@shared/media/mediaStatus';
 import { createProject } from '@shared/project/createProject';
-import type { Project } from '@shared/types/project';
+import type { Project, Version } from '@shared/types/project';
 
 /** Ids come from the panel registry (src/renderer/panels/registerPanels.ts). */
 export type PanelId = string;
@@ -100,6 +100,15 @@ export interface ExportState {
   hardware: string | null;
 }
 
+/** Reviewing an AI proposal (screen 6). */
+export interface ReviewState {
+  proposalId: string | null;
+  /** Change ids ticked in Review. */
+  selected: string[];
+  /** While "Play preview" is on, the edited version is shown in place of this original. */
+  original: Version | null;
+}
+
 export interface AppState {
   ui: UiState;
   ai: AiState;
@@ -108,6 +117,7 @@ export interface AppState {
   history: HistoryState;
   session: SessionState;
   exporting: ExportState;
+  review: ReviewState;
   media: MediaState;
   settings: AppSettings | null;
   appInfo: AppInfo | null;
@@ -129,6 +139,7 @@ export function createInitialState(): AppState {
       recent: [],
       pending: [],
     },
+    review: { proposalId: null, selected: [], original: null },
     exporting: { status: 'idle', progress: 0, etaSec: null, output: null, error: null, hardware: null },
     media: { available: false, jobs: {}, skipped: [] },
     settings: null,

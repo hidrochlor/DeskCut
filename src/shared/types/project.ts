@@ -8,6 +8,7 @@
  */
 
 import type { MediaInfo } from './media';
+import type { Proposal, RequestedFeature } from './proposals';
 
 export const PROJECT_SCHEMA_VERSION = 1;
 
@@ -137,4 +138,8 @@ export interface Project {
   activeVersionId: string;
   /** Added in P4. Missing means the defaults. */
   ai?: AiPermissions;
+  /** Added in P5: edits suggested by an AI app (recent ones only). */
+  proposals?: Proposal[];
+  /** Added in P5: things asked for that DeskCut can't do yet. */
+  requestedFeatures?: RequestedFeature[];
 }

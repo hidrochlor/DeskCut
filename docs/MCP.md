@@ -40,14 +40,15 @@ Read (P4, built):
 - `get_scene_changes(version?, from?, to?, sensitivity?)` → times where the picture changes a lot (FFmpeg scene score)
 - `get_frames(version?, times[] | from+to+every)` → up to 12 JPEG stills, rendered with the export code
 
-Propose (P5):
+Propose (P5, built):
 
-- `propose_edits(version, summary, edits[])` → creates a proposal for Review; returns its id and any rejected edits with reasons
-- `update_proposal(id, edits[])` → when the user says "keep the 3rd slow part"
+- `propose_edits(version?, summary, request?, changes[])` → creates a proposal for Review; returns its id, accepted changes, rejected ones with reasons, things not supported yet, and the length before/after
+- `update_proposal(id, summary?, changes[])` → replaces the changes of a waiting proposal ("keep the 3rd slow part")
 
-Each edit in `edits[]` is one Command in JSON, e.g.
-`{ "op": "delete_range", "row": "v1", "from": 92.4, "to": 128.0 }`
-`{ "op": "add_transition", "at": 294.0, "type": "smooth", "direction": "left", "duration": 0.6, "requested": "fade in left" }`
+Each change is one checkbox: `{ "title": "Remove 4 slow stretches", "requested"?: "…", "ops": [ … ] }`. Ops:
+`{ "op": "delete_range", "from": 92.4, "to": 128.0 }` (every row, closes the gap),
+`{ "op": "set_clip", "clip": "clip_…", "layout": "corner" }`, `split`, `trim_clip`, `move_clip`, `delete_clip`, `add_clip`, `add_row`, `set_row`, `set_shape`.
+Transitions, text, captions, speed and effects come back as "not supported yet" (logged in `requestedFeatures`).
 
 Style (P6):
 

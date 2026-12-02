@@ -92,6 +92,7 @@ export class AiPanel extends Component {
                   h('span', {}, a.text),
                 ),
               )),
+        this.reviewButton(state),
       ),
       h(
         'div',
@@ -118,6 +119,22 @@ export class AiPanel extends Component {
           ),
         ),
       ),
+    );
+  }
+
+  /** "Review 4 proposed edits →" while a proposal waits. */
+  private reviewButton(state: Readonly<AppState>): HTMLElement | null {
+    const pending = this.ctx.review.pending(state);
+    if (!pending) return null;
+    const n = pending.changes.length;
+    return h(
+      'button',
+      {
+        class: 'dc-ai__review',
+        attrs: { type: 'button' },
+        on: { click: () => this.ctx.review.open(pending.id) },
+      },
+      `Review ${n} proposed edit${n === 1 ? '' : 's'} →`,
     );
   }
 
