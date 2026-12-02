@@ -3,7 +3,8 @@ import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import { IpcChannel } from '@shared/ipc';
 import { FfmpegLocator } from './ffmpeg/FfmpegLocator';
 import { FolderWatcher } from './folders/FolderWatcher';
-import { applyWatchFolder, broadcastMediaEvent, registerIpc } from './ipc/registerIpc';
+import { ExportService } from './export/ExportService';
+import { applyWatchFolder, broadcastExportEvent, broadcastMediaEvent, registerIpc } from './ipc/registerIpc';
 import { JobQueue } from './jobs/JobQueue';
 import { MediaCache } from './media/MediaCache';
 import { MediaService } from './media/MediaService';
@@ -93,8 +94,9 @@ void app.whenReady().then(() => {
   const settings = new SettingsStore(join(userData, 'settings.json'), {
     projectsFolder: join(app.getPath('videos'), 'DeskCut'),
   });
+  const ffmpeg = new FfmpegLocator().locate();
   const media = new MediaService({
-    ffmpeg: new FfmpegLocator().locate(),
+    ffmpeg,
     cache,
     queue: new JobQueue(1),
     emit: broadcastMediaEvent,
@@ -109,7 +111,8 @@ void app.whenReady().then(() => {
   });
 
   handleMediaProtocol(access);
-  registerIpc({ media, settings, watcher, projects });
+  const exporter = new ExportService({ ffmpeg, emit: broadcastExportEvent });
+  registerIpc({ media, settings, watcher, projects, exporter });
   applyWatchFolder(watcher, settings.get());
 
   createMainWindow();
@@ -119,6 +122,7 @@ void app.whenReady().then(() => {
   app.on('before-quit', () => {
     watcher.stop();
     media.cancelAll();
+    exporter.cancel();
   });
 });
 

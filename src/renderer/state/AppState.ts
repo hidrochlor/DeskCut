@@ -84,6 +84,20 @@ export interface SessionState {
   pending: string[];
 }
 
+export type ExportStatus = 'idle' | 'running' | 'done' | 'failed' | 'cancelled';
+
+/** The current (or last) export. */
+export interface ExportState {
+  status: ExportStatus;
+  /** 0..1 */
+  progress: number;
+  etaSec: number | null;
+  output: string | null;
+  error: string | null;
+  /** Hardware encoder found on this computer (e.g. "Intel Quick Sync"); null = none or not checked yet. */
+  hardware: string | null;
+}
+
 export interface AppState {
   ui: UiState;
   ai: AiState;
@@ -91,6 +105,7 @@ export interface AppState {
   editor: EditorState;
   history: HistoryState;
   session: SessionState;
+  exporting: ExportState;
   media: MediaState;
   settings: AppSettings | null;
   appInfo: AppInfo | null;
@@ -112,6 +127,7 @@ export function createInitialState(): AppState {
       recent: [],
       pending: [],
     },
+    exporting: { status: 'idle', progress: 0, etaSec: null, output: null, error: null, hardware: null },
     media: { available: false, jobs: {}, skipped: [] },
     settings: null,
     appInfo: null,

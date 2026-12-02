@@ -21,6 +21,7 @@ const ctx = createAppContext({ debug: import.meta.env.DEV, ...(api ? { api } : {
 ctx.media.start();
 ctx.playback.start();
 ctx.session.start();
+ctx.exporter.start();
 startShortcuts(ctx);
 new Shell(ctx).mount(root);
 void ctx.session.showStartScreen();

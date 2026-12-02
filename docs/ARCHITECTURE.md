@@ -54,7 +54,8 @@ deskcut/
       projects/              ProjectService (create/open/save), projectFiles (safe names, atomic writes, moved files)
       protocol/              deskcut-media:// serves only imported and generated files to the UI
       ipc/registerIpc.ts     every request the UI can make, inputs checked
-      ExportService.ts, FilterGraphBuilder.ts, BridgeServer.ts, ProposalService.ts   (later phases)
+      export/                ExportService (runs FFmpeg, progress, cancel, Quick Sync check), exportPlan (edit list → FFmpeg command)
+      BridgeServer.ts, ProposalService.ts   (later phases)
     preload/
       index.ts               the only bridge between UI and main (versioned API)
     renderer/
@@ -134,6 +135,10 @@ Opening a project calls `MediaService.useProject`: it forgets the previous proje
 ## Playback
 
 `Playback` is the only clock. While playing it moves `editor.playheadSec` every animation frame. `PreviewEngine` reads the playhead, asks `frameAt` what should be visible and audible, and makes each video/audio element match: while playing it only corrects drift over 0.25 s; while paused it seeks exactly. Clips starting within 1.5 s are loaded ahead (hidden) so cuts don't flash black.
+
+## Export
+
+The renderer sends the whole project plus the chosen version, shape, quality and output path (`export.start`). Main checks the project with `loadProject`, accepts only output paths it suggested (`export.defaultOutput`) or the user picked (`export.pickOutput`), and builds one FFmpeg command with `buildExportPlan`. Each clip is its own input (`-ss`/`-t` on the original), so only the used parts are read. Picture placement uses `pictureBox`, the same function the preview uses. Progress comes from `-progress pipe:1`; events go to every window as `export:event`.
 
 ## Preview vs export
 

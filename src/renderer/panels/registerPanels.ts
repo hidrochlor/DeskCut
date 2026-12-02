@@ -1,5 +1,6 @@
 import { AI_PANEL_ID, CLIP_PANEL_ID } from '../state/actions';
 import { ClipPanel } from './bodies/ClipPanel';
+import { ExportPanel } from './bodies/ExportPanel';
 import { LayersPanel } from './bodies/LayersPanel';
 import { MediaPanel, mediaHeaderActions } from './bodies/MediaPanel';
 import { PlaceholderBody } from './bodies/PlaceholderBody';
@@ -79,7 +80,8 @@ export function registerPanels(registry: PanelRegistry): void {
     tone: 'green',
     placement: 'top-right',
     width: 340,
-    createBody: () => new PlaceholderBody('Version, shape and quality, then save the video file.', 'P3'),
+    divider: false,
+    createBody: (ctx) => new ExportPanel(ctx),
   });
   registry.register({
     id: 'settings',

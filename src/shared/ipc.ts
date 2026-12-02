@@ -4,12 +4,13 @@
  * Versioned: add new calls and bump API_VERSION; never change the shape of an existing call.
  *   v1  app.getInfo
  *   v2  media.*, settings.*
- *   v3  project.*, app.onBeforeClose / app.readyToClose, settings.recentProjects
+ *   v3  project.*, app.onBeforeClose / app.readyToClose, settings.recentProjects / projectsFolder
+ *   v4  export.*
  */
 import type { PrepareJob } from './types/media';
-import type { MediaItem, Project, ProjectType } from './types/project';
+import type { AspectRatio, MediaItem, Project, ProjectType } from './types/project';
 
-export const API_VERSION = 3;
+export const API_VERSION = 4;
 
 export const IpcChannel = {
   appInfo: 'app:info',
@@ -26,6 +27,13 @@ export const IpcChannel = {
   projectSave: 'project:save',
   projectRecent: 'project:recent',
   projectLocateMedia: 'project:locate-media',
+  exportCapabilities: 'export:capabilities',
+  exportStart: 'export:start',
+  exportCancel: 'export:cancel',
+  exportEvent: 'export:event',
+  exportPickOutput: 'export:pick-output',
+  exportDefaultOutput: 'export:default-output',
+  exportReveal: 'export:reveal',
   appBeforeClose: 'app:before-close',
   appReadyToClose: 'app:ready-to-close',
 } as const;
@@ -76,6 +84,32 @@ export type MediaEvent =
   | { type: 'job'; job: PrepareJob }
   | { type: 'skipped'; path: string; reason: string };
 
+/** 720p / 1080p = short side in pixels; original = the project's resolution. */
+export type ExportQuality = '720p' | '1080p' | 'original';
+
+export interface ExportRequest {
+  project: Project;
+  versionId: string;
+  /** Usually the version's own shape; can be changed for this export. */
+  aspect: AspectRatio;
+  quality: ExportQuality;
+  /** Use the graphics chip's video encoder when there is one (faster, a bit larger files). */
+  hardware: boolean;
+  /** Where the MP4 goes: from export.defaultOutput or export.pickOutput. */
+  output: string;
+}
+
+export interface ExportCapabilities {
+  /** Name of the hardware encoder found (e.g. "Intel Quick Sync"), or null. */
+  hardware: string | null;
+}
+
+export type ExportEvent =
+  | { type: 'progress'; progress: number; etaSec: number | null }
+  | { type: 'done'; output: string; elapsedSec: number }
+  | { type: 'failed'; error: string }
+  | { type: 'cancelled' };
+
 export interface DeskCutApi {
   readonly apiVersion: number;
   app: {
@@ -103,6 +137,19 @@ export interface DeskCutApi {
     pickProjectsFolder(): Promise<string | null>;
     /** null goes back to the default (Videos/DeskCut). */
     setProjectsFolder(path: string | null): Promise<AppSettings>;
+  };
+  export: {
+    capabilities(): Promise<ExportCapabilities>;
+    /** Resolves when the file is written. Progress arrives through onEvent. */
+    start(request: ExportRequest): Promise<{ output: string }>;
+    cancel(): Promise<void>;
+    onEvent(listener: (event: ExportEvent) => void): () => void;
+    /** A free file name for this export inside the project folder. */
+    defaultOutput(folder: string, name: string): Promise<string>;
+    /** Save dialog; null if cancelled. */
+    pickOutput(suggested: string): Promise<string | null>;
+    /** Shows the file in Explorer / Finder. */
+    reveal(path: string): Promise<void>;
   };
   project: {
     /** Makes a new project folder inside the projects folder (see settings) and opens it. */

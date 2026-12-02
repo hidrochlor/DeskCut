@@ -1,6 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import {
   IpcChannel,
+  type ExportCapabilities,
+  type ExportEvent,
+  type ExportRequest,
   type AppInfo,
   type AppSettings,
   type MediaEvent,
@@ -10,6 +13,7 @@ import {
 import { PICKER_FILTERS } from '@shared/media/fileTypes';
 import type { MediaItem, ProjectType } from '@shared/types/project';
 import type { FolderWatcher } from '../folders/FolderWatcher';
+import { defaultOutput, type ExportService } from '../export/ExportService';
 import type { MediaService } from '../media/MediaService';
 import type { ProjectService } from '../projects/ProjectService';
 import type { SettingsStore } from '../settings/SettingsStore';
@@ -19,9 +23,17 @@ export interface IpcDeps {
   settings: SettingsStore;
   watcher: FolderWatcher;
   projects: ProjectService;
+  exporter: ExportService;
 }
 
 const PROJECT_TYPES: readonly ProjectType[] = ['talking', 'gaming', 'tutorial', 'event', 'other'];
+
+/** Sends an export event to every open window. */
+export function broadcastExportEvent(event: ExportEvent): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) win.webContents.send(IpcChannel.exportEvent, event);
+  }
+}
 
 /** Sends a media event to every open window. */
 export function broadcastMediaEvent(event: MediaEvent): void {
@@ -36,7 +48,7 @@ export function applyWatchFolder(watcher: FolderWatcher, settings: AppSettings):
 }
 
 /** Every request the UI can make. Inputs from the UI are checked before use. */
-export function registerIpc({ media, settings, watcher, projects }: IpcDeps): void {
+export function registerIpc({ media, settings, watcher, projects, exporter }: IpcDeps): void {
   ipcMain.handle(IpcChannel.appInfo, (): AppInfo => ({
     name: app.getName(),
     version: app.getVersion(),
@@ -142,6 +154,50 @@ export function registerIpc({ media, settings, watcher, projects }: IpcDeps): vo
       return path ? media.relink(item, path) : null;
     },
   );
+
+  // Export: only paths the app suggested or the user picked in a save dialog may be written.
+  const approvedOutputs = new Set<string>();
+
+  ipcMain.handle(IpcChannel.exportCapabilities, (): Promise<ExportCapabilities> => exporter.capabilities());
+
+  ipcMain.handle(IpcChannel.exportDefaultOutput, (_event, folder: unknown, name: unknown): string => {
+    if (typeof folder !== 'string' || typeof name !== 'string')
+      throw new Error('Expected a folder and a name.');
+    const path = defaultOutput(folder, name);
+    approvedOutputs.add(path);
+    return path;
+  });
+
+  ipcMain.handle(IpcChannel.exportPickOutput, async (event, suggested: unknown): Promise<string | null> => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const options = {
+      title: 'Save the video as',
+      defaultPath: typeof suggested === 'string' ? suggested : app.getPath('videos'),
+      filters: [{ name: 'MP4 video', extensions: ['mp4'] }],
+    };
+    const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
+    if (result.canceled || !result.filePath) return null;
+    const path = result.filePath.toLowerCase().endsWith('.mp4') ? result.filePath : `${result.filePath}.mp4`;
+    approvedOutputs.add(path);
+    return path;
+  });
+
+  ipcMain.handle(IpcChannel.exportStart, (_event, request: unknown) => {
+    const r = request as ExportRequest | null;
+    if (!r || typeof r !== 'object' || typeof r.output !== 'string' || typeof r.versionId !== 'string')
+      throw new Error('Expected an export request.');
+    if (!approvedOutputs.has(r.output)) throw new Error('Pick where to save the video first.');
+    if (!['16:9', '9:16', '1:1'].includes(r.aspect)) throw new Error('Unknown video shape.');
+    if (!['720p', '1080p', 'original'].includes(r.quality)) throw new Error('Unknown quality.');
+    return exporter.start({ ...r, hardware: r.hardware === true });
+  });
+
+  ipcMain.handle(IpcChannel.exportCancel, () => exporter.cancel());
+
+  ipcMain.handle(IpcChannel.exportReveal, (_event, path: unknown) => {
+    if (typeof path !== 'string' || !approvedOutputs.has(path)) throw new Error('Unknown file.');
+    shell.showItemInFolder(path);
+  });
 }
 
 function isMediaItem(value: unknown): value is MediaItem {

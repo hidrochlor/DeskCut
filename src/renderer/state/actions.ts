@@ -12,6 +12,7 @@ import {
   initialEditor,
   type AiStatus,
   type AppState,
+  type ExportState,
   type PanelAnchor,
   type PanelId,
   type SaveState,
@@ -246,6 +247,12 @@ export class Actions {
       ...s,
       project: { ...s.project, settings: { ...s.project.settings, ...patch } },
     }));
+  }
+
+  setExport(patch: Partial<ExportState>): void {
+    this.store.update('export/update', (s) => ({ ...s, exporting: { ...s.exporting, ...patch } }), {
+      quiet: patch.status === undefined,
+    });
   }
 
   setAiStatus(status: AiStatus, clientName: string | null = null): void {

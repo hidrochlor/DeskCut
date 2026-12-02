@@ -66,11 +66,12 @@ Each phase ends with something you can open and use. Don't start the next phase 
 
 **Done when:** you close DeskCut mid-edit, reopen it, and continue exactly where you were.
 
-### P3 — Export v1
+### P3 — Export v1 ✅
 
-- Build the FFmpeg command from the edit list (cuts, layering, fades, text later).
-- Use Intel Quick Sync (`h264_qsv`) when available, fall back to `libx264`.
-- Export panel (screen 8) with progress and cancel.
+- One FFmpeg command per export, built from the edit list (`main/export/exportPlan.ts`): each clip is cut from its original file, pictures are placed with the same maths as the preview and stacked bottom row first, sounds (sound rows plus the sound of video clips) are delayed, set to their volume (up to 200%) and mixed. Hidden rows are left out. Text and transitions join in P5/P6.
+- Intel Quick Sync (`h264_qsv`) when this PC has it, checked once; falls back to `libx264` if it's missing or fails to start.
+- Export panel (screen 8): version, shape, quality (720p / 1080p / Original), faster export switch, save place (project folder by default, or pick one), progress with time left, Cancel, Show in folder. The project is saved before exporting.
+- Written as `<name>.exporting.mp4` and renamed when done, so an unfinished file never looks finished; cancelled or failed exports leave nothing behind.
 
 **Done when:** the exported MP4 matches what the preview showed.
 
@@ -116,7 +117,7 @@ Full transitions library (incl. the build-it-yourself custom transitions), Sound
 
 - **FFmpeg licence.** The bundled FFmpeg builds are GPL. Running them as a separate program is fine for development; before selling or distributing DeskCut, add the licence notice and source offer, or switch to an LGPL build.
 - **Old ffprobe.** `ffprobe-static` ships ffprobe 4.0 (2018). It reads common files fine; very new formats (e.g. AV1 recordings) may need a newer build. `FfmpegLocator` lets us swap it without code changes elsewhere.
-- **Packaging.** When the installer is added (P3), FFmpeg must be unpacked from the app archive (`asarUnpack`); `FfmpegLocator` already looks there.
+- **Packaging.** When the installer is added (P8), FFmpeg must be unpacked from the app archive (`asarUnpack`); `FfmpegLocator` already looks there.
 
 - **The model can't hear audio over MCP.** Captions and "find the slow parts by what's said" need a local transcript. Plan: whisper.cpp running locally, transcript exposed to the model as text. On the i5-7200U, use a small model and run it in the background after import.
 - **Laptop power.** Two video rows at once is heavy; proxies are required, not optional. Preview at proxy quality, export from originals.

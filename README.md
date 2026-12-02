@@ -2,7 +2,7 @@
 
 A PC video editor for solo creators. The video stays the focus; every advanced control lives in a floating panel that opens when you click something. You can drive it with your own AI app over MCP (from phase P4).
 
-Working name. Status: **P2b — Save & open projects** (Start screen, autosave, recent projects; editing with undo since P2). Export arrives in P3.
+Working name. Status: **P3 — Export** (MP4 export with progress; editing, saving and reopening projects from P2/P2b). Next: P4, connecting your AI app over MCP.
 
 ## Run it
 

@@ -4,10 +4,12 @@ import { createProject } from '@shared/project/createProject';
 import type { Project } from '@shared/types/project';
 import { startShortcuts } from '@renderer/services/Shortcuts';
 import { Shell } from '@renderer/shell/Shell';
+import { fakeExport } from './helpers/fakeExport';
 import { createAppContext, type AppContext } from '@renderer/state/AppContext';
 import { MEDIA } from './helpers/project';
 
 function fakeApi() {
+  const exporter = fakeExport('Intel Quick Sync');
   const settings: AppSettings = {
     schemaVersion: 1,
     watchFolder: null,
@@ -41,6 +43,7 @@ function fakeApi() {
         return { ...settings };
       }),
     },
+    export: exporter.api,
     project: {
       create: vi.fn(async (name: string, type: Project['type']): Promise<OpenedProject> => ({
         folder: `C:\\Videos\\DeskCut\\${name}`,
@@ -68,7 +71,7 @@ function fakeApi() {
       locateMedia: vi.fn(async () => ({ path: 'D:\\music\\song.mp3' })),
     },
   } satisfies DeskCutApi;
-  return { api, saved, close: () => beforeClose?.() };
+  return { api, saved, exporter, close: () => beforeClose?.() };
 }
 
 let fake: ReturnType<typeof fakeApi>;
@@ -91,7 +94,7 @@ beforeEach(async () => {
   root = document.createElement('div');
   document.body.append(root);
   ctx = createAppContext({ api: fake.api, session: { autosaveMs: 5 } });
-  stops.push(ctx.media.start(), ctx.session.start(), startShortcuts(ctx));
+  stops.push(ctx.media.start(), ctx.session.start(), ctx.exporter.start(), startShortcuts(ctx));
   shell = new Shell(ctx).mount(root);
   await ctx.session.showStartScreen();
 });
@@ -265,5 +268,68 @@ describe('Settings', () => {
     fps.dispatchEvent(new Event('change'));
     expect(ctx.store.get().project.settings).toMatchObject({ width: 2560, height: 1440, fps: 60 });
     expect(q('.dc-settings__saved')?.textContent).toBe('SAVED IN · C:\\Videos\\DeskCut\\Ep. 12');
+  });
+});
+
+describe('Export panel', () => {
+  beforeEach(async () => {
+    await ctx.session.create('Ep. 12', 'gaming');
+  });
+
+  it('suggests a file in the project folder and exports with the chosen settings', async () => {
+    ctx.actions.mediaAdded({ ...MEDIA[0]! });
+    ctx.edit.addMedia('m-video');
+    ctx.actions.openPanel('export');
+    await vi.waitFor(() =>
+      expect(q('.dc-export__path')?.textContent).toContain('SAVE TO · DeskCut › Ep. 12'),
+    );
+    expect(q('.dc-export__row-text')?.textContent).toBe('Faster export (Intel Quick Sync)');
+    all('.dc-export__chip')
+      .find((c) => c.textContent === '720p')!
+      .click();
+    all('.dc-export__chip')
+      .find((c) => c.textContent === '9:16 Short')!
+      .click();
+    q<HTMLButtonElement>('.dc-export__primary')!.click();
+    await vi.waitFor(() => expect(fake.exporter.requests).toHaveLength(1));
+    expect(fake.exporter.requests[0]).toMatchObject({
+      quality: '720p',
+      aspect: '9:16',
+      hardware: true,
+      output: 'C:\\Videos\\DeskCut\\Ep. 12\\Ep. 12.mp4',
+    });
+
+    fake.exporter.send({ type: 'progress', progress: 0.42, etaSec: 70 });
+    expect(q('.dc-export__status')?.textContent).toBe('Exporting 42% · about 1:10 left');
+    fake.exporter.send({ type: 'done', output: 'C:\\Videos\\DeskCut\\Ep. 12\\Ep. 12.mp4', elapsedSec: 9 });
+    fake.exporter.finish();
+    expect(q('.dc-export__done')?.textContent).toBe('Saved · Ep. 12.mp4');
+    all('.dc-export__primary')
+      .find((b) => b.textContent === 'Show in folder')!
+      .click();
+    expect(fake.api.export.reveal).toHaveBeenCalledWith('C:\\Videos\\DeskCut\\Ep. 12\\Ep. 12.mp4');
+  });
+
+  it('can be cancelled', async () => {
+    ctx.actions.mediaAdded({ ...MEDIA[0]! });
+    ctx.edit.addMedia('m-video');
+    ctx.actions.openPanel('export');
+    await vi.waitFor(() => expect(q<HTMLButtonElement>('.dc-export__primary')?.disabled).toBe(false));
+    q<HTMLButtonElement>('.dc-export__primary')!.click();
+    await vi.waitFor(() => expect(q('.dc-export__status')).toBeTruthy());
+    all('.dc-export__secondary')
+      .find((b) => b.textContent === 'Cancel')!
+      .click();
+    await flush();
+    expect(ctx.store.get().exporting.status).toBe('cancelled');
+    expect(q('.dc-export__primary')?.textContent).toBe('Export video');
+  });
+
+  it('explains why it cannot export an empty timeline', async () => {
+    await ctx.session.create('Empty', 'other');
+    ctx.actions.openPanel('export');
+    await flush();
+    expect(q<HTMLButtonElement>('.dc-export__primary')?.disabled).toBe(true);
+    expect(q('.dc-export__center')?.textContent).toBe('Put something on the timeline first.');
   });
 });

@@ -5,6 +5,8 @@ import {
   type AppInfo,
   type AppSettings,
   type DeskCutApi,
+  type ExportCapabilities,
+  type ExportEvent,
   type MediaEvent,
   type OpenedProject,
   type RecentProject,
@@ -42,6 +44,21 @@ const api: DeskCutApi = {
       ipcRenderer.invoke(IpcChannel.settingsPickProjectsFolder) as Promise<string | null>,
     setProjectsFolder: (path) =>
       ipcRenderer.invoke(IpcChannel.settingsSetProjectsFolder, path) as Promise<AppSettings>,
+  },
+  export: {
+    capabilities: () => ipcRenderer.invoke(IpcChannel.exportCapabilities) as Promise<ExportCapabilities>,
+    start: (request) => ipcRenderer.invoke(IpcChannel.exportStart, request) as Promise<{ output: string }>,
+    cancel: () => ipcRenderer.invoke(IpcChannel.exportCancel) as Promise<void>,
+    onEvent: (listener) => {
+      const handler = (_event: IpcRendererEvent, payload: ExportEvent): void => listener(payload);
+      ipcRenderer.on(IpcChannel.exportEvent, handler);
+      return () => ipcRenderer.removeListener(IpcChannel.exportEvent, handler);
+    },
+    defaultOutput: (folder, name) =>
+      ipcRenderer.invoke(IpcChannel.exportDefaultOutput, folder, name) as Promise<string>,
+    pickOutput: (suggested) =>
+      ipcRenderer.invoke(IpcChannel.exportPickOutput, suggested) as Promise<string | null>,
+    reveal: (path) => ipcRenderer.invoke(IpcChannel.exportReveal, path) as Promise<void>,
   },
   project: {
     create: (name, type) =>
