@@ -13,7 +13,10 @@ import {
   type MediaEvent,
   type OpenedProject,
   type RecentProject,
+  type EngineStatus,
+  type SpeechEvent,
 } from '@shared/ipc';
+import type { Transcript } from '@shared/speech/transcript';
 import type { MediaItem } from '@shared/types/project';
 
 /** The only door between the UI and the rest of the computer. Keep it small and typed. */
@@ -48,6 +51,22 @@ const api: DeskCutApi = {
     setProjectsFolder: (path) =>
       ipcRenderer.invoke(IpcChannel.settingsSetProjectsFolder, path) as Promise<AppSettings>,
     setBrandKit: (kit) => ipcRenderer.invoke(IpcChannel.settingsSetBrandKit, kit) as Promise<AppSettings>,
+    setSpeech: (speech) => ipcRenderer.invoke(IpcChannel.settingsSetSpeech, speech) as Promise<AppSettings>,
+  },
+  speech: {
+    status: () => ipcRenderer.invoke(IpcChannel.speechStatus) as Promise<EngineStatus>,
+    install: (model) => ipcRenderer.invoke(IpcChannel.speechInstall, model) as Promise<EngineStatus>,
+    cancelInstall: () => ipcRenderer.invoke(IpcChannel.speechCancelInstall) as Promise<void>,
+    transcribe: (source, model, language) =>
+      ipcRenderer.invoke(IpcChannel.speechTranscribe, source, model, language) as Promise<Transcript>,
+    cached: (fingerprint, model, language) =>
+      ipcRenderer.invoke(IpcChannel.speechCached, fingerprint, model, language) as Promise<Transcript | null>,
+    cancel: (fingerprint) => ipcRenderer.invoke(IpcChannel.speechCancel, fingerprint) as Promise<void>,
+    onEvent: (listener) => {
+      const handler = (_event: IpcRendererEvent, payload: SpeechEvent): void => listener(payload);
+      ipcRenderer.on(IpcChannel.speechEvent, handler);
+      return () => ipcRenderer.removeListener(IpcChannel.speechEvent, handler);
+    },
   },
   text: {
     store: (key, png) => ipcRenderer.invoke(IpcChannel.textStore, key, png) as Promise<string>,

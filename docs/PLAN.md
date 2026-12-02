@@ -111,10 +111,16 @@ Each phase ends with something you can open and use. Don't start the next phase 
 
 **Changed from the design:** no "Chapter" heading style yet (Title and Callout only), the kit has three colours (no separate "Ink"), and logo / intro / outro / transitions / music level show as "arrives later".
 
-### P6b — Auto captions
+### P6b — Auto captions ✅
 
-- Local speech-to-text (see "Gaps") → caption clips on a text row in the kit style, one per phrase, editable.
-- The transcript is also given to the AI ("cut where I say um", "find the part about pricing").
+- Local speech-to-text with whisper.cpp (`main/speech/`): downloaded once on first use (program ~14 MB from the pinned GitHub build `b5907`, model 142 MB "Fast" or 466 MB "Better" from Hugging Face), each checked against a fixed SHA-256 / SHA-1 before use. Nothing is uploaded.
+- Words with times are cached per file, model and language next to the thumbnail; FFmpeg makes 16 kHz mono sound, whisper-cli writes one-word segments, `shared/speech/transcript.ts` groups them into short lines (pauses, sentence ends, 6 words / 3 s / 32 characters) and follows each clip's trim and position.
+- Text panel: "Auto captions from <row>" switch, language (Detect / English / German / …), accuracy (Fast / Better), download and listening progress with Stop, "N lines on Captions · Redo". The lines go on their own "Captions" text row (one undo step); switching off removes it. Each line is an ordinary caption clip you can edit.
+- AI: `get_transcript` (what's said, as timeline lines; starts the work if needed) and the `add_captions {row?}` edit, which DeskCut turns into the exact lines before Review. New per-project switch "Read what's said".
+
+**Done when:** switching on Auto captions on a talking-head video gives editable captions in the kit style, and the AI can find "the part about pricing". ✅ (checked with a stand-in engine here; first real run is on Windows.)
+
+**Not yet:** Windows x64 only (Mac/Linux show "not available yet"); captions don't follow clips you move after making them (Redo remakes them; cuts made with delete_range do follow).
 
 ### P7 — Versions & Shorts
 
@@ -134,7 +140,7 @@ Full transitions library (incl. the build-it-yourself custom transitions), Sound
 - **Old ffprobe.** `ffprobe-static` ships ffprobe 4.0 (2018). It reads common files fine; very new formats (e.g. AV1 recordings) may need a newer build. `FfmpegLocator` lets us swap it without code changes elsewhere.
 - **Packaging.** When the installer is added (P8), FFmpeg must be unpacked from the app archive (`asarUnpack`); `FfmpegLocator` already looks there.
 
-- **The model can't hear audio over MCP.** Captions and "find the slow parts by what's said" need a local transcript. Plan: whisper.cpp running locally, transcript exposed to the model as text. On the i5-7200U, use a small model and run it in the background after import.
+- **The model can't hear audio over MCP.** Solved in P6b with a local transcript (whisper.cpp, MIT licence). On the i5-7200U, "Fast" (base) is the default; expect roughly 1–2 minutes per 10 minutes of speech.
 - **Laptop power.** Two video rows at once is heavy; proxies are required, not optional. Preview at proxy quality, export from originals.
 - **Preview vs export mismatch.** Two renderers can drift. Keep transitions/effects defined once (shared recipes) and add a "render this 5 s exactly" check.
 - **Long videos and frames.** Never send all frames to the model. Send sound levels and scene changes first; the model asks for frames around interesting spots.

@@ -28,7 +28,7 @@ How a call travels: AI app → `deskcut-mcp` (stdin/stdout, MCP JSON-RPC) → HT
 | `deskcut://brand-kit`    | global kit: colours, fonts, text styles, editing rules                                   |
 | `deskcut://style`        | this video's style = brand kit + overrides, with which items differ                      |
 | `deskcut://capabilities` | every transition, layout, text style and effect the editor supports, with allowed values |
-| `deskcut://transcript`   | speech-to-text of sound rows (after P6)                                                  |
+| `deskcut://transcript`   | not a resource: use the `get_transcript` tool (P6b)                                      |
 
 ## Tools
 
@@ -39,6 +39,7 @@ Read (P4, built):
 - `get_audio_levels(version?, from?, to?, every?)` → dB over time of all audible rows, quiet stretches (< −40 dB for ≥ 1 s)
 - `get_scene_changes(version?, from?, to?, sensitivity?)` → times where the picture changes a lot (FFmpeg scene score)
 - `get_frames(version?, times[] | from+to+every)` → up to 12 JPEG stills, rendered with the export code
+- `get_transcript(version?, row?, from?, to?)` (P6b) → what's said, as short lines with timeline times; files not written down yet are started (or the AI is told the user must switch on Auto captions once to download the engine)
 
 Propose (P5, built):
 
@@ -48,8 +49,9 @@ Propose (P5, built):
 Each change is one checkbox: `{ "title": "Remove 4 slow stretches", "requested"?: "…", "ops": [ … ] }`. Ops:
 `{ "op": "delete_range", "from": 92.4, "to": 128.0 }` (every row, closes the gap),
 `{ "op": "set_clip", "clip": "clip_…", "layout": "corner" }`, `split`, `trim_clip`, `move_clip`, `delete_clip`, `add_clip`, `add_row`, `set_row`, `set_shape`,
-`{ "op": "add_text", "text": "Ep. 12", "start": 0, "length"?: 3, "kind"?: "title" | "caption" | "callout", "row"?: "…" }` (makes a text row if there is none), `{ "op": "set_text", "clip": "…", "text"?: "…", "kind"?: "…" }`.
-Transitions, automatic captions from speech, speed and effects come back as "not supported yet" (logged in `requestedFeatures`).
+`{ "op": "add_text", "text": "Ep. 12", "start": 0, "length"?: 3, "kind"?: "title" | "caption" | "callout", "row"?: "…" }` (makes a text row if there is none), `{ "op": "set_text", "clip": "…", "text"?: "…", "kind"?: "…" }`,
+`{ "op": "add_captions", "row"?: "Sound 1" }` (P6b: DeskCut replaces it with the exact lines from the transcript, `set_captions`, so Review shows what will be added).
+Transitions, speed and effects come back as "not supported yet" (logged in `requestedFeatures`).
 
 Style (P6, built):
 

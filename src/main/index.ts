@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AiSnapshot } from '@shared/ipc';
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, net, shell } from 'electron';
 import { IpcChannel } from '@shared/ipc';
 import { FfmpegLocator } from './ffmpeg/FfmpegLocator';
 import { FolderWatcher } from './folders/FolderWatcher';
@@ -19,6 +19,9 @@ import { MediaAccess } from './protocol/MediaAccess';
 import { handleMediaProtocol, registerMediaScheme } from './protocol/mediaProtocol';
 import { SettingsStore } from './settings/SettingsStore';
 import { TextCache } from './text/TextCache';
+import { SpeechEngine } from './speech/SpeechEngine';
+import { SpeechService } from './speech/SpeechService';
+import { broadcastSpeechEvent, registerSpeechIpc } from './ipc/registerSpeechIpc';
 import { DEFAULT_KIT, styleOf } from '@shared/style/brandKit';
 import { textImageKey, textSpec } from '@shared/style/textImage';
 import type { AspectRatio, Clip, Project } from '@shared/types/project';
@@ -137,6 +140,20 @@ void app.whenReady().then(() => {
   const exporter = new ExportService({ ffmpeg, emit: broadcastExportEvent, textImage });
   registerIpc({ media, settings, watcher, projects, exporter, text });
 
+  // Speech-to-text (whisper.cpp): downloaded on first use into the app data folder.
+  const speech = new SpeechService({
+    engine: new SpeechEngine({
+      root: join(userData, 'speech'),
+      fetch: (url, init) => net.fetch(url, init),
+      program: process.env['DESKCUT_WHISPER'] ?? null,
+    }),
+    ffmpeg,
+    cache,
+    emit: broadcastSpeechEvent,
+    isAllowed: (path) => access.isAllowed(path),
+  });
+  registerSpeechIpc(speech, settings);
+
   // AI apps (MCP): the bridge the MCP program talks to, the tools it runs, the Connect screen.
   let snapshot: AiSnapshot = { project: null, folder: null, missing: [] };
   const link = new AiLink(broadcastAiEvent);
@@ -149,6 +166,8 @@ void app.whenReady().then(() => {
     brandKit: () => settings.get().brandKit ?? DEFAULT_KIT,
     proposeKit: (kit) => broadcastAiEvent({ type: 'kit', kit }),
     textImage,
+    speech,
+    speechSettings: () => settings.get().speech ?? { model: 'base', language: 'auto' },
   });
   const bridgeFile = join(userData, 'bridge.json');
   const bridge = new BridgeServer(
@@ -200,6 +219,7 @@ void app.whenReady().then(() => {
     watcher.stop();
     media.cancelAll();
     exporter.cancel();
+    speech.cancelAll();
     bridge.stop();
     link.stop();
   });

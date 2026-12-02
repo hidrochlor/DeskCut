@@ -148,7 +148,7 @@ export function describeCapabilities(): Record<string, unknown> {
       },
       edit: 'add_text {text, start, length?, kind?, row?}; set_text {clip, text?, kind?}',
       captions:
-        'one at a time with add_text kind "caption"; automatic captions from speech are not available yet',
+        'add_captions {row?} captions all speech in a row from the transcript (see get_transcript); single lines with add_text kind "caption"',
       style:
         'fonts and colours come from the brand kit (get_brand_kit); draft a new kit with propose_brand_kit',
     },

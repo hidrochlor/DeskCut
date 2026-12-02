@@ -11,6 +11,7 @@ const SWITCHES: ReadonlyArray<{ key: keyof AiPermissions; label: string; later?:
   { key: 'readTimeline', label: 'Read the timeline and clip names' },
   { key: 'soundLevels', label: 'Listen to sound levels' },
   { key: 'frames', label: 'Look at still frames when it asks' },
+  { key: 'speech', label: "Read what's said (written down on this PC)" },
   { key: 'autoApply', label: 'Apply edits without asking me' },
 ];
 
@@ -192,7 +193,7 @@ export class ConnectPanel extends Component {
           },
           on: { change: () => this.ctx.actions.setAiPermissions({ [s.key]: input.checked }) },
         });
-        input.checked = perms[s.key];
+        input.checked = perms[s.key] ?? false;
         return h(
           'label',
           { class: 'dc-connect__switch' },

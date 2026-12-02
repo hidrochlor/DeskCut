@@ -30,7 +30,9 @@ export type EditOp =
       kind?: 'title' | 'caption' | 'callout';
       row?: string;
     }
-  | { op: 'set_text'; clip: string; text?: string; kind?: 'title' | 'caption' | 'callout' };
+  | { op: 'set_text'; clip: string; text?: string; kind?: 'title' | 'caption' | 'callout' }
+  /** Auto captions: DeskCut turns the AI's `add_captions` into this, using the transcript. */
+  | { op: 'set_captions'; from: string; phrases: Array<{ start: number; end: number; text: string }> };
 
 export interface ProposedChange {
   id: string;

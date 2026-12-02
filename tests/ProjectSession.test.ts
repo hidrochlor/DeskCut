@@ -1,6 +1,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppSettings, DeskCutApi, OpenedProject } from '@shared/ipc';
 import type { BrandKit } from '@shared/style/brandKit';
+import type { SpeechSettings } from '@shared/ipc';
+import { fakeSpeech } from './helpers/fakeSpeech';
 import { createProject } from '@shared/project/createProject';
 import { DeleteClips } from '@shared/commands/clipCommands';
 import { SetRowFlag } from '@shared/commands/rowCommands';
@@ -18,6 +20,7 @@ import { MEDIA } from './helpers/project';
 
 function fakeApi() {
   const aiFake = fakeAi();
+  const speechFake = fakeSpeech();
   const exporter = fakeExport('Intel Quick Sync');
   const settings: AppSettings = {
     schemaVersion: 1,
@@ -55,10 +58,15 @@ function fakeApi() {
         settings.brandKit = kit;
         return { ...settings };
       }),
+      setSpeech: vi.fn(async (speech: SpeechSettings): Promise<AppSettings> => {
+        settings.speech = speech;
+        return { ...settings };
+      }),
     },
     text: { store: vi.fn(async (key: string, _png: Uint8Array): Promise<string> => `C:\\cache\\${key}.png`) },
     export: exporter.api,
     ai: aiFake.api,
+    speech: speechFake.api,
     project: {
       create: vi.fn(async (name: string, type: Project['type']): Promise<OpenedProject> => ({
         folder: `C:\\Videos\\DeskCut\\${name}`,
@@ -86,7 +94,7 @@ function fakeApi() {
       locateMedia: vi.fn(async () => ({ path: 'D:\\music\\song.mp3' })),
     },
   } satisfies DeskCutApi;
-  return { api, saved, exporter, ai: aiFake, close: () => beforeClose?.() };
+  return { api, saved, exporter, ai: aiFake, speech: speechFake, close: () => beforeClose?.() };
 }
 
 let fake: ReturnType<typeof fakeApi>;
@@ -669,3 +677,83 @@ function openSettings(section: string): void {
     .find((b) => b.firstChild?.textContent === section)!
     .click();
 }
+
+describe('Auto captions', () => {
+  beforeEach(async () => {
+    await ctx.session.create('Ep. 12', 'talking');
+    ctx.actions.mediaAdded({ ...MEDIA[0]!, fingerprint: 'fp-video' });
+    ctx.edit.addMedia('m-video');
+    ctx.speech.start();
+    await vi.waitFor(() => expect(ctx.store.get().speech.engine).toBe('missing'));
+  });
+
+  const captionsRow = () => activeVersion(ctx.store.get().project).rows.find((r) => r.captionsFrom);
+  const toggle = () => q<HTMLInputElement>('[aria-label="Auto captions"]')!;
+
+  it('downloads the engine once, writes down the speech and puts the lines on a Captions row', async () => {
+    fake.speech.api.transcribe = vi.fn(async (_source, model) => ({
+      schemaVersion: 1 as const,
+      language: 'en',
+      model,
+      words: [
+        { t0: 0.5, t1: 1, w: 'Welcome' },
+        { t0: 1, t1: 1.5, w: 'back.' },
+        { t0: 3, t1: 3.5, w: 'Today' },
+      ],
+    }));
+    ctx.actions.openPanel('text');
+    expect(q<HTMLSelectElement>('[aria-label="Captions from"]')!.selectedOptions[0]!.textContent).toBe(
+      'Video 1',
+    );
+    expect(q('.dc-text__auto-note')?.textContent).toMatch(/nothing is uploaded.*156 MB/);
+
+    toggle().click();
+    await vi.waitFor(() => expect(captionsRow()).toBeDefined());
+    expect(fake.speech.api.install).toHaveBeenCalledWith('base');
+    expect(fake.speech.api.transcribe).toHaveBeenCalledWith(
+      { path: '/clips/game.mp4', fingerprint: 'fp-video' },
+      'base',
+      'auto',
+    );
+    expect(captionsRow()!.clips.map((c) => [c.startSec, c.text])).toEqual([
+      [0.5, 'Welcome back.'],
+      [3, 'Today'],
+    ]);
+    await vi.waitFor(() => expect(q('.dc-text__auto-note')?.textContent).toMatch(/2 lines on “Captions”/));
+    expect(toggle().checked).toBe(true);
+
+    // Off takes the row away; undo brings it back.
+    toggle().click();
+    expect(captionsRow()).toBeUndefined();
+    ctx.actions.undo();
+    expect(captionsRow()).toBeDefined();
+  });
+
+  it('remembers the language and accuracy, and shows what went wrong', async () => {
+    ctx.actions.openPanel('text');
+    const lang = q<HTMLSelectElement>('[aria-label="Spoken language"]')!;
+    lang.value = 'de';
+    lang.dispatchEvent(new Event('change'));
+    await vi.waitFor(() =>
+      expect(fake.api.settings.setSpeech).toHaveBeenCalledWith({ model: 'base', language: 'de' }),
+    );
+    all('[aria-label="Speech accuracy"] .dc-style__chip')
+      .find((b) => b.textContent === 'Better')!
+      .click();
+    await vi.waitFor(() => expect(ctx.speech.settings().model).toBe('small'));
+
+    fake.speech.api.transcribe = vi.fn(async () => {
+      throw new Error(
+        "Error invoking remote method 'speech:transcribe': SpeechError: Couldn't write down the speech in this file.",
+      );
+    });
+    toggle().click();
+    await vi.waitFor(() =>
+      expect(q('.dc-text__auto-note--error')?.textContent).toBe(
+        "Couldn't write down the speech in this file.",
+      ),
+    );
+    expect(captionsRow()).toBeUndefined();
+    expect(fake.speech.api.install).toHaveBeenCalledWith('small');
+  });
+});

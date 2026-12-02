@@ -84,6 +84,8 @@ export interface Row {
   hidden: boolean;
   locked: boolean;
   clips: Clip[];
+  /** Text rows made by Auto captions (P6b): the row whose speech they show. */
+  captionsFrom?: string;
 }
 
 export interface Transition {
@@ -117,6 +119,8 @@ export interface AiPermissions {
   readTimeline: boolean;
   soundLevels: boolean;
   frames: boolean;
+  /** Read what's said (speech-to-text on this PC, P6b). Optional so older projects load. */
+  speech?: boolean;
   /** Proposals are applied without review (P5). Off by default. */
   autoApply: boolean;
 }
@@ -125,6 +129,7 @@ export const DEFAULT_AI_PERMISSIONS: AiPermissions = {
   readTimeline: true,
   soundLevels: true,
   frames: true,
+  speech: true,
   autoApply: false,
 };
 

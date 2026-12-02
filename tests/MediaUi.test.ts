@@ -3,6 +3,7 @@ import type { AppSettings, DeskCutApi, MediaEvent } from '@shared/ipc';
 import type { MediaItem } from '@shared/types/project';
 import { Shell } from '@renderer/shell/Shell';
 import { fakeAi } from './helpers/fakeAi';
+import { fakeSpeech } from './helpers/fakeSpeech';
 import { fakeExport } from './helpers/fakeExport';
 import { createAppContext, type AppContext } from '@renderer/state/AppContext';
 
@@ -34,7 +35,9 @@ function fakeApi() {
       pickProjectsFolder: async () => 'D:\\Edits',
       setProjectsFolder: async (path) => (settings = { ...settings, projectsFolder: path ?? 'V:\\DeskCut' }),
       setBrandKit: async (brandKit) => (settings = { ...settings, brandKit }),
+      setSpeech: async (speech) => (settings = { ...settings, speech }),
     },
+    speech: fakeSpeech().api,
     text: { store: async (key) => `C:\\cache\\${key}.png` },
     export: exporter.api,
     ai: aiFake.api,

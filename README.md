@@ -2,7 +2,7 @@
 
 A PC video editor for solo creators. The video stays the focus; every advanced control lives in a floating panel that opens when you click something. You can drive it with your own AI app over MCP (from phase P4).
 
-Working name. Status: **P6 — Style** (brand kit, this video's style, titles / captions / callouts in preview and export, the AI drafts your kit; AI edits with review, export, editing and saving from earlier phases). Next: P6b, automatic captions from speech.
+Working name. Status: **P6b — Auto captions** (speech written down on this PC, captions in your brand kit style, the AI can read what's said; brand kit, text, AI edits with review, export, editing and saving from earlier phases). Next: P7, versions and Shorts.
 
 ## Run it
 

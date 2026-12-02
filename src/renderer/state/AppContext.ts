@@ -13,6 +13,7 @@ import { EditOps } from './EditOps';
 import { ReviewOps } from './ReviewOps';
 import { StyleOps } from './StyleOps';
 import { TextImages, type TextPainter } from '../services/TextImages';
+import { SpeechBridge } from '../services/SpeechBridge';
 
 /** Everything a component needs, passed in instead of imported, so components stay testable. */
 export interface AppContext {
@@ -28,6 +29,7 @@ export interface AppContext {
   review: ReviewOps;
   style: StyleOps;
   text: TextImages;
+  speech: SpeechBridge;
 }
 
 export interface AppContextOptions {
@@ -66,5 +68,6 @@ export function createAppContext(options: AppContextOptions = {}): AppContext {
     review,
     style,
     text,
+    speech: new SpeechBridge(store, actions, options.api),
   };
 }

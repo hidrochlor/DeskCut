@@ -12,7 +12,7 @@
 | Preview          | Stacked `<video>` elements (proxies) + DOM text, one master clock | Simple and fast enough for v1                               |
 | Timeline drawing | DOM for clips, `<canvas>` for waveforms                           | Waveforms are too many points for DOM                       |
 | AI               | MCP server (`@modelcontextprotocol/sdk`)                          | Users bring their own AI app                                |
-| Speech-to-text   | whisper.cpp (local, later phase)                                  | Captions without uploading audio                            |
+| Speech-to-text   | whisper.cpp (local, downloaded on first use, P6b)                 | Captions without uploading audio                            |
 
 ## Processes
 
@@ -43,6 +43,7 @@ deskcut/
       capabilities.ts        what the editor can do (transitions, layouts, text styles)
       commands/              Command classes and undo history (see below)
       timeline/              timeline maths, frameAt (what plays at time t), picture geometry
+      speech/transcript.ts   whisper JSON → words, words → caption lines, lines on the timeline per clip
       style/                 brandKit (kit, this video's changes, cleaning untrusted kits), textImage (names a drawn text picture)
       ai/edits.ts            the AI's edit language → commands, and the shared checker
       Validator.ts           checks every edit, user or AI
@@ -59,6 +60,7 @@ deskcut/
       export/                ExportService (runs FFmpeg, progress, cancel, Quick Sync check), exportPlan (edit list → FFmpeg command)
       bridge/                BridgeServer (127.0.0.1 + key), AiTools (MCP tools on the open project), AiLink (status, activity), aiApps (AI app setup), audioLevels, sceneChanges, frames
       text/TextCache.ts      drawn text pictures (PNG) from the UI, for export and the AI's frames
+      speech/                SpeechEngine (one-time download of whisper.cpp + model, fingerprints checked), SpeechService (sound → words, cached per file)
       ProposalService.ts     (P5)
     preload/
       index.ts               the only bridge between UI and main (versioned API)
@@ -76,6 +78,7 @@ deskcut/
       state/StyleOps.ts      brand kit + this video's style: set, reset, save to kit, kit drafts, add text
       text/drawText.ts       draws a title / caption / callout on a transparent canvas
       services/TextImages.ts draws text once per look, keeps it for the preview, hands it to main
+      services/SpeechBridge.ts Auto captions: download, write down each file of a row, SetCaptions
     mcp/                     deskcut-mcp: MCP over stdin/stdout (McpServer), forwards to the app (BridgeClient)
 ```
 

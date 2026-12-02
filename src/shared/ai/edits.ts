@@ -1,3 +1,4 @@
+import { MAX_CAPTIONS, SetCaptions } from '../commands/captionCommands';
 import {
   AddClip,
   AddText,
@@ -58,6 +59,7 @@ export const SUPPORTED_OPS = [
   'set_shape',
   'add_text',
   'set_text',
+  'add_captions',
 ] as const;
 
 /** An edit DeskCut doesn't have (yet). */
@@ -192,6 +194,20 @@ function readOp(raw: unknown): EditOp {
         { length: n('length', false), kind, row: s('row', false) },
       );
     }
+    case 'set_captions': {
+      const list = o['phrases'];
+      if (!Array.isArray(list) || list.length > MAX_CAPTIONS)
+        throw new Error('"phrases" must be a list of caption lines.');
+      const phrases = list.map((p: unknown) => {
+        const q = (p ?? {}) as Record<string, unknown>;
+        const start = Number(q['start']);
+        const end = Number(q['end']);
+        if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || typeof q['text'] !== 'string')
+          throw new Error('Each caption line needs start, end and text.');
+        return { start, end, text: q['text'].slice(0, 300) };
+      });
+      return { op, from: s('from')!, phrases };
+    }
     case 'set_text': {
       const kind = s('kind', false);
       if (kind && kind !== 'title' && kind !== 'caption' && kind !== 'callout')
@@ -313,6 +329,8 @@ export function opToCommands(project: Project, version: Version, op: EditOp): Co
       const add = new AddRow('text');
       return [add, new AddText(add.row.id, op.text, kind, op.start, op.length)];
     }
+    case 'set_captions':
+      return [new SetCaptions(rowRef(version, op.from).id, op.phrases)];
     case 'set_text': {
       const found = clipRef(version, op.clip);
       if (found.clip.text === undefined) throw new CommandError('That clip is not text.');

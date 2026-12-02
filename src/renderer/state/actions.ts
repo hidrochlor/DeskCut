@@ -24,6 +24,7 @@ import {
   type AiStatus,
   type AppState,
   type ExportState,
+  type SpeechState,
   type PanelAnchor,
   type ReviewState,
   type PanelId,
@@ -280,6 +281,10 @@ export class Actions {
 
   setKitDraft(kit: BrandKit | null): void {
     this.store.update('ai/kit-draft', (s) => ({ ...s, ai: { ...s.ai, kitDraft: kit } }));
+  }
+
+  setSpeech(patch: Partial<SpeechState>): void {
+    this.store.update('speech/update', (s) => ({ ...s, speech: { ...s.speech, ...patch } }));
   }
 
   setExport(patch: Partial<ExportState>): void {

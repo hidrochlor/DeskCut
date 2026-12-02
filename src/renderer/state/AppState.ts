@@ -1,6 +1,8 @@
 import { emptyHistory, type HistoryState } from '@shared/commands/history';
 import type { AppInfo, AppSettings, RecentProject } from '@shared/ipc';
 import type { BrandKit } from '@shared/style/brandKit';
+import type { InstallProgress } from '@shared/ipc';
+import type { SpeechModel } from '@shared/speech/transcript';
 import type { MediaJobs } from '@shared/media/mediaStatus';
 import { createProject } from '@shared/project/createProject';
 import type { Project, Version } from '@shared/types/project';
@@ -112,7 +114,19 @@ export interface ReviewState {
   original: Version | null;
 }
 
+/** Speech-to-text on this PC (P6b). */
+export interface SpeechState {
+  engine: 'unknown' | 'missing' | 'ready' | 'unsupported';
+  models: Record<SpeechModel, boolean>;
+  /** The one-time download, while it runs. */
+  install: InstallProgress | null;
+  /** Captions being made for a row. */
+  working: { rowId: string; file: string; index: number; count: number; percent: number } | null;
+  error: string | null;
+}
+
 export interface AppState {
+  speech: SpeechState;
   ui: UiState;
   ai: AiState;
   project: Project;
@@ -128,6 +142,13 @@ export interface AppState {
 
 export function createInitialState(): AppState {
   return {
+    speech: {
+      engine: 'unknown',
+      models: { base: false, small: false },
+      install: null,
+      working: null,
+      error: null,
+    },
     ui: { openPanel: null, anchor: null, dropActive: false },
     ai: { status: 'disconnected', clientName: null, unread: 0, activity: [], kitDraft: null },
     project: createProject('Untitled project'),

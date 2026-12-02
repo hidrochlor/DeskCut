@@ -91,6 +91,23 @@ export const READ_TOOLS: readonly ToolDefinition[] = [
     annotations: readOnly,
   },
   {
+    name: 'get_transcript',
+    title: "What's said",
+    description:
+      'What is said on the timeline, written down on this PC (speech-to-text), as short lines with timeline times. ' +
+      'Use it to find topics, mistakes, "um"s and good quotes, and to place titles. If a file is not written down yet, DeskCut starts it and tells you to ask again.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ...version,
+        ...timeRange,
+        row: { type: 'string', description: 'Only this row (name or id). Default: every row with sound.' },
+      },
+      additionalProperties: false,
+    },
+    annotations: readOnly,
+  },
+  {
     name: 'get_frames',
     title: 'Still frames',
     description:
@@ -151,14 +168,18 @@ const opSchema = {
       description: 'trim_clip: new start on the timeline; move_clip / add_clip: where it starts (s).',
     },
     end: { type: 'number', description: 'trim_clip: new end on the timeline (s).' },
-    row: { type: 'string', description: 'Row name or id.' },
+    row: { type: 'string', description: 'Row name or id. add_captions: the row whose speech to caption.' },
     layout: { type: 'string', enum: ['full', 'corner', 'side_by_side'] },
     x: { type: 'number', minimum: -0.5, maximum: 1.5 },
     y: { type: 'number', minimum: -0.5, maximum: 1.5 },
     scale: { type: 'number', minimum: 0.05, maximum: 4 },
     volume: { type: 'number', minimum: 0, maximum: 2 },
     file: { type: 'string', description: 'add_clip: imported file name or id.' },
-    kind: { type: 'string', enum: ['video', 'sound', 'text'] },
+    kind: {
+      type: 'string',
+      enum: ['video', 'sound', 'text', 'title', 'caption', 'callout'],
+      description: 'add_row: video|sound|text. add_text / set_text: title|caption|callout.',
+    },
     name: { type: 'string' },
     hidden: { type: 'boolean' },
     shape: { type: 'string', enum: ['16:9', '9:16', '1:1'] },
@@ -198,7 +219,8 @@ const EDIT_HELP =
   'set_clip {clip, layout? full|corner|side_by_side, x?, y?, scale?, volume? 0..2}; ' +
   'add_clip {file,start,row?}; add_row {kind,name?}; set_row {row,hidden}; set_shape {shape}; ' +
   'add_text {text, start, length?, kind? title|caption|callout, row?} (styled by the brand kit; *stars* highlight words in captions); set_text {clip, text?, kind?}. ' +
-  'Transitions, automatic captions from speech, speed and effects are not available yet: say so instead of faking them. ' +
+  'add_captions {row?} captions everything said in a row (default: the first row with sound) on its own "Captions" row, from the transcript DeskCut makes on this PC. ' +
+  'Transitions, speed and effects are not available yet: say so instead of faking them. ' +
   'Follow the editing rules from get_brand_kit.';
 
 export const STYLE_TOOLS: readonly ToolDefinition[] = [
@@ -329,7 +351,7 @@ export const RESOURCES: readonly ResourceDefinition[] = [
 export const SERVER_INSTRUCTIONS =
   'DeskCut is a video editor. These tools read the project the user has open in DeskCut. ' +
   'Start with get_project, then get_timeline. Times are seconds on the timeline. ' +
-  'For "where are the slow/quiet parts" use get_audio_levels and get_scene_changes; use get_frames to look at moments. ' +
+  'For "where are the slow/quiet parts" use get_audio_levels and get_scene_changes; use get_frames to look at moments; use get_transcript for what is said. ' +
   'To change the project, use propose_edits: the user reviews and applies the changes in DeskCut. ' +
   'Group edits into changes the user can accept one by one, give each a plain title, and fix rejected ones with update_proposal. ' +
   'Read get_brand_kit and follow its editing rules. If the user has no kit yet or wants one, ask a few questions about their videos and send a draft with propose_brand_kit.';

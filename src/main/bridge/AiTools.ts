@@ -24,6 +24,9 @@ import {
 } from '@shared/style/brandKit';
 import type { AspectRatio } from '@shared/types/project';
 import type { Clip } from '@shared/types/project';
+import type { SpeechSettings } from '@shared/ipc';
+import { phrasesForRow, rowMedia, speechRows, type Transcript } from '@shared/speech/transcript';
+import type { SpeechService } from '../speech/SpeechService';
 import { timelineLevels, type Peaks } from './audioLevels';
 import { frameTimes, renderFrame } from './frames';
 import { findSceneChanges, sceneParts } from './sceneChanges';
@@ -49,6 +52,9 @@ export interface AiToolsDeps {
   proposeKit?: (kit: BrandKit) => void;
   /** Path of the drawn picture of a text clip, when the app has drawn it. */
   textImage?: (clip: Clip, project: Project, aspect: AspectRatio) => string | null;
+  /** Local speech-to-text (P6b). */
+  speech?: SpeechService;
+  speechSettings?: () => SpeechSettings;
   now?: () => Date;
 }
 
@@ -59,6 +65,7 @@ const PERMISSION_TEXT: Record<keyof AiPermissions, string> = {
   readTimeline: 'reading the timeline',
   soundLevels: 'listening to sound levels',
   frames: 'looking at still frames',
+  speech: "reading what's said",
   autoApply: 'applying edits',
 };
 
@@ -87,6 +94,8 @@ export class AiTools {
           return this.proposeEdits(args, client);
         case 'update_proposal':
           return this.updateProposal(args, client);
+        case 'get_transcript':
+          return this.getTranscript(args);
         case 'get_brand_kit':
           return this.getBrandKit();
         case 'propose_brand_kit':
@@ -140,6 +149,138 @@ export class AiTools {
       );
     }
     return { project, missing };
+  }
+
+  /* Speech (P6b) */
+
+  /** The cached transcript of a file, with the user's model and language. */
+  private transcriptOf(item: MediaItem | undefined): Transcript | null {
+    if (!item?.fingerprint || !this.deps.speech) return null;
+    const { model, language } = this.speechSettings();
+    return this.deps.speech.cached(item.fingerprint, model, language);
+  }
+
+  private speechSettings(): SpeechSettings {
+    return this.deps.speechSettings?.() ?? { model: 'base', language: 'auto' };
+  }
+
+  /**
+   * Starts writing down files that aren't done yet (when the engine is set up). Returns what
+   * is still missing, in words the AI can pass on.
+   */
+  private startMissing(items: readonly MediaItem[]): { waiting: string[]; note?: string } {
+    const missing = items.filter((m) => !this.transcriptOf(m));
+    if (missing.length === 0 || !this.deps.speech) return { waiting: [] };
+    const { model, language } = this.speechSettings();
+    const status = this.deps.speech.status();
+    const names = missing.map((m) => m.name ?? m.path);
+    if (status.engine !== 'ready' || !status.models[model])
+      return {
+        waiting: names,
+        note:
+          status.engine === 'unsupported'
+            ? 'Speech-to-text is not available on this computer yet.'
+            : "Speech-to-text isn't set up yet. Ask the user to turn on Auto captions in DeskCut's Text panel once (it downloads the speech engine), then try again.",
+      };
+    for (const m of missing)
+      if (m.fingerprint)
+        void this.deps.speech
+          .transcribe({ path: m.path, fingerprint: m.fingerprint }, model, language)
+          .catch(() => undefined);
+    return {
+      waiting: names,
+      note: 'DeskCut is writing down the speech in these files now (about 1–2 minutes per 10 minutes of talk on this PC). Call get_transcript again in a while.',
+    };
+  }
+
+  private getTranscript(args: Args): ToolResult {
+    const { project } = this.open('speech');
+    const version = findVersion(project, str(args['version']));
+    const rowArg = str(args['row']);
+    const rows = speechRows(version, project.media).filter(
+      (r) => !rowArg || r.id === rowArg || r.name.toLowerCase() === rowArg.toLowerCase(),
+    );
+    if (rows.length === 0)
+      throw new ToolError(
+        rowArg ? `No row with sound called "${rowArg}".` : 'Nothing on the timeline has sound to write down.',
+      );
+    const byId = new Map(project.media.map((m) => [m.id, m]));
+    const from = num(args['from']) ?? 0;
+    const to = num(args['to']) ?? Number.POSITIVE_INFINITY;
+    const files = [
+      ...new Map(rows.flatMap((r) => rowMedia(r, project.media)).map((m) => [m.id, m])).values(),
+    ];
+    const pending = this.startMissing(files);
+    let total = 0;
+    const out = rows.map((row) => {
+      const lines = phrasesForRow(row, (id) => this.transcriptOf(byId.get(id))).filter(
+        (p) => p.end > from && p.start < to,
+      );
+      const shown = lines.slice(0, Math.max(0, 800 - total));
+      total += shown.length;
+      return {
+        row: row.name,
+        rowId: row.id,
+        lines: shown.map((p) => ({ start: p.start, end: p.end, at: formatTime(p.start), text: p.text })),
+        ...(shown.length < lines.length
+          ? { more: `${lines.length - shown.length} more lines: ask with from/to` }
+          : {}),
+      };
+    });
+    this.deps.log('Read what was said');
+    return text({
+      note: 'Times are on the timeline (seconds). Written down on this PC; names and rare words can be wrong.',
+      rows: out,
+      ...(pending.waiting.length ? { notWrittenDownYet: pending.waiting, status: pending.note } : {}),
+    });
+  }
+
+  /**
+   * The AI's `add_captions {row?}` becomes caption lines from the transcript (set_captions),
+   * so Review shows exactly what will be added. Changes that can't be expanded are rejected.
+   */
+  private expandCaptions(
+    project: Project,
+    version: Version,
+    raw: unknown,
+  ): { raw: unknown; rejected: UnsupportedRequest[] } {
+    if (!Array.isArray(raw)) return { raw, rejected: [] };
+    const rejected: UnsupportedRequest[] = [];
+    const byId = new Map(project.media.map((m) => [m.id, m]));
+    const kept = raw.filter((change: unknown, i) => {
+      const c = (change ?? {}) as Record<string, unknown>;
+      if (!Array.isArray(c['ops'])) return true;
+      const title = typeof c['title'] === 'string' ? c['title'] : `Change ${i + 1}`;
+      try {
+        c['ops'] = (c['ops'] as unknown[]).map((o) => {
+          const op = (o ?? {}) as Record<string, unknown>;
+          if (op['op'] !== 'add_captions' && op['op'] !== 'auto_captions') return o;
+          if (!this.deps.speech) throw new ToolError('Automatic captions are not available in this version.');
+          if (project.ai?.speech === false)
+            throw new ToolError(`The user turned off ${PERMISSION_TEXT.speech} for this project.`);
+          const rows = speechRows(version, project.media);
+          const ref = str(op['row']);
+          const row = ref
+            ? rows.find((r) => r.id === ref || r.name.toLowerCase() === ref.toLowerCase())
+            : rows[0];
+          if (!row)
+            throw new ToolError(
+              ref ? `No row with sound called "${ref}".` : 'Nothing on the timeline has sound to caption.',
+            );
+          const pending = this.startMissing(rowMedia(row, project.media));
+          if (pending.waiting.length)
+            throw new ToolError(pending.note ?? 'The speech is not written down yet.');
+          const phrases = phrasesForRow(row, (id) => this.transcriptOf(byId.get(id)));
+          if (phrases.length === 0) throw new ToolError(`No speech found in "${row.name}".`);
+          return { op: 'set_captions', from: row.id, phrases };
+        });
+        return true;
+      } catch (error) {
+        rejected.push({ title, reason: error instanceof Error ? error.message : String(error) });
+        return false;
+      }
+    });
+    return { raw: kept, rejected };
   }
 
   private kit(): BrandKit {
@@ -312,13 +453,14 @@ export class AiTools {
     base: Proposal,
     raw: unknown,
   ): Proposal & { rejected: UnsupportedRequest[] } {
-    const read = readChanges(raw);
+    const expanded = this.expandCaptions(project, version, raw);
+    const read = readChanges(expanded.raw);
     const checked = checkChanges(project, version, read.changes);
     return {
       ...base,
       changes: checked.accepted,
       unsupported: read.unsupported,
-      rejected: [...read.invalid, ...checked.rejected],
+      rejected: [...expanded.rejected, ...read.invalid, ...checked.rejected],
     };
   }
 

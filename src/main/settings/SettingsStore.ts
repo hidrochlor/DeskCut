@@ -5,6 +5,8 @@ import type { AppSettings } from '@shared/ipc';
 import { isRecord, runMigrations, type Migration } from '@shared/schema/migrations';
 import { parseRecent } from '../projects/recentProjects';
 import { parseKit } from '@shared/style/brandKit';
+import { isSpeechLanguage } from '@shared/speech/transcript';
+import type { SpeechSettings } from '@shared/ipc';
 
 export const SETTINGS_SCHEMA_VERSION = 1;
 
@@ -48,6 +50,7 @@ export class SettingsStore {
           ? this.data['projectsFolder']
           : this.defaults.projectsFolder,
       brandKit: parseKit(this.data['brandKit']),
+      speech: parseSpeech(this.data['speech']),
     };
   }
 
@@ -105,4 +108,13 @@ export function makeKey(): string {
   const bytes = randomBytes(16);
   const chars = Array.from(bytes, (b) => KEY_ALPHABET[b % KEY_ALPHABET.length]).join('');
   return `dk-${chars.match(/.{4}/g)?.join('-') ?? chars}`;
+}
+
+/** Speech-to-text choices; anything unknown falls back to the fast model and detection. */
+export function parseSpeech(raw: unknown): SpeechSettings {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  return {
+    model: r['model'] === 'small' ? 'small' : 'base',
+    language: isSpeechLanguage(r['language']) ? r['language'] : 'auto',
+  };
 }

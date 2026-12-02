@@ -27,6 +27,7 @@ ctx.session.start();
 ctx.exporter.start();
 ctx.ai.start();
 ctx.text.follow(ctx.store, ctx.style);
+ctx.speech.start();
 startShortcuts(ctx);
 new Shell(ctx).mount(root);
 void ctx.session.showStartScreen();

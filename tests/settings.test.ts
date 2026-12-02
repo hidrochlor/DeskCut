@@ -16,6 +16,7 @@ describe('SettingsStore', () => {
       recentProjects: [],
       projectsFolder: 'DeskCut',
       brandKit: DEFAULT_KIT,
+      speech: { model: 'base', language: 'auto' },
     });
   });
 

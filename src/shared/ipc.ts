@@ -8,13 +8,15 @@
  *   v4  export.*
  *   v5  ai.* (connection, permissions snapshot, status and activity events)
  *   v6  settings.brandKit / setBrandKit, text.store
+ *   v7  speech.* (local speech-to-text), settings.speech / setSpeech
  */
 import type { PrepareJob } from './types/media';
 import type { AspectRatio, MediaItem, Project, ProjectType } from './types/project';
 import type { BrandKit } from './style/brandKit';
+import type { SpeechModel, Transcript } from './speech/transcript';
 import type { Proposal } from './types/proposals';
 
-export const API_VERSION = 6;
+export const API_VERSION = 7;
 
 export const IpcChannel = {
   appInfo: 'app:info',
@@ -27,6 +29,14 @@ export const IpcChannel = {
   settingsPickProjectsFolder: 'settings:pick-projects-folder',
   settingsSetBrandKit: 'settings:set-brand-kit',
   textStore: 'text:store',
+  settingsSetSpeech: 'settings:set-speech',
+  speechStatus: 'speech:status',
+  speechInstall: 'speech:install',
+  speechCancelInstall: 'speech:cancel-install',
+  speechTranscribe: 'speech:transcribe',
+  speechCached: 'speech:cached',
+  speechCancel: 'speech:cancel',
+  speechEvent: 'speech:event',
   settingsSetProjectsFolder: 'settings:set-projects-folder',
   projectCreate: 'project:create',
   projectOpen: 'project:open',
@@ -67,7 +77,42 @@ export interface AppSettings {
   projectsFolder?: string;
   /** Added in v6: how every video looks by default. Always filled in by the app. */
   brandKit?: BrandKit;
+  /** Added in v7: speech-to-text choices. Always filled in by the app. */
+  speech?: SpeechSettings;
 }
+
+export interface SpeechSettings {
+  model: SpeechModel;
+  /** "auto" or a two-letter language code (see SPEECH_LANGUAGES). */
+  language: string;
+}
+
+/** Whether speech-to-text can run on this computer. */
+export interface EngineStatus {
+  /** ready · missing (needs the one-time download) · unsupported (no build for this computer). */
+  engine: 'ready' | 'missing' | 'unsupported';
+  /** Which models are downloaded. */
+  models: Record<SpeechModel, boolean>;
+}
+
+export interface InstallProgress {
+  stage: 'engine' | 'model' | 'checking';
+  received: number;
+  total: number;
+}
+
+/** A media file to write down: where it is and its cache name. */
+export interface SpeechSource {
+  path: string;
+  fingerprint: string;
+}
+
+export type SpeechEvent =
+  | { type: 'status'; status: EngineStatus }
+  | { type: 'install'; progress: InstallProgress }
+  | { type: 'progress'; fingerprint: string; percent: number }
+  | { type: 'done'; fingerprint: string }
+  | { type: 'error'; fingerprint: string | null; message: string };
 
 /** One entry in the Start screen's Recent list. */
 export interface RecentProject {
@@ -187,6 +232,19 @@ export interface DeskCutApi {
     /** null goes back to the default (Videos/DeskCut). */
     setProjectsFolder(path: string | null): Promise<AppSettings>;
     setBrandKit(kit: BrandKit): Promise<AppSettings>;
+    setSpeech(speech: SpeechSettings): Promise<AppSettings>;
+  };
+  speech: {
+    status(): Promise<EngineStatus>;
+    /** One-time download of the engine and this model. Progress arrives through onEvent. */
+    install(model: SpeechModel): Promise<EngineStatus>;
+    cancelInstall(): Promise<void>;
+    /** Words with times for one imported file (cached). Progress arrives through onEvent. */
+    transcribe(source: SpeechSource, model: SpeechModel, language: string): Promise<Transcript>;
+    /** A finished transcript, without starting one. */
+    cached(fingerprint: string, model: SpeechModel, language: string): Promise<Transcript | null>;
+    cancel(fingerprint: string): Promise<void>;
+    onEvent(listener: (event: SpeechEvent) => void): () => void;
   };
   text: {
     /** Keeps a drawn text clip (PNG) so export and the AI's frames can use it. Resolves to its file. */
