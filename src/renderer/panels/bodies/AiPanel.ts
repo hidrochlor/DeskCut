@@ -133,7 +133,7 @@ export class AiPanel extends Component implements HeaderBar {
     }
     if (proposals.length === 0 && !state.ai.kitDraft) {
       // A prompt to try; it goes away as soon as the first edit arrives.
-      feed.append(h('p', { class: 'dc-ai__hint' }, 'Can you see my current project?'));
+      feed.append(this.tryPrompt('Can you see my current project?'));
     }
     for (const p of proposals) feed.append(this.proposal(p));
     return feed;
@@ -189,7 +189,11 @@ export class AiPanel extends Component implements HeaderBar {
     });
     if (expandable && this.open.has(id)) {
       row.append(
-        h('div', { class: 'dc-ai__steps' }, ...c.ops.map((op) => h('div', { class: 'dc-ai__step' }, describeOp(op)))),
+        h(
+          'div',
+          { class: 'dc-ai__steps' },
+          ...c.ops.map((op) => h('div', { class: 'dc-ai__step' }, describeOp(op))),
+        ),
       );
     }
     return row;
@@ -219,7 +223,11 @@ export class AiPanel extends Component implements HeaderBar {
             'button',
             {
               class: cx('dc-ai__caret', isOpen && 'dc-ai__caret--open'),
-              attrs: { type: 'button', 'aria-expanded': String(isOpen), 'aria-label': isOpen ? 'Hide steps' : 'Show steps' },
+              attrs: {
+                type: 'button',
+                'aria-expanded': String(isOpen),
+                'aria-label': isOpen ? 'Hide steps' : 'Show steps',
+              },
               on: { click: toggle },
             },
             icon('arrowDown', 14),
@@ -238,11 +246,7 @@ export class AiPanel extends Component implements HeaderBar {
     return h(
       'div',
       {
-        class: cx(
-          'dc-ai__row',
-          o.nested && 'dc-ai__row--nested',
-          p && `dc-ai__row--${p.status}`,
-        ),
+        class: cx('dc-ai__row', o.nested && 'dc-ai__row--nested', p && `dc-ai__row--${p.status}`),
       },
       head,
     );
@@ -278,11 +282,49 @@ export class AiPanel extends Component implements HeaderBar {
       ...[...activity]
         .reverse()
         .map((a) =>
-          h('div', { class: 'dc-ai__line' }, h('span', { class: 'dc-ai__time' }, a.at), h('span', {}, a.text)),
+          h(
+            'div',
+            { class: 'dc-ai__line' },
+            h('span', { class: 'dc-ai__time' }, a.at),
+            h('span', {}, a.text),
+          ),
         ),
     );
   }
 
+  /** An example prompt with a copy button, to paste into your AI app. */
+  private tryPrompt(text: string): HTMLElement {
+    const label = h('span', { class: 'dc-ai__try-label' }, 'Copy');
+    const button = h(
+      'button',
+      {
+        class: 'dc-ai__try-copy',
+        attrs: {
+          type: 'button',
+          'aria-label': `Copy “${text}”`,
+          title: 'Copy, then paste it into your AI app',
+        },
+        on: {
+          click: async () => {
+            try {
+              await navigator.clipboard.writeText(text);
+              label.replaceChildren('Copied');
+            } catch {
+              label.replaceChildren('Couldn’t copy');
+            }
+          },
+        },
+      },
+      icon('copy', 12),
+      label,
+    );
+    return h(
+      'div',
+      { class: 'dc-ai__hint' },
+      h('span', { class: 'dc-ai__hint-title' }, 'Try asking your AI'),
+      h('div', { class: 'dc-ai__try' }, h('span', { class: 'dc-ai__try-text' }, text), button),
+    );
+  }
 }
 
 function clock(iso: string): string {

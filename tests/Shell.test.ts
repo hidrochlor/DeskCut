@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { activeVersion } from '@shared/project/createProject';
 import { Shell } from '@renderer/shell/Shell';
 import { createAppContext, type AppContext } from '@renderer/state/AppContext';
@@ -165,4 +165,13 @@ describe('Shell', () => {
     expect(center.style.getPropertyValue('--dc-tl-height')).toBe('364px');
   });
 
+  it('the AI panel offers an example prompt with a copy button', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    railButton('ai').click();
+    q<HTMLButtonElement>('.dc-ai__try-copy')!.click();
+    await Promise.resolve();
+    expect(writeText).toHaveBeenCalledWith('Can you see my current project?');
+    expect(q('.dc-ai__try-copy')?.textContent).toBe('Copied');
+  });
 });

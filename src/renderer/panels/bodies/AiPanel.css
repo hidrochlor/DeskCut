@@ -107,12 +107,54 @@
 }
 
 .dc-ai__hint {
-  margin: 0;
-  padding: 72px 0;
-  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--dc-space-2);
+  padding: 64px var(--dc-space-3);
+}
+
+.dc-ai__hint-title {
+  font-size: var(--dc-text-sm);
+  color: var(--dc-color-text-faint);
+}
+
+/* The example prompt, with its copy button */
+.dc-ai__try {
+  display: flex;
+  align-items: center;
+  gap: var(--dc-space-2);
+  max-width: 100%;
+  padding: 4px 4px 4px 10px;
+  border: 1px solid var(--dc-color-border);
+  border-radius: var(--dc-radius-sm);
+  background: var(--dc-color-sunken);
+}
+
+.dc-ai__try-text {
+  min-width: 0;
   font-size: var(--dc-text-md);
   font-style: italic;
-  color: var(--dc-color-text-faint);
+  color: var(--dc-color-text-soft);
+  user-select: text;
+}
+
+.dc-ai__try-copy {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--dc-radius-xs);
+  background: var(--dc-color-panel-2);
+  color: var(--dc-color-text-muted);
+  font-size: var(--dc-text-sm);
+}
+
+.dc-ai__try-copy:hover {
+  color: var(--dc-color-text);
 }
 
 .dc-ai__row {
@@ -254,4 +296,3 @@
   font-size: var(--dc-text-sm);
   color: var(--dc-color-text-muted);
 }
-
