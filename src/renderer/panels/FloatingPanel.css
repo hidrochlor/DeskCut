@@ -142,6 +142,8 @@
 }
 
 .dc-panel__body {
+  /* Panel content can adapt to the panel's width (narrow when docked): @container dc-panel (…). */
+  container: dc-panel / inline-size;
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;

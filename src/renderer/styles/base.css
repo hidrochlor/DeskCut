@@ -106,10 +106,11 @@ button:disabled {
 .dc-style__chip,
 .dc-export__chip,
 .dc-trn__sides .dc-trn__chip {
-  flex: 1 1 0;
+  /* Longer labels get more room, so short ones don't force the long ones to cut off. */
+  flex: 1 1 auto;
   min-width: 0;
   height: calc(var(--dc-field-height) - 6px);
-  padding: 0 8px;
+  padding: 0 6px;
   border: none;
   border-radius: var(--dc-radius-xs);
   background: transparent;
@@ -181,3 +182,30 @@ button:disabled {
   cursor: default;
 }
 
+/*
+ * Narrow panels (a thin dock). Panel bodies are size containers (FloatingPanel.css), so this
+ * reacts to the panel's width, not the window's. Side padding tightens everywhere by giving the
+ * panel content a smaller --dc-space-4, and "Brand" / "This video" tags keep only their icon.
+ */
+@container dc-panel (max-width: 300px) {
+  .dc-panel__body > * {
+    --dc-space-4: var(--dc-space-3);
+  }
+
+  .dc-style__brand-text,
+  .dc-style__own-text {
+    display: none;
+  }
+
+  .dc-style__own {
+    padding: 4px;
+  }
+}
+
+/* Section labels in panels stay on one line; the full text is in their tooltip. */
+.dc-layers__label,
+.dc-text__label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

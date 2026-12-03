@@ -61,9 +61,20 @@ export class LayersPanel extends Component {
     const pictures = version.rows.filter((r) => r.kind !== 'sound');
     const sounds = version.rows.filter((r) => r.kind === 'sound');
     this.body.append(
-      h('div', { class: 'dc-layers__label' }, 'PICTURE · TOP ROW SHOWS OVER THE ONES BELOW'),
+      h(
+        'div',
+        { class: 'dc-layers__label', attrs: { title: 'Picture: the top row shows over the ones below' } },
+        'PICTURE · TOP ROW SHOWS OVER THE ONES BELOW',
+      ),
       this.section(pictures, version, names),
-      h('div', { class: 'dc-layers__label dc-layers__label--sound' }, 'SOUND · ALL ROWS PLAY TOGETHER'),
+      h(
+        'div',
+        {
+          class: 'dc-layers__label dc-layers__label--sound',
+          attrs: { title: 'Sound: all rows play together' },
+        },
+        'SOUND · ALL ROWS PLAY TOGETHER',
+      ),
       this.section(sounds, version, names),
       h(
         'div',

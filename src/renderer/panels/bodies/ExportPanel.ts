@@ -143,7 +143,7 @@ export class ExportPanel extends Component {
             'button',
             {
               class: 'dc-export__chip',
-              attrs: { type: 'button', 'aria-pressed': String(v === value), disabled: busy },
+              attrs: { type: 'button', 'aria-pressed': String(v === value), disabled: busy, title: label },
               on: {
                 click: () => {
                   pick(v);

@@ -143,6 +143,7 @@
 }
 
 .dc-style__sample-callout {
+  white-space: nowrap;
   font-weight: 700;
   padding: 4px 8px;
   border-radius: 5px;

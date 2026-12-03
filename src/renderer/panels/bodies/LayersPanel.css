@@ -164,16 +164,22 @@
 }
 
 .dc-layers__add {
-  display: flex;
+  /* As many buttons per line as fit; they move to a new line instead of breaking their text. */
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
   gap: 6px;
   padding: var(--dc-space-3) var(--dc-space-4) var(--dc-space-4);
   border-top: 1px solid var(--dc-color-border);
 }
 
 .dc-layers__add-btn {
-  flex: 1 1 0;
-  height: 34px;
-  border-radius: var(--dc-radius-md);
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: var(--dc-radius-sm);
   border: 1px dashed #4a4a54;
   background: transparent;
   color: var(--dc-color-text);
@@ -215,4 +221,16 @@
 
 .dc-layers__menu-item--danger {
   color: var(--dc-color-red);
+}
+
+/* Narrow (docked thin): smaller row buttons so the name keeps its room. */
+@container dc-panel (max-width: 300px) {
+  .dc-layers__item {
+    gap: 6px;
+  }
+
+  .dc-layers__btn {
+    width: 24px;
+    height: 24px;
+  }
 }

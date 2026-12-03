@@ -75,6 +75,9 @@
 .dc-text__use {
   font-size: var(--dc-text-xs);
   color: var(--dc-color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dc-text__sample {
@@ -220,7 +223,12 @@
 }
 
 .dc-text__save {
-  height: 32px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   border-radius: var(--dc-radius-md);
   border: 1px solid var(--dc-color-border);
   background: transparent;
@@ -253,3 +261,19 @@
   cursor: pointer;
 }
 
+/* Narrow (docked thin) */
+@container dc-panel (max-width: 300px) {
+  .dc-text__row {
+    gap: var(--dc-space-2);
+  }
+
+  .dc-text__sample {
+    width: 80px;
+  }
+
+  /* Language and accuracy stack instead of squeezing side by side. */
+  .dc-text__auto-opts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--dc-space-2);
+  }
+}

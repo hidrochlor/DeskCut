@@ -48,12 +48,17 @@ export function linkTag(own: boolean, what: string, onReset: () => void): HTMLEl
       'span',
       { class: 'dc-style__brand', attrs: { title: 'Follows your brand kit' } },
       icon('link', 12, 2.2),
-      'Brand',
+      h('span', { class: 'dc-style__brand-text' }, 'Brand'),
     );
   return h(
     'span',
     { class: 'dc-style__own-wrap' },
-    h('span', { class: 'dc-style__own' }, h('span', { class: 'dc-style__own-dot' }), 'This video'),
+    h(
+      'span',
+      { class: 'dc-style__own', attrs: { title: 'Changed in this video only' } },
+      h('span', { class: 'dc-style__own-dot' }),
+      h('span', { class: 'dc-style__own-text' }, 'This video'),
+    ),
     h(
       'button',
       {
@@ -82,7 +87,7 @@ export function chips<T extends string>(
         'button',
         {
           class: 'dc-style__chip',
-          attrs: { type: 'button', 'aria-pressed': v === value ? 'true' : 'false', disabled },
+          attrs: { type: 'button', 'aria-pressed': v === value ? 'true' : 'false', disabled, title: text },
           on: { click: () => onPick(v) },
         },
         text,
