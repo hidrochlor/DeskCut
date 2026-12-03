@@ -50,8 +50,9 @@ deskcut/
       Validator.ts           checks every edit, user or AI
     main/
       index.ts               starts services, window, IPC
-      ffmpeg/                FfmpegLocator (finds bundled FFmpeg), runProcess (no shell, cancellable, progress)
+      ffmpeg/                FfmpegLocator (vendor/ffmpeg 7.1 on Windows → ffmpeg-static → PATH), runProcess (no shell, cancellable, progress)
       media/                 MediaService (import + prepare), probe, ffmpegArgs, PeakAccumulator, MediaCache
+                             HEIC/HEIF photos get a full-size JPG copy (proxyPath) used by preview and export
       jobs/JobQueue.ts       one heavy job at a time, by priority
       folders/               FolderWatcher, StableFileWaiter (waits until a recording finishes saving)
       settings/              SettingsStore (versioned JSON in the app data folder; also the Recent list)

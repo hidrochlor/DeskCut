@@ -4,7 +4,7 @@ import type { MediaKind } from '../types/project';
 const EXTENSIONS: Record<MediaKind, readonly string[]> = {
   video: ['mp4', 'mov', 'm4v', 'mkv', 'webm', 'avi', 'mts', 'm2ts', '3gp', 'flv', 'wmv'],
   audio: ['mp3', 'wav', 'm4a', 'aac', 'flac', 'ogg', 'opus', 'wma'],
-  image: ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif'],
+  image: ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'heic', 'heif'],
 };
 
 export function extensionOf(path: string): string {
@@ -24,6 +24,13 @@ export function kindFromExtension(path: string): MediaKind | null {
     if (list.includes(ext)) return kind;
   }
   return null;
+}
+
+/** Photo types the preview can't show (phone HEIC/HEIF): they get a JPG copy when imported. */
+const NEEDS_PHOTO_COPY: readonly string[] = ['heic', 'heif'];
+
+export function needsPhotoCopy(path: string): boolean {
+  return NEEDS_PHOTO_COPY.includes(extensionOf(path));
 }
 
 export function isSupportedFile(path: string): boolean {

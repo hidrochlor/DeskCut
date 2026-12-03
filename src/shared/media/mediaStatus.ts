@@ -1,3 +1,4 @@
+import { needsPhotoCopy } from './fileTypes';
 import type { PrepareJob, PrepareStep } from '../types/media';
 import type { MediaItem } from '../types/project';
 
@@ -15,7 +16,8 @@ export function requiredSteps(item: MediaItem): PrepareStep[] {
   const steps: PrepareStep[] = [];
   if (item.kind !== 'audio') steps.push('thumbnail');
   if (item.info?.hasAudio) steps.push('waveform');
-  if (item.kind === 'video') steps.push('proxy');
+  // Videos get a light editing copy; HEIC/HEIF photos a full-size JPG the preview can show.
+  if (item.kind === 'video' || (item.kind === 'image' && needsPhotoCopy(item.path))) steps.push('proxy');
   return steps;
 }
 

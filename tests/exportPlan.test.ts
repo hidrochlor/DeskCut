@@ -106,4 +106,18 @@ describe('export plan', () => {
     const { args } = plan(p);
     expect(args.join(' ')).toContain('-loop 1 -framerate 30 -t 5 -i /img/logo.png');
   });
+
+  it('phone photos (HEIC) export from their full-size JPG copy', () => {
+    const p0 = projectWithMedia();
+    const withCopy = {
+      ...p0,
+      media: p0.media.map((m) =>
+        m.id === 'm-logo' ? { ...m, path: '/img/IMG_1.HEIC', proxyPath: '/cache/IMG_1/photo.jpg' } : m,
+      ),
+    };
+    const p = run(withCopy, new AddClip(rowId(activeVersion(withCopy), 'Video 1'), 'm-logo', 0));
+    const line = plan(p).args.join(' ');
+    expect(line).toContain('-i /cache/IMG_1/photo.jpg');
+    expect(line).not.toContain('IMG_1.HEIC');
+  });
 });

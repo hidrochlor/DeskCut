@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSupportedFile, kindFromExtension } from '@shared/media/fileTypes';
+import { isSupportedFile, kindFromExtension, needsPhotoCopy } from '@shared/media/fileTypes';
 import { mediaStatus, requiredSteps } from '@shared/media/mediaStatus';
 import { mediaUrl, pathFromMediaUrl } from '@shared/media/mediaUrl';
 import type { MediaItem } from '@shared/types/project';
@@ -16,6 +16,10 @@ describe('file types', () => {
     expect(kindFromExtension('C:\\Rec\\Clip.MP4')).toBe('video');
     expect(kindFromExtension('/a/b/song.flac')).toBe('audio');
     expect(kindFromExtension('shot.jpeg')).toBe('image');
+    expect(kindFromExtension('IMG_0001.HEIC')).toBe('image');
+    expect(kindFromExtension('photo.heif')).toBe('image');
+    expect(needsPhotoCopy('IMG_0001.HEIC')).toBe(true);
+    expect(needsPhotoCopy('shot.jpg')).toBe(false);
     expect(isSupportedFile('notes.txt')).toBe(false);
     expect(isSupportedFile('no-extension')).toBe(false);
   });
@@ -41,6 +45,18 @@ describe('mediaStatus', () => {
       'thumbnail',
     ]);
     expect(requiredSteps({ ...video, kind: 'audio' })).toEqual(['waveform']);
+  });
+
+  it('a HEIC/HEIF photo also needs a JPG copy the preview can show', () => {
+    const photo: MediaItem = {
+      ...video,
+      kind: 'image',
+      path: 'C:/Phone/IMG_0001.HEIC',
+      info: { ...video.info!, hasAudio: false },
+    };
+    expect(requiredSteps(photo)).toEqual(['thumbnail', 'proxy']);
+    expect(requiredSteps({ ...photo, path: '/p/shot.heif' })).toEqual(['thumbnail', 'proxy']);
+    expect(requiredSteps({ ...photo, path: '/p/shot.jpg' })).toEqual(['thumbnail']);
   });
 
   it('shows the editing copy progress while preparing', () => {

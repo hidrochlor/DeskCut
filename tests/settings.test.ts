@@ -47,7 +47,10 @@ describe('SettingsStore', () => {
     const file = tempFile();
     new SettingsStore(file).update({ exportDefaults: { quality: '720p', hardware: false } });
     expect(new SettingsStore(file).get().exportDefaults).toEqual({ quality: '720p', hardware: false });
-    expect(parseExportDefaults({ quality: '8k', hardware: 'yes' })).toEqual({ quality: '1080p', hardware: true });
+    expect(parseExportDefaults({ quality: '8k', hardware: 'yes' })).toEqual({
+      quality: '1080p',
+      hardware: true,
+    });
   });
 
   it('saves and reloads', () => {

@@ -90,6 +90,14 @@ export function thumbnailArgs(
   ];
 }
 
+/**
+ * Full-size JPG of a photo the preview can't show (HEIC/HEIF from phones). FFmpeg 7.1+ joins the
+ * tiles phones store and turns the picture upright. High quality: export uses this copy too.
+ */
+export function photoCopyArgs(input: string, output: string): string[] {
+  return ['-hide_banner', '-nostdin', '-y', '-i', input, '-frames:v', '1', '-q:v', '2', output];
+}
+
 /** Raw sound for the waveform: one channel, 8000 samples a second, 16-bit, written to stdout. */
 export const WAVEFORM_SAMPLE_RATE = 8000;
 

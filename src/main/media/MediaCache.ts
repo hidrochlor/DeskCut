@@ -36,6 +36,11 @@ export class MediaCache {
     return join(this.folderFor(fingerprint), 'proxy.mp4');
   }
 
+  /** Full-size JPG of a photo the preview can't show (HEIC/HEIF). */
+  photoPath(fingerprint: string): string {
+    return join(this.folderFor(fingerprint), 'photo.jpg');
+  }
+
   waveformPath(fingerprint: string): string {
     return join(this.folderFor(fingerprint), 'waveform.json');
   }

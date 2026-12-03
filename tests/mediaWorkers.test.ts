@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { JobQueue } from '../src/main/jobs/JobQueue';
 import { StableFileWaiter, type FileStat } from '../src/main/folders/StableFileWaiter';
-import { proxyArgs, proxyFps, proxySize } from '../src/main/media/ffmpegArgs';
+import { photoCopyArgs, proxyArgs, proxyFps, proxySize } from '../src/main/media/ffmpegArgs';
 import { PeakAccumulator } from '../src/main/media/PeakAccumulator';
 
 describe('editing copy settings', () => {
@@ -44,6 +44,16 @@ describe('editing copy settings', () => {
     expect(args).toContain('C:\\My Videos\\clip 1.mp4');
     expect(args).toContain('scale=960:540:flags=bicubic,fps=60');
     expect(args.at(-1)).toBe('out.mp4');
+  });
+});
+
+describe('photo copy', () => {
+  it('writes one full-size, high-quality JPG frame', () => {
+    const args = photoCopyArgs('C:/My Photos/IMG 1.heic', 'out.jpg');
+    expect(args[args.indexOf('-i') + 1]).toBe('C:/My Photos/IMG 1.heic');
+    expect(args.join(' ')).toContain('-frames:v 1 -q:v 2');
+    expect(args.join(' ')).not.toContain('scale');
+    expect(args.at(-1)).toBe('out.jpg');
   });
 });
 

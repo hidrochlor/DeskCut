@@ -209,7 +209,8 @@ export class PreviewEngine extends Component {
   private ensurePicture(layer: ActiveLayer): Picture | null {
     const item = layer.media;
     if (!item || (item.kind !== 'video' && item.kind !== 'image')) return null;
-    const src = mediaUrl(item.kind === 'video' ? (item.proxyPath ?? item.path) : item.path);
+    // Videos play their editing copy; HEIC/HEIF photos show their JPG copy (proxyPath).
+    const src = mediaUrl(item.proxyPath ?? item.path);
     let el = this.pictures.get(layer.clip.id);
     if (el && el.getAttribute('src') !== src) {
       // The editing copy finished: switch to it at the same moment.

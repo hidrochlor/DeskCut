@@ -9,5 +9,7 @@ Thumbs.db
 
 # Repo transfer files
 *.bundle
-_to_delete/
 
+
+# FFmpeg downloaded by scripts/ensure-binaries.mjs
+vendor/

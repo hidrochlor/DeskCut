@@ -146,7 +146,17 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
 
       const input =
         item.kind === 'image'
-          ? addInput(['-loop', '1', '-framerate', String(fps), '-t', num(length), '-i', item.path])
+          ? // Photos: the full-size JPG copy when there is one (HEIC/HEIF), so export matches the preview.
+            addInput([
+              '-loop',
+              '1',
+              '-framerate',
+              String(fps),
+              '-t',
+              num(length),
+              '-i',
+              item.proxyPath ?? item.path,
+            ])
           : addInput(['-ss', num(clip.inSec), '-t', num(length), '-i', source(item)]);
       const transform = transformOf(clip);
       const placed = placement(item, options.aspect, transform, clip.inSec);

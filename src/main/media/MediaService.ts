@@ -24,7 +24,7 @@ import {
   runProcess,
 } from '../ffmpeg/runProcess';
 import type { JobQueue } from '../jobs/JobQueue';
-import { proxyArgs, thumbnailArgs, WAVEFORM_SAMPLE_RATE, waveformArgs } from './ffmpegArgs';
+import { photoCopyArgs, proxyArgs, thumbnailArgs, WAVEFORM_SAMPLE_RATE, waveformArgs } from './ffmpegArgs';
 import { MediaCache } from './MediaCache';
 import { PeakAccumulator } from './PeakAccumulator';
 import { probeFile } from './probe';
@@ -158,7 +158,9 @@ export class MediaService {
     // Reuse anything made earlier for this exact file.
     const thumb = cache.existing(cache.thumbnailPath(fingerprint));
     const wave = cache.existing(cache.waveformPath(fingerprint));
-    const proxy = cache.existing(cache.proxyPath(fingerprint));
+    const proxy = cache.existing(
+      kind === 'image' ? cache.photoPath(fingerprint) : cache.proxyPath(fingerprint),
+    );
     if (thumb) item.thumbnailPath = thumb;
     if (wave) item.waveformPath = wave;
     if (proxy) item.proxyPath = proxy;
@@ -260,6 +262,20 @@ export class MediaService {
         return final;
       }
       case 'proxy': {
+        if (item.kind === 'image') {
+          const final = cache.photoPath(fingerprint);
+          const temp = final.replace(/\.jpg$/, '.tmp.jpg');
+          try {
+            await runProcess(ffmpeg.ffmpeg, photoCopyArgs(item.path, temp), { signal });
+          } catch (error) {
+            if (error instanceof CancelledError || error instanceof ProgramMissingError) throw error;
+            throw new Error('couldn’t read this photo type; run "npm run setup" to get FFmpeg 7.1', {
+              cause: error,
+            });
+          }
+          await rename(temp, final);
+          return final;
+        }
         const final = cache.proxyPath(fingerprint);
         const temp = final.replace(/\.mp4$/, '.tmp.mp4');
         const parser = new FfmpegProgressParser(info.durationSec, progress);
