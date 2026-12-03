@@ -337,6 +337,17 @@ export class TimelineView extends Component {
         if (peaks && canvas.isConnected) drawPeaks(canvas, peaks, clip.inSec, clip.outSec, width);
       });
     }
+    // Keyframes: a diamond at each one; click to jump there.
+    for (const key of clip.keys ?? []) {
+      el.append(
+        h('span', {
+          class: 'dc-tl__key',
+          style: { left: `${key.t * zoom}px` },
+          dataset: { keyT: String(key.t), keyClip: clip.id },
+          attrs: { title: `Keyframe at ${formatTime(clip.startSec + key.t)}` },
+        }),
+      );
+    }
     if (!row.locked && width >= 14) {
       el.append(
         h('span', { class: 'dc-tl__trim dc-tl__trim--start', dataset: { trim: 'start', clip: clip.id } }),
@@ -376,6 +387,17 @@ export class TimelineView extends Component {
     const target = event.target as HTMLElement;
     const state = this.ctx.store.get();
     const version = activeVersion(state.project);
+    // A keyframe diamond: select its clip and jump to it.
+    const keyEl = target.closest<HTMLElement>('[data-key-t]');
+    if (keyEl?.dataset['keyClip']) {
+      const found = findClip(version, keyEl.dataset['keyClip']);
+      if (found) {
+        this.ctx.actions.selectClips([found.clip.id]);
+        this.ctx.playback.seek(found.clip.startSec + Number(keyEl.dataset['keyT']));
+      }
+      event.preventDefault();
+      return;
+    }
     const clipEl = target.closest<HTMLElement>('[data-clip]');
     const clipId = clipEl?.dataset['clip'];
 

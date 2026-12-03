@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AddClip,
   SetClipCrop,
+  SetClipKeys,
   SetClipLook,
   SetClipSound,
   SetClipTransform,
@@ -81,12 +82,22 @@ describe.skipIf(!ffmpegWorks)('export with real FFmpeg', () => {
     const v = activeVersion(project);
     const top = new AddRow('video', 'Logo');
     const logo = new AddClip(top.row.id, 'i', 0.5);
+    const main = new AddClip(v.rows.find((r) => r.name === 'Video 1')!.id, 'v', 0);
     const commands: Command[] = [
-      new AddClip(v.rows.find((r) => r.name === 'Video 1')!.id, 'v', 0),
+      main,
       top,
       logo,
       new SetClipTransform(logo.clipId, CORNER_TRANSFORM),
       new AddClip(v.rows.find((r) => r.name === 'Sound 1')!.id, 's', 1),
+      // P9 keyframes: a slow zoom on the main picture, and the logo pops in and fades.
+      new SetClipKeys(main.clipId, [
+        { t: 0, pose: { scale: 1 } },
+        { t: 3, pose: { scale: 1.2, x: -0.05 }, ease: 'linear' },
+      ]),
+      new SetClipKeys(logo.clipId, [
+        { t: 0, pose: { x: 0.1, opacity: 0 } },
+        { t: 1, pose: { x: 0, opacity: 1, scale: 1.2 }, ease: 'outBack' },
+      ]),
     ];
     let history = emptyHistory();
     for (const c of commands) ({ project, history } = execute(project, history, c));

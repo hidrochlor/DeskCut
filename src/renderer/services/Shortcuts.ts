@@ -39,6 +39,12 @@ export const SHORTCUTS: readonly Shortcut[] = [
     run: (c) => void c.style.addTextAtPlayhead(),
   },
   {
+    keys: 'K',
+    description: 'Add or remove a keyframe at the playhead (selected clip)',
+    matches: (e) => e.key.toLowerCase() === 'k' && !ctrl(e) && !e.altKey,
+    run: (c) => void c.edit.toggleKeyframe(),
+  },
+  {
     keys: 'Del',
     description: 'Delete selected clips',
     matches: (e) => e.key === 'Delete' || e.key === 'Backspace',

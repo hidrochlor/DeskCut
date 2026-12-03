@@ -408,3 +408,31 @@
   border: 1px dashed #6b6b76;
   background: repeating-linear-gradient(135deg, #2c2c33 0 3px, #17171b 3px 6px);
 }
+
+/* Keyframe diamonds along the bottom of a clip */
+.dc-tl__key {
+  position: absolute;
+  bottom: 2px;
+  z-index: 2;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  transform: rotate(45deg);
+  border: 1px solid var(--dc-color-frame);
+  border-radius: 1px;
+  background: var(--dc-color-yellow);
+  cursor: pointer;
+}
+
+.dc-tl__key:hover {
+  background: var(--dc-color-text);
+}
+
+.dc-tl__clip--selected .dc-tl__key {
+  background: var(--dc-color-accent-text);
+}
+
+/* The keyframe tool when the playhead is on a keyframe */
+.dc-tl__tool--on {
+  color: var(--dc-color-yellow);
+}

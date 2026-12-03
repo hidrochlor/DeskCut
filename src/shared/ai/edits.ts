@@ -14,7 +14,10 @@ import {
   SetClipCrop,
   SplitClips,
   TrimClip,
+  SetClipKeys,
 } from '../commands/clipCommands';
+import { MAX_KEYS } from '../motion/keyframes';
+import { ANIMATED_CHANNELS, EASES, type Ease } from '../motion/MotionSpec';
 import { CommandError, type Command, type CommandContext } from '../commands/Command';
 import { AddRow, SetAspect, SetRowFlag } from '../commands/rowCommands';
 import { AddTransition } from '../commands/transitionCommands';
@@ -25,6 +28,7 @@ import { formatTime } from '../project/resolution';
 import { CORNER_TRANSFORM } from '../timeline/geometry';
 import {
   clipAt,
+  clipDuration,
   DEFAULT_TRANSFORM,
   findClip,
   rowKindFor,
@@ -234,6 +238,38 @@ function readOp(raw: unknown, note: (reason: string) => void = () => undefined):
       const crop = record('crop', ['left', 'right', 'top', 'bottom']);
       if (!look && !crop) throw new Error('"set_look" needs "look" and/or "crop".');
       return with_({ op, clip: s('clip')! }, { look, crop });
+    }
+    case 'set_keyframes': {
+      const raw = o['frames'];
+      if (!Array.isArray(raw)) throw new Error('"set_keyframes" needs a list "frames" ([] removes them).');
+      if (raw.length > MAX_KEYS) throw new Error(`"set_keyframes" takes at most ${MAX_KEYS} frames.`);
+      const frames = raw.map((item, i) => {
+        const f = (item ?? {}) as Record<string, unknown>;
+        if (typeof f['at'] !== 'number' || !Number.isFinite(f['at']))
+          throw new Error(`Frame ${i + 1} needs a number "at" (timeline seconds).`);
+        const frame: Extract<EditOp, { op: 'set_keyframes' }>['frames'][number] = { at: f['at'] };
+        for (const ch of ANIMATED_CHANNELS) {
+          const v = f[ch];
+          if (v === undefined) continue;
+          if (typeof v !== 'number' || !Number.isFinite(v))
+            throw new Error(`Frame ${i + 1}: "${ch}" must be a number.`);
+          frame[ch as 'x' | 'y' | 'scale' | 'opacity'] = v;
+        }
+        for (const key of Object.keys(f))
+          if (!['at', 'ease', ...ANIMATED_CHANNELS].includes(key))
+            note(
+              `Frame ${i + 1}: "${key}" can't be keyframed yet (only ${ANIMATED_CHANNELS.join(', ')}); it was left out.`,
+            );
+        if (f['ease'] !== undefined) {
+          if (!EASES.includes(f['ease'] as Ease))
+            throw new Error(`Frame ${i + 1}: "ease" must be one of ${EASES.join(', ')}.`);
+          frame.ease = f['ease'] as Ease;
+        }
+        if (Object.keys(frame).filter((k) => k !== 'at' && k !== 'ease').length === 0)
+          throw new Error(`Frame ${i + 1} sets nothing (give x, y, scale or opacity).`);
+        return frame;
+      });
+      return { op, clip: s('clip')!, frames };
     }
     case 'set_focus': {
       const raw = o['keys'];
@@ -448,6 +484,24 @@ export function opToCommands(project: Project, version: Version, op: EditOp): Co
       if (op.look) commands.push(new SetClipLook(op.clip, op.look));
       if (op.crop) commands.push(new SetClipCrop(op.clip, op.crop));
       return commands;
+    }
+    case 'set_keyframes': {
+      const found = clipRef(version, op.clip);
+      if (found.row.kind === 'sound')
+        throw new CommandError('Sound clips have no keyframes (use set_sound).');
+      if (found.clip.transform?.band)
+        throw new CommandError('Pictures in a vertical layout strip move with set_focus, not keyframes.');
+      const length = clipDuration(found.clip);
+      const keys = op.frames.map((f) => {
+        const { at, ease, ...pose } = f;
+        return { t: at - found.clip.startSec, pose, ...(ease ? { ease } : {}) };
+      });
+      const outside = keys.filter((k) => k.t < -0.05 || k.t > length + 0.05);
+      if (outside.length > 0)
+        throw new CommandError(
+          `${outside.length} frame(s) fall outside that clip (it runs ${found.clip.startSec.toFixed(2)}–${(found.clip.startSec + length).toFixed(2)} s on the timeline).`,
+        );
+      return [new SetClipKeys(op.clip, keys, op.frames.length ? 'Keyframes' : 'Remove keyframes')];
     }
     case 'set_focus': {
       const found = clipRef(version, op.clip);

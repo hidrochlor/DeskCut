@@ -13,11 +13,12 @@ Design reference: the Design canvas, page "v2 · Studio layout" (screens 1–17)
 
 ## Principles
 
-1. **The canvas is the focus.** Nothing is permanent except the top bar, left bar, timeline and bottom bar. Everything else floats in when you click something, and closes again.
+1. **The canvas is the focus.** Nothing is permanent except the top bar, left bar, canvas and timeline. Everything else floats in when you click something, and closes again.
 2. **Common controls visible, advanced ones folded.** Every panel shows the 2–3 things people use most; the rest sits under "More".
 3. **AI proposes, you approve.** The AI never changes the timeline directly. Every AI edit arrives as a proposal in Review.
 4. **One edit list, two renderers.** The project is a list of edits (JSON). The preview plays it live; export turns the same list into an FFmpeg command. Nothing else holds editing state.
 5. **Brand kit is global, the video can differ.** A video starts linked to the brand kit. Changes made in a video stay in that video unless you save them to the brand kit.
+6. **Building blocks, not features.** DeskCut grows a few blocks your AI can combine (layers, poses, keyframes, masks), not a shelf of presets with a panel each. A new block is added only when real requests keep asking for it (`requestedFeatures` is the roadmap). Combinations worth keeping are saved as named **recipes**.
 
 ## Phases
 
@@ -158,10 +159,45 @@ Each phase ends with something you can open and use. Don't start the next phase 
 
 **Still to do in P8:** image edit mode, speed and pitch, logo / intro / outro, start screen polish, an in-app chat with your own API key (any provider).
 
+### P9 — Keyframes, masks & recipes
+
+Goal: your AI can build effects like a reveal or "the mountain's name rises from behind the clouds" by combining a few blocks, and a combination you like is saved as a named recipe and used again, the same way its custom transitions are.
+
+**Blocks (data, never code; one evaluator for preview and export, like `MotionSpec`):**
+
+| Block     | Shape (sketch)                                                                                                    | Notes                                                                                       |
+| --------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Layers    | rows, top over bottom                                                                                             | have it                                                                                     |
+| Pose      | `x, y, scale, opacity` (+ `rotation, blur` once both renderers do them)                                           | have it (`shared/motion/MotionSpec.ts`), reused as-is                                       |
+| Keyframes | `clip.keys?: { t: number /* s into the clip */, pose: Partial<Pose>, ease: Ease }[]`                              | over the whole clip, not just in/out; pictures and text; validated and clamped like motions |
+| Mask      | `clip.mask?: { kind: 'rect' \| 'edge', box or angle + offset, feather: number, invert?: boolean }`, keyframe-able | `edge` = everything on one side of a line (the horizon trick); grows out of `wipe`          |
+| Duplicate | edit: copy a clip onto a new row above, same timing                                                               | so the AI can put text between a shot and its own masked copy                               |
+
+**Recipes:**
+
+- A recipe is a named, saved combination: `{ id, name, description, params: [{ name, kind: 'text' | 'time' | 'number' }], edits: EditOp[] }` with placeholders for the params (e.g. the title text, the horizon height).
+- Saved like custom motions: per project, with a "keep for all projects" option (stored next to the brand kit).
+- `deskcut://recipes` lists built-in and saved recipes with a worked JSON example each. Built-ins to start: **Reveal**, **Title from behind the horizon**, **Ken Burns**, **Lower third slide-in**.
+- AI: `save_recipe` (after a combination the user liked; asks in Review) and `apply_recipe` (fills the params, arrives as one proposal like any other edit). The `unsupported` answer lists which block was missing.
+- Humans: a Recipes list in the Text / Transitions area (apply at playhead, rename, delete). No recipe editor; the AI writes them.
+
+**Steps:**
+
+1. ✅ Keyframes: `clip.keys`, evaluator shared with motions, preview posing, FFmpeg export (time-based `overlay`/`scale` expressions, piecewise per ease). Diamonds on the selected clip in the timeline; "add keyframe here" takes the current pose (dragging in the frame already sets it); one ease dropdown. No curve editor.
+2. Masks: `rect` and `edge`, feathered, keyframe-able. Preview with a CSS mask; export with `geq`/`alphamerge` (check speed on the i5-7200U; if slow, pre-render the mask as a small video).
+3. Duplicate-to-row edit, then recipes: format, validator, storage, `deskcut://recipes`, `save_recipe` / `apply_recipe`, the four built-ins as worked examples.
+4. Rotation and blur once both the preview and the export draw them the same.
+
+Every addition comes with a preview recipe and an FFmpeg recipe in `capabilities.ts`, passes the Validator and arrives through Review (CLAUDE.md rules). Schema bump with a migration for `keys` / `mask` (optional fields, so old files open unchanged).
+
+**Not doing in P9:** curve/graph editor, AI cut-outs (segmenting a person or sky), 3D, particles, trackers. Revisit only if `requestedFeatures` keeps asking.
+
+**Done when:** in your AI app you say "make the mountain's name rise from behind the clouds at 0:12"; the proposal shows the masked copy, the text and its keyframes; after applying, the preview and the export match; you say "save that as a recipe" and next time "use the horizon title for 'Lake Nakuru' at 1:05" works in one step.
+
 ## Gaps to plan for
 
 - **FFmpeg licence.** The bundled FFmpeg builds are GPL. Running them as a separate program is fine for development; before selling or distributing DeskCut, add the licence notice and source offer, or switch to an LGPL build.
-- **Old ffprobe.** `ffprobe-static` ships ffprobe 4.0 (2018). It reads common files fine; very new formats (e.g. AV1 recordings) may need a newer build. `FfmpegLocator` lets us swap it without code changes elsewhere.
+- **Old FFmpeg off Windows.** On Windows, `npm run setup` fetches FFmpeg/ffprobe 7.1.1 into `vendor/ffmpeg` (needed for HEIC). Elsewhere the npm builds are used (FFmpeg 6.1, ffprobe 4.0), so HEIC photos and very new formats don't import there yet.
 - **Packaging.** When the installer is added (P8), FFmpeg must be unpacked from the app archive (`asarUnpack`); `FfmpegLocator` already looks there.
 
 - **The model can't hear audio over MCP.** Solved in P6b with a local transcript (whisper.cpp, MIT licence). On the i5-7200U, "Fast" (base) is the default; expect roughly 1–2 minutes per 10 minutes of speech.

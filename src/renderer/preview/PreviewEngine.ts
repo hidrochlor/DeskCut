@@ -1,4 +1,6 @@
-import { SetClipTransform } from '@shared/commands/clipCommands';
+import { SetClipKeys, SetClipTransform } from '@shared/commands/clipCommands';
+import { fullPose, keyAt, keyPoseAt, withKey, type ClipKey } from '@shared/motion/keyframes';
+import type { Pose } from '@shared/motion/MotionSpec';
 import { SetFocus } from '@shared/versions/versions';
 import { mediaUrl } from '@shared/media/mediaUrl';
 import { activeVersion } from '@shared/project/createProject';
@@ -37,6 +39,8 @@ interface Drag {
   startDistance: number;
   moved: boolean;
   key: string;
+  /** The clip has keyframes: the drag sets the key at this moment (clip seconds) instead of the base position. */
+  keyed: { t: number; pose: Pose; keys: readonly ClipKey[] } | null;
 }
 
 let dragCounter = 0;
@@ -267,10 +271,23 @@ export class PreviewEngine extends Component {
     state: Readonly<AppState>,
     aspect: AspectRatio,
   ): boolean {
+    // Dragged offset plus keyframes. The text picture covers the whole frame, so it scales about
+    // the frame's centre, exactly like the export (motionFilters with the frame as rest box).
     const { dx, dy } = textOffset(layer.clip);
-    el.style.transform = dx || dy ? `translate(${pct(dx)}, ${pct(dy)})` : '';
-    const box = this.ctx.text.box(layer.clip, this.ctx.style.style(state), state.project, aspect);
-    if (!box) return false;
+    const { pose } = layer;
+    const mx = dx + pose.x;
+    const my = dy + pose.y;
+    const moves = mx !== 0 || my !== 0 || pose.scale !== 1;
+    el.style.transform = moves ? `translate(${pct(mx)}, ${pct(my)}) scale(${pose.scale})` : '';
+    el.style.opacity = pose.opacity === 1 ? '' : String(pose.opacity);
+    const drawn = this.ctx.text.box(layer.clip, this.ctx.style.style(state), state.project, aspect);
+    if (!drawn) return false;
+    const box = {
+      left: 0.5 + (drawn.left - 0.5) * pose.scale,
+      top: 0.5 + (drawn.top - 0.5) * pose.scale,
+      width: drawn.width * pose.scale,
+      height: drawn.height * pose.scale,
+    };
     let hit = this.textHits.get(layer.clip.id);
     if (!hit) {
       hit = h('div', {
@@ -282,8 +299,8 @@ export class PreviewEngine extends Component {
       this.textHits.set(layer.clip.id, hit);
     }
     Object.assign(hit.style, {
-      left: pct(box.left + dx),
-      top: pct(box.top + dy),
+      left: pct(box.left + mx),
+      top: pct(box.top + my),
       width: pct(box.width),
       height: pct(box.height),
       zIndex: String(layer.depth + 1),
@@ -371,7 +388,9 @@ export class PreviewEngine extends Component {
       layer.transform,
       layer.sourceSec,
     );
-    const box = placed.clip ?? placed.box;
+    // Follows keyframes and transitions, like the picture itself (strips stay put).
+    const box =
+      placed.cut === 'strip' ? (placed.clip ?? placed.box) : poseBox(placed.clip ?? placed.box, layer.pose);
     sel.hidden = false;
     sel.dataset['clip'] = layer.clip.id;
     sel.classList.toggle('dc-preview__selection--strip', placed.cut === 'strip');
@@ -422,8 +441,14 @@ export class PreviewEngine extends Component {
           found.clip.inSec,
         )
       : null;
-    const cx = frame.left + start.x * frame.width;
-    const cy = frame.top + start.y * frame.height;
+    const keyT = state.editor.playheadSec - found.clip.startSec;
+    const keyed =
+      !placed && found.clip.keys?.length
+        ? { t: keyT, pose: keyPoseAt(found.clip.keys, keyT), keys: found.clip.keys }
+        : null;
+    // The picture's centre right now (keyframes move it from its base position).
+    const cx = frame.left + (start.x + (keyed?.pose.x ?? 0)) * frame.width;
+    const cy = frame.top + (start.y + (keyed?.pose.y ?? 0)) * frame.height;
     this.drag = {
       clipId,
       mode: handle ? 'scale' : 'move',
@@ -437,6 +462,7 @@ export class PreviewEngine extends Component {
         : null,
       moved: false,
       key: `transform:${clipId}:${(dragCounter += 1)}`,
+      keyed,
     };
     this.el.setPointerCapture?.(event.pointerId);
     event.preventDefault();
@@ -458,6 +484,25 @@ export class PreviewEngine extends Component {
           y: drag.start.y - dy / drag.strip.pictureHeight,
           keys: null,
         }),
+        { mergeKey: drag.key },
+      );
+      return;
+    }
+    if (drag.keyed) {
+      // Keyframed clip: the drag shapes the key at the playhead (made if it isn't there).
+      const { t, pose, keys } = drag.keyed;
+      let change: Partial<Pose>;
+      if (drag.mode === 'move') {
+        change = { x: pose.x + dx / drag.frame.width, y: pose.y + dy / drag.frame.height };
+      } else {
+        const cx = drag.frame.left + (drag.start.x + pose.x) * drag.frame.width;
+        const cy = drag.frame.top + (drag.start.y + pose.y) * drag.frame.height;
+        const ratio = Math.hypot(event.clientX - cx, event.clientY - cy) / drag.startDistance;
+        change = { scale: pose.scale * ratio };
+      }
+      const base = keyAt(keys, t) ? {} : fullPose(pose);
+      this.ctx.actions.execute(
+        new SetClipKeys(drag.clipId, withKey(keys, t, { ...base, ...change }), 'Move keyframe'),
         { mergeKey: drag.key },
       );
       return;

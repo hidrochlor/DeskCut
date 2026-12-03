@@ -1,0 +1,42 @@
+/* Keyframes section (in the Transitions panel). */
+.dc-keys {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dc-space-2);
+  padding: 14px var(--dc-space-4);
+  border-top: 1px solid var(--dc-color-border);
+}
+
+.dc-keys__label {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--dc-text-md);
+  color: var(--dc-color-text-muted);
+}
+
+.dc-keys__count {
+  font-family: var(--dc-font-mono);
+  color: var(--dc-color-text);
+}
+
+.dc-keys__hint {
+  font-size: var(--dc-text-sm);
+  line-height: 1.5;
+  color: var(--dc-color-text-faint);
+}
+
+.dc-keys__row {
+  display: flex;
+  gap: var(--dc-space-2);
+}
+
+.dc-keys__ease {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--dc-field-height);
+  font-size: var(--dc-text-sm);
+}
+
+.dc-keys__clear {
+  flex: 0 0 auto;
+}

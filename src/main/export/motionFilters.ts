@@ -1,5 +1,6 @@
-import { poseInWindow, type MotionWindow } from '@shared/motion/motionWindows';
-import type { Channel } from '@shared/motion/MotionSpec';
+import { hasKeys, keyPoseAt, keySampleTimes, stackPoses, type ClipKey } from '@shared/motion/keyframes';
+import { poseAt, poseInWindow, type MotionWindow } from '@shared/motion/motionWindows';
+import type { Channel, Pose } from '@shared/motion/MotionSpec';
 
 /** Seconds and fractions with no exponent notation, so FFmpeg expressions stay plain. */
 export function num(value: number, places = 3): string {
@@ -36,31 +37,60 @@ export interface MotionClip {
   startSec: number;
   endSec: number;
   windows: readonly MotionWindow[];
+  /** P9: the clip's keyframes (times from the clip start). With keys the whole clip is animated. */
+  keys?: readonly ClipKey[];
 }
 
 interface Segment {
   from: number;
   to: number;
-  window?: MotionWindow;
+  /** The pose over this stretch and the moments to sample it at; absent = at rest. */
+  moving?: { pose: (t: number) => Pose; times: number[] };
 }
 
 /**
- * Draws one clip whose picture a transition moves. The clip is cut into stretches:
+ * Draws one clip whose picture a transition or keyframes move. The clip is cut into stretches:
  * - at rest: a plain overlay, as for any clip;
- * - inside a window: the picture is sized and placed by expressions sampled from the same
- *   `evalMotion` the preview uses, and faded with `blend` when its opacity changes.
- * Only these windows pay for the per-frame work.
+ * - moving: the picture is sized and placed by expressions sampled from the same poses the
+ *   preview uses, and faded with `blend` when its opacity changes.
+ * Only moving stretches pay for the per-frame work; a clip with keyframes is one moving stretch.
  */
 export function motionFilters(clip: MotionClip): { filters: string[]; current: string } {
   const { W, H } = { W: clip.frame.width, H: clip.frame.height };
   const segments: Segment[] = [];
-  let cursor = clip.startSec;
-  for (const w of clip.windows) {
-    if (w.startSec > cursor + 1e-3) segments.push({ from: cursor, to: w.startSec });
-    segments.push({ from: w.startSec, to: w.endSec, window: w });
-    cursor = w.endSec;
+  const windowTimes = (w: MotionWindow): number[] => {
+    const steps = Math.min(24, Math.max(4, Math.ceil((w.endSec - w.startSec) * clip.fps)));
+    return Array.from({ length: steps + 1 }, (_, k) => w.startSec + ((w.endSec - w.startSec) * k) / steps);
+  };
+  if (hasKeys(clip.keys)) {
+    // Keyframes: one stretch for the whole clip, keys and transitions sampled together, the
+    // same way the preview combines them (shared/timeline/frameAt.ts poseOf).
+    const keys = clip.keys;
+    const times = new Set<number>(
+      keySampleTimes(keys, 0, clip.endSec - clip.startSec).map((t) => t + clip.startSec),
+    );
+    for (const w of clip.windows) for (const t of windowTimes(w)) times.add(t);
+    segments.push({
+      from: clip.startSec,
+      to: clip.endSec,
+      moving: {
+        pose: (t) => stackPoses(keyPoseAt(keys, t - clip.startSec), poseAt(clip.windows, t)),
+        times: [...times].filter((t) => t >= clip.startSec && t <= clip.endSec).sort((a, b) => a - b),
+      },
+    });
+  } else {
+    let cursor = clip.startSec;
+    for (const w of clip.windows) {
+      if (w.startSec > cursor + 1e-3) segments.push({ from: cursor, to: w.startSec });
+      segments.push({
+        from: w.startSec,
+        to: w.endSec,
+        moving: { pose: (t) => poseInWindow(w, t), times: windowTimes(w) },
+      });
+      cursor = w.endSec;
+    }
+    if (clip.endSec > cursor + 1e-3) segments.push({ from: cursor, to: clip.endSec });
   }
-  if (clip.endSec > cursor + 1e-3) segments.push({ from: cursor, to: clip.endSec });
 
   const filters: string[] = [];
   const parts = segments.map((_, i) => `${clip.id}s${i}`);
@@ -73,7 +103,7 @@ export function motionFilters(clip: MotionClip): { filters: string[]; current: s
     const next = `${clip.id}o${i}`;
     const enable = `enable='between(t,${num(seg.from)},${num(seg.to)})'`;
     const cut = `trim=start=${num(seg.from)}:end=${num(seg.to)}`;
-    if (!seg.window) {
+    if (!seg.moving) {
       filters.push(`[${part}]${cut}[${part}t]`);
       filters.push(
         `[${current}][${part}t]overlay=x=${clip.rest.x}:y=${clip.rest.y}:eof_action=pass:${enable}[${next}]`,
@@ -82,11 +112,8 @@ export function motionFilters(clip: MotionClip): { filters: string[]; current: s
       return;
     }
 
-    const steps = Math.min(24, Math.max(4, Math.ceil((seg.to - seg.from) * clip.fps)));
-    const samples = Array.from({ length: steps + 1 }, (_, k) => {
-      const t = seg.from + ((seg.to - seg.from) * k) / steps;
-      return { t, pose: poseInWindow(seg.window!, t) };
-    });
+    const { pose, times } = seg.moving;
+    const samples = times.map((t) => ({ t, pose: pose(t) }));
     const curve = (channel: Channel, v: 't' | 'T' = 't'): string =>
       piecewise(
         samples.map((s) => [s.t, s.pose[channel]] as const),

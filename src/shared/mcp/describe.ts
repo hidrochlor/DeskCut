@@ -139,6 +139,15 @@ export function describeTimeline(project: Project, version: Version): Record<str
           ...(clip.denoise ? { denoise: true } : {}),
           ...(clip.look && Object.keys(clip.look).length ? { look: clip.look } : {}),
           ...(t.crop ? { cropEdges: t.crop } : {}),
+          ...(clip.keys?.length
+            ? {
+                keyframes: clip.keys.map((k) => ({
+                  at: round(clip.startSec + k.t),
+                  ...k.pose,
+                  ...(k.ease ? { ease: k.ease } : {}),
+                })),
+              }
+            : {}),
           ...(t.band
             ? {
                 strip: `${Math.round(t.band.top * 100)}–${Math.round((t.band.top + t.band.height) * 100)}% of the frame height`,
@@ -200,6 +209,20 @@ export function describeCapabilities(): Record<string, unknown> {
       edit: 'set_sound {clip, volume? 0..2, fadeIn? s, fadeOut? s, duck?, denoise?} in propose_edits',
       duck: 'turn on for music: it drops to 30% while a mic/camera row has speech, then comes back',
       denoise: 'cleans steady hiss and hum; for mic and camera sound',
+    },
+    keyframes: {
+      edit: "set_keyframes {clip, frames [{at, x?, y?, scale?, opacity?, ease?}]} in propose_edits (picture and text clips; replaces the clip's keyframes, [] removes them)",
+      channels:
+        'x, y: offset from where the clip normally sits, as fractions of the frame (-2..2). scale: 0..4, 1 = normal size. opacity: 0..1. Rotation and blur are not available yet.',
+      timing:
+        'at = timeline seconds inside the clip. Before the first frame the clip holds that pose; after the last, it holds the last. Each channel animates between the frames that set it.',
+      ease: 'how the clip arrives at a frame: linear, in, out, inOut (default), outBack (overshoot), inBack',
+      combines:
+        'transitions play on top of keyframes (moves add up, sizes and opacity multiply). Pictures in a vertical-layout strip use set_focus instead.',
+      examples: [
+        'Ken Burns over a 6 s photo from 0:10: frames [{at:10, scale:1}, {at:16, scale:1.2, x:-0.05, ease:"linear"}]',
+        'Title rises into place: frames [{at:3, y:0.15, opacity:0}, {at:3.6, y:0, opacity:1, ease:"out"}]',
+      ],
     },
     look: {
       edit: 'set_look {clip, look?, crop?} in propose_edits (picture rows only)',

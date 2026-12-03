@@ -21,6 +21,7 @@ export const SUPPORTED_OPS = [
   'add_transition',
   'set_sound',
   'set_look',
+  'set_keyframes',
 ] as const;
 
 export type SupportedOp = (typeof SUPPORTED_OPS)[number];

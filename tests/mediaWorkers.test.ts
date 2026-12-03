@@ -48,11 +48,12 @@ describe('editing copy settings', () => {
 });
 
 describe('photo copy', () => {
-  it('writes one full-size, high-quality JPG frame', () => {
+  it('writes one high-quality JPG frame, at most 4096 px on its long side', () => {
     const args = photoCopyArgs('C:/My Photos/IMG 1.heic', 'out.jpg');
     expect(args[args.indexOf('-i') + 1]).toBe('C:/My Photos/IMG 1.heic');
-    expect(args.join(' ')).toContain('-frames:v 1 -q:v 2');
-    expect(args.join(' ')).not.toContain('scale');
+    expect(args.join(' ')).toContain('-frames:v 1');
+    expect(args.join(' ')).toContain('-q:v 2');
+    expect(args.join(' ')).toContain('min(iw,4096)');
     expect(args.at(-1)).toBe('out.jpg');
   });
 });

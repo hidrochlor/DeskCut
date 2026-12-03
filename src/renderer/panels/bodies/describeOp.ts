@@ -65,6 +65,10 @@ export function describeOp(op: EditOp): string {
     }
     case 'set_look':
       return op.crop && !op.look ? 'Crop edges' : 'Change look';
+    case 'set_keyframes':
+      return op.frames.length === 0
+        ? 'Remove keyframes'
+        : `Keyframes: ${op.frames.length} pose${op.frames.length === 1 ? '' : 's'}`;
     case 'set_captions':
       return `Captions: ${op.phrases.length} phrase${op.phrases.length === 1 ? '' : 's'}`;
   }

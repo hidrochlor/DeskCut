@@ -72,6 +72,25 @@ afterEach(() => {
 });
 
 describe('editing on the timeline', () => {
+  it('K adds a keyframe at the playhead (diamond on the clip, ◆ tool lit) and K again removes it', () => {
+    ctx.edit.addMedia('m-video');
+    const clipId = activeVersion(ctx.store.get().project).rows.find((r) => r.name === 'Video 1')!.clips[0]!
+      .id;
+    ctx.actions.selectClips([clipId]);
+    ctx.actions.setPlayhead(3);
+    (document.activeElement as HTMLElement | null)?.blur();
+    key('k');
+    const clip = (): { keys?: Array<{ t: number }> } =>
+      activeVersion(ctx.store.get().project).rows.find((r) => r.name === 'Video 1')!.clips[0]!;
+    expect(clip().keys?.map((k) => k.t)).toEqual([3]);
+    expect(all('.dc-tl__key')).toHaveLength(1);
+    expect(q('.dc-tl__tool[data-tool="keyframe"]')?.classList.contains('dc-tl__tool--on')).toBe(true);
+    expect(ctx.store.get().history.past.at(-1)?.label).toBe('Add keyframe');
+    key('k');
+    expect(clip().keys).toBeUndefined();
+    expect(all('.dc-tl__key')).toHaveLength(0);
+  });
+
   it('double-clicking a file in Media puts a clip on the timeline and selects it', () => {
     ctx.actions.openPanel('media');
     q('[data-media="m-video"]')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));

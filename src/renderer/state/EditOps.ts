@@ -1,8 +1,19 @@
-import { AddClip, DeleteClips, SplitClips } from '@shared/commands/clipCommands';
+import { AddClip, DeleteClips, SetClipKeys, SplitClips } from '@shared/commands/clipCommands';
+import { fullPose, keyAt, keyPoseAt, withKey, type ClipKey } from '@shared/motion/keyframes';
+import type { Ease } from '@shared/motion/MotionSpec';
+import type { Clip } from '@shared/types/project';
 import { CommandBundle, type Command } from '@shared/commands/Command';
 import { AddRow } from '@shared/commands/rowCommands';
 import { activeVersion } from '@shared/project/createProject';
-import { clipAt, clipEnd, findRow, rowKindFor, sortClips } from '@shared/timeline/timeline';
+import {
+  clipAt,
+  clipDuration,
+  clipEnd,
+  findClip,
+  findRow,
+  rowKindFor,
+  sortClips,
+} from '@shared/timeline/timeline';
 import type { Store } from '../core/Store';
 import type { Actions } from './actions';
 import type { AppState } from './AppState';
@@ -92,5 +103,47 @@ export class EditOps {
     for (const row of version.rows)
       for (const c of sortClips(row.clips)) points.add(c.startSec).add(clipEnd(c));
     return [...points].sort((a, b) => a - b);
+  }
+
+  /* Keyframes (P9) */
+
+  /**
+   * The selected picture or text clip under the playhead, with the playhead's time inside it
+   * and the key there (if any). Null when keyframes can't be set right now.
+   */
+  keyframeTarget(): { clip: Clip; t: number; key: ClipKey | undefined } | null {
+    const state = this.store.get();
+    const ids = state.editor.selectedClipIds;
+    if (ids.length !== 1) return null;
+    const found = findClip(activeVersion(state.project), ids[0]!);
+    if (!found || found.row.kind === 'sound' || found.row.locked) return null;
+    const { clip } = found;
+    const t = state.editor.playheadSec - clip.startSec;
+    if (t < -1e-6 || t > clipDuration(clip) + 1e-6) return null;
+    const time = Math.min(Math.max(t, 0), clipDuration(clip));
+    return { clip, t: time, key: keyAt(clip.keys, time) };
+  }
+
+  /** Adds a keyframe at the playhead holding what shows now, or removes the one that is there. */
+  toggleKeyframe(): boolean {
+    const target = this.keyframeTarget();
+    if (!target) return false;
+    const { clip, t, key } = target;
+    const keys = key
+      ? (clip.keys ?? []).filter((k) => k !== key)
+      : withKey(clip.keys, t, fullPose(keyPoseAt(clip.keys, t)));
+    return this.actions.execute(new SetClipKeys(clip.id, keys, key ? 'Remove keyframe' : 'Add keyframe'));
+  }
+
+  /** How every move between this clip's keyframes eases. */
+  setKeyframeEase(clipId: string, ease: Ease): boolean {
+    const found = findClip(activeVersion(this.store.get().project), clipId);
+    if (!found?.clip.keys?.length) return false;
+    const keys = found.clip.keys.map((k) => ({ ...k, ease }));
+    return this.actions.execute(new SetClipKeys(clipId, keys, 'Change keyframe easing'));
+  }
+
+  clearKeyframes(clipId: string): boolean {
+    return this.actions.execute(new SetClipKeys(clipId, [], 'Remove keyframes'));
   }
 }

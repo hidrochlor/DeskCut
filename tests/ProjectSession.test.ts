@@ -743,7 +743,9 @@ describe('Text, Style and the brand kit', () => {
     const moved = textClips()[0]!.transform!;
     expect(moved.x).toBeCloseTo(0.6);
     expect(moved.y).toBeCloseTo(0.4);
-    await vi.waitFor(() => expect(q('.dc-preview__text')?.style.transform).toBe('translate(10%, -10%)'));
+    await vi.waitFor(() =>
+      expect(q('.dc-preview__text')?.style.transform).toBe('translate(10%, -10%) scale(1)'),
+    );
     expect(fake.api.text.store).toHaveBeenCalledWith(expect.stringMatching(/^txt-/), expect.any(Uint8Array));
     const state = ctx.store.get();
     await ctx.text.ensure(state.project, activeVersion(state.project), ctx.style.style(state), '9:16');

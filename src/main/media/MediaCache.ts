@@ -36,9 +36,12 @@ export class MediaCache {
     return join(this.folderFor(fingerprint), 'proxy.mp4');
   }
 
-  /** Full-size JPG of a photo the preview can't show (HEIC/HEIF). */
+  /**
+   * JPG copy of a photo the preview can't show (HEIC/HEIF), at most 4096 px on its long side.
+   * Renamed from photo.jpg (full size) so copies made before the size cap are made again.
+   */
   photoPath(fingerprint: string): string {
-    return join(this.folderFor(fingerprint), 'photo.jpg');
+    return join(this.folderFor(fingerprint), 'photo-4k.jpg');
   }
 
   waveformPath(fingerprint: string): string {

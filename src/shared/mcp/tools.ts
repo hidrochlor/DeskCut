@@ -208,6 +208,34 @@ const opSchema = {
       type: 'object',
       description: 'set_look: trim the picture edges, {left, right, top, bottom}, each 0..0.45 of its size.',
     },
+    frames: {
+      type: 'array',
+      maxItems: 64,
+      items: {
+        type: 'object',
+        properties: {
+          at: { type: 'number', description: 'Timeline seconds (inside the clip).' },
+          x: {
+            type: 'number',
+            minimum: -2,
+            maximum: 2,
+            description: 'Move right, as a fraction of the frame width.',
+          },
+          y: {
+            type: 'number',
+            minimum: -2,
+            maximum: 2,
+            description: 'Move down, as a fraction of the frame height.',
+          },
+          scale: { type: 'number', minimum: 0, maximum: 4, description: '1 = its normal size.' },
+          opacity: { type: 'number', minimum: 0, maximum: 1 },
+          ease: { type: 'string', enum: ['linear', 'in', 'out', 'inOut', 'outBack', 'inBack'] },
+        },
+        required: ['at'],
+      },
+      description:
+        'set_keyframes: poses over time for a picture or text clip, replacing its keyframes ([] removes them). Channels left out of a frame keep animating between the frames that set them.',
+    },
     keys: {
       type: 'array',
       maxItems: 200,
@@ -256,6 +284,7 @@ const EDIT_HELP =
   'If DeskCut has no built-in that matches what the user wants (e.g. "morph in right, fly out top-left"), build it as a motion (see capabilities) and send it as "motion". ' +
   'set_sound {clip, volume?, fadeIn?, fadeOut?, duck?, denoise?}: fades in seconds; duck lowers music while someone talks; denoise cleans up hiss and hum. ' +
   'set_look {clip, look?, crop?}: rounded corners, see-through, colour fix, trimmed edges (pictures only). ' +
+  'set_keyframes {clip, frames [{at, x?, y?, scale?, opacity?, ease?}]} animates a picture or text over the clip (Ken Burns, slide a title in, fade a logo); x/y are offsets from where it normally sits (fractions of the frame), scale 1 = normal; ease is how it arrives at that frame. Transitions still play on top. ' +
   'Speed changes and other effects are not available yet: say so instead of faking them. ' +
   'Follow the editing rules from get_brand_kit.';
 

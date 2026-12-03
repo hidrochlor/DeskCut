@@ -7,6 +7,7 @@
  *   PROJECT_SCHEMA_VERSION and adding a migration step.
  */
 
+import type { ClipKey } from '../motion/keyframes';
 import type { MotionSpec } from '../motion/MotionSpec';
 import type { MediaInfo } from './media';
 import type { Proposal, RequestedFeature } from './proposals';
@@ -130,6 +131,10 @@ export interface Clip {
   denoise?: boolean;
   /** How the picture looks: rounded corners, see-through, colour fix. */
   look?: ClipLook;
+
+  // Added in P9. Optional: missing means no keyframes (so older files open unchanged).
+  /** Poses at moments in the clip (pictures and text); see shared/motion/keyframes.ts. */
+  keys?: ClipKey[];
 }
 
 export interface ClipLook {

@@ -11,12 +11,14 @@ import type { AppContext } from '../../state/AppContext';
 import type { AppState } from '../../state/AppState';
 import './TransitionsPanel.css';
 import { scrubField } from './scrubField';
+import { keyframeSection } from './keyframeControls';
 
 type Side = 'start' | 'end';
 
 /**
  * Transitions: how the selected clip arrives (start) or leaves (end). A transition sits on a
  * cut: it moves the clip before it out and the clip after it in, sharing one length.
+ * Below them, the clip's keyframes (pictures and text): motion lives in one place.
  */
 export class TransitionsPanel extends Component {
   private body!: HTMLElement;
@@ -29,6 +31,9 @@ export class TransitionsPanel extends Component {
   private choiceButtons = new Map<string, HTMLButtonElement>();
   private lengthInput: HTMLInputElement | null = null;
   private lengthValue: HTMLElement | null = null;
+  /** Keyframes of the selected picture or text clip, redrawn when they change. */
+  private readonly keysBox = h('div', { class: 'dc-trn__keys' });
+  private keysFor = '';
 
   constructor(private readonly ctx: AppContext) {
     super();
@@ -70,9 +75,25 @@ export class TransitionsPanel extends Component {
       : '';
     if (signature !== this.builtFor) {
       this.builtFor = signature;
+      this.keysFor = '';
       this.build(sel);
     }
-    if (sel) this.refresh(sel);
+    if (sel && sel.row.kind === 'video' && sel.clip.text === undefined) this.refresh(sel);
+    this.drawKeys(sel);
+  }
+
+  /** The Keyframes section for pictures and text (sound clips have none). */
+  private drawKeys(sel: { clip: Clip; row: Row } | null): void {
+    if (!sel || sel.row.kind === 'sound') {
+      this.keysBox.replaceChildren();
+      this.keysFor = '';
+      return;
+    }
+    const keys = sel.clip.keys ?? [];
+    const signature = `${sel.clip.id}|${sel.row.locked}|${keys.length}|${keys.at(-1)?.ease ?? ''}`;
+    if (signature === this.keysFor) return;
+    this.keysFor = signature;
+    this.keysBox.replaceChildren(keyframeSection(this.ctx, sel.clip, sel.row.locked));
   }
 
   private note(text: string): HTMLElement {
@@ -88,8 +109,18 @@ export class TransitionsPanel extends Component {
       this.body.append(this.note('Click a clip in a picture row, then pick how it arrives or leaves.'));
       return;
     }
-    if (sel.row.kind !== 'video' || sel.clip.text !== undefined) {
-      this.body.append(this.note('Transitions work on video and image clips. Pick one on a picture row.'));
+    if (sel.row.kind === 'text' || sel.clip.text !== undefined) {
+      // Text has no transitions yet, but it can be keyframed.
+      this.body.append(
+        this.note('Transitions work on video and image clips. Text can move with keyframes:'),
+        this.keysBox,
+      );
+      return;
+    }
+    if (sel.row.kind !== 'video') {
+      this.body.append(
+        this.note('Transitions and keyframes work on picture and text clips. Pick one on those rows.'),
+      );
       return;
     }
     const locked = sel.row.locked;
@@ -161,6 +192,7 @@ export class TransitionsPanel extends Component {
           ? `${sel.row.name} is locked. Unlock it in Layers to edit.`
           : 'The clip before leaves and this one arrives, sharing the length. Sound is not changed.',
       ),
+      this.keysBox,
     );
   }
 

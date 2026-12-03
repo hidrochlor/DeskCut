@@ -13,6 +13,7 @@ import {
   transformOf,
 } from '../timeline/timeline';
 import type { TextKind } from '../style/brandKit';
+import { cleanKeys, keysOfPart, type ClipKey } from '../motion/keyframes';
 import type { Clip, ClipLook, ClipTransform, CropEdges, Version } from '../types/project';
 import {
   assertUnlocked,
@@ -118,7 +119,12 @@ export class TrimClip implements Command {
         const latest = clipEnd(c) - MIN_CLIP_SEC;
         const start = clamp(this.timeSec, earliest, latest);
         const delta = start - c.startSec;
-        return { ...c, startSec: start, inSec: c.inSec + delta };
+        return {
+          ...c,
+          startSec: start,
+          inSec: c.inSec + delta,
+          ...keysOfPart(c.keys, delta, clipDuration(c)),
+        };
       }
       const nextStart = Math.min(
         Number.POSITIVE_INFINITY,
@@ -129,7 +135,7 @@ export class TrimClip implements Command {
         c.startSec + MIN_CLIP_SEC,
         Math.min(nextStart, c.startSec + (maxOut - c.inSec)),
       );
-      return { ...c, outSec: c.inSec + (end - c.startSec) };
+      return { ...c, outSec: c.inSec + (end - c.startSec), ...keysOfPart(c.keys, 0, end - c.startSec) };
     });
   }
 }
@@ -153,8 +159,15 @@ export class SplitClips implements Command {
       if (this.atSec <= clip.startSec + MIN_CLIP_SEC || this.atSec >= clipEnd(clip) - MIN_CLIP_SEC) continue;
       assertUnlocked(row);
       const cutIn = clip.inSec + (this.atSec - clip.startSec);
-      const left: Clip = { ...clip, outSec: cutIn };
-      const right: Clip = { ...clip, id: createId('clip'), startSec: this.atSec, inSec: cutIn };
+      const at = this.atSec - clip.startSec;
+      const left: Clip = { ...clip, outSec: cutIn, ...keysOfPart(clip.keys, 0, at) };
+      const right: Clip = {
+        ...clip,
+        id: createId('clip'),
+        startSec: this.atSec,
+        inSec: cutIn,
+        ...keysOfPart(clip.keys, at, clipDuration(clip)),
+      };
       next = mapRow(next, row.id, (r) => ({
         ...r,
         clips: r.clips.flatMap((c) => (c.id === clip.id ? [left, right] : [c])),
@@ -262,6 +275,33 @@ export class SetClipSound implements Command {
         if (v) next[key] = true;
         else delete next[key];
       }
+      return next;
+    });
+  }
+}
+
+/**
+ * Replaces a clip's keyframes (P9). Keys are cleaned (sorted, inside the clip, clamped);
+ * an empty list removes them. Pictures and text only.
+ */
+export class SetClipKeys implements Command {
+  readonly label: string;
+
+  constructor(
+    private readonly clipId: string,
+    private readonly keys: readonly ClipKey[],
+    label = 'Change keyframes',
+  ) {
+    this.label = label;
+  }
+
+  apply(version: Version): Version {
+    return mapClip(version, this.clipId, (c, row) => {
+      if (row.kind === 'sound') throw new CommandError('Sound clips have no keyframes.');
+      const keys = cleanKeys(this.keys, clipDuration(c));
+      const next: Clip = { ...c };
+      if (keys.length > 0) next.keys = keys;
+      else delete next.keys;
       return next;
     });
   }
@@ -398,10 +438,17 @@ export class RippleDelete implements Command {
           clips.push(gap > 0 ? { ...c, startSec: s - gap } : c);
           continue;
         }
-        const left = s < from ? { ...c, outSec: c.inSec + (from - s) } : null;
+        const left =
+          s < from ? { ...c, outSec: c.inSec + (from - s), ...keysOfPart(c.keys, 0, from - s) } : null;
         const right =
           e > to
-            ? { ...c, id: left ? createId('clip') : c.id, startSec: to - gap, inSec: c.inSec + (to - s) }
+            ? {
+                ...c,
+                id: left ? createId('clip') : c.id,
+                startSec: to - gap,
+                inSec: c.inSec + (to - s),
+                ...keysOfPart(c.keys, to - s, e - s),
+              }
             : null;
         if (left && clipDuration(left) >= MIN_CLIP_SEC) clips.push(left);
         if (right && clipDuration(right) >= MIN_CLIP_SEC) clips.push(right);

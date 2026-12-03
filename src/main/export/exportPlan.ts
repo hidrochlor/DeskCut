@@ -1,4 +1,5 @@
 import type { ExportQuality } from '@shared/ipc';
+import { hasKeys } from '@shared/motion/keyframes';
 import { windowsOf } from '@shared/motion/motionWindows';
 import { resolutionFor } from '@shared/project/resolution';
 import { placement } from '@shared/timeline/geometry';
@@ -128,10 +129,28 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
         );
         // Text dragged on the frame: its offset from where the style puts it (0.5, 0.5 = not moved).
         const offset = clip.transform ?? { x: 0.5, y: 0.5 };
-        const tx = num(Math.round((offset.x - 0.5) * W));
-        const ty = num(Math.round((offset.y - 0.5) * H));
+        const tx = Math.round((offset.x - 0.5) * W);
+        const ty = Math.round((offset.y - 0.5) * H);
+        if (hasKeys(clip.keys)) {
+          // Keyframed text: the full-frame text picture is moved, sized and faded like a picture.
+          const moved = motionFilters({
+            label: `v${input}`,
+            id: `m${input}`,
+            current,
+            fps,
+            frame: { width: W, height: H },
+            rest: { w: W, h: H, x: tx, y: ty },
+            startSec: clip.startSec,
+            endSec: clipEnd(clip),
+            windows: [],
+            keys: clip.keys,
+          });
+          filters.push(...moved.filters);
+          current = moved.current;
+          continue;
+        }
         filters.push(
-          `[${current}][v${input}]overlay=x=${tx}:y=${ty}:eof_action=pass:enable='between(t,${num(clip.startSec)},${num(clipEnd(clip))})'[o${input}]`,
+          `[${current}][v${input}]overlay=x=${num(tx)}:y=${num(ty)}:eof_action=pass:enable='between(t,${num(clip.startSec)},${num(clipEnd(clip))})'[o${input}]`,
         );
         current = `o${input}`;
         continue;
@@ -194,8 +213,9 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
         `[${input}:v]fps=${fps},${pre}scale=${w}:${h},setsar=1${crop}${lookFilters(clip, Math.min(w, h))},setpts=PTS-STARTPTS+${num(start)}/TB[v${input}]`,
       );
       const windows = row.kind === 'video' && !strip ? windowsOf(version, row, clip) : [];
-      if (windows.length > 0) {
-        // A transition moves this picture: the moving stretches are drawn by expressions.
+      const keys = strip ? undefined : clip.keys;
+      if (windows.length > 0 || hasKeys(keys)) {
+        // A transition or keyframes move this picture: the moving stretches are drawn by expressions.
         const moved = motionFilters({
           label: `v${input}`,
           id: `m${input}`,
@@ -206,6 +226,7 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
           startSec: start,
           endSec: clipEnd(clip),
           windows,
+          ...(keys ? { keys } : {}),
         });
         filters.push(...moved.filters);
         current = moved.current;

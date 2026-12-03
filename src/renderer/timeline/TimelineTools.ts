@@ -8,7 +8,7 @@ import { icon, type IconName } from '../core/icons';
 import type { AppContext } from '../state/AppContext';
 import { anchorOf } from '../shell/anchor';
 
-type ToolId = 'split' | 'text' | 'image' | 'transition' | 'pip' | 'undo' | 'redo' | 'fit';
+type ToolId = 'split' | 'text' | 'image' | 'transition' | 'pip' | 'keyframe' | 'undo' | 'redo' | 'fit';
 
 const TOOLS: ReadonlyArray<{ id: ToolId; icon: IconName; label: string } | 'divider'> = [
   { id: 'split', icon: 'scissors', label: 'Split at playhead (S)' },
@@ -16,6 +16,7 @@ const TOOLS: ReadonlyArray<{ id: ToolId; icon: IconName; label: string } | 'divi
   { id: 'image', icon: 'image', label: 'Add a video or image from Media' },
   { id: 'transition', icon: 'diamond', label: 'Add transition to the selected clip' },
   { id: 'pip', icon: 'pip', label: 'Picture in picture: move the selected clip to the corner' },
+  { id: 'keyframe', icon: 'keyframe', label: 'Add a keyframe at the playhead (K)' },
   'divider',
   { id: 'undo', icon: 'undo', label: 'Undo' },
   { id: 'redo', icon: 'redo', label: 'Redo' },
@@ -74,6 +75,17 @@ export class TimelineTools extends Component {
     this.enable('split', this.ctx.edit.canSplit());
     this.enable('transition', found !== null && found.row.kind === 'video' && found.clip.text === undefined);
     this.enable('pip', found !== null && found.row.kind === 'video' && !found.row.locked);
+    const key = this.ctx.edit.keyframeTarget();
+    this.enable('keyframe', key !== null);
+    this.describe(
+      'keyframe',
+      key?.key
+        ? 'Remove the keyframe at the playhead (K)'
+        : key
+          ? 'Add a keyframe at the playhead (K): then drag or resize on the frame'
+          : 'Keyframes: select a picture or text clip and put the playhead on it',
+    );
+    this.buttons.get('keyframe')?.classList.toggle('dc-tl__tool--on', Boolean(key?.key));
     this.enable('undo', Boolean(lastDone));
     this.enable('redo', Boolean(nextRedo));
     this.describe('undo', lastDone ? `Undo ${lastDone.label.toLowerCase()} (Ctrl+Z)` : 'Nothing to undo');
@@ -104,6 +116,7 @@ export class TimelineTools extends Component {
     if (id === 'undo') actions.undo();
     if (id === 'redo') actions.redo();
     if (id === 'fit') this.onFit();
+    if (id === 'keyframe') edit.toggleKeyframe();
     if (id === 'pip') {
       const clipId = store.get().editor.selectedClipIds[0];
       if (clipId) actions.execute(new SetClipTransform(clipId, CORNER_TRANSFORM));

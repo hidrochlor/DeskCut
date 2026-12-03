@@ -90,12 +90,30 @@ export function thumbnailArgs(
   ];
 }
 
+/** Longest side of a photo copy: more than a 4K export needs, and under the 8192 px the preview can draw. */
+export const PHOTO_COPY_MAX_SIDE = 4096;
+
 /**
- * Full-size JPG of a photo the preview can't show (HEIC/HEIF from phones). FFmpeg 7.1+ joins the
- * tiles phones store and turns the picture upright. High quality: export uses this copy too.
+ * JPG copy of a photo the preview can't show (HEIC/HEIF from phones). FFmpeg 7.1+ joins the
+ * tiles phones store and turns the picture upright. High quality, at most 4096 px on its long
+ * side (bigger photos don't draw when they move in the preview): export uses this copy too.
  */
 export function photoCopyArgs(input: string, output: string): string[] {
-  return ['-hide_banner', '-nostdin', '-y', '-i', input, '-frames:v', '1', '-q:v', '2', output];
+  const max = PHOTO_COPY_MAX_SIDE;
+  return [
+    '-hide_banner',
+    '-nostdin',
+    '-y',
+    '-i',
+    input,
+    '-frames:v',
+    '1',
+    '-vf',
+    `scale=w='min(iw,${max})':h='min(ih,${max})':force_original_aspect_ratio=decrease`,
+    '-q:v',
+    '2',
+    output,
+  ];
 }
 
 /** Raw sound for the waveform: one channel, 8000 samples a second, 16-bit, written to stdout. */

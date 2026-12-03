@@ -64,6 +64,22 @@ export type EditOp =
       >;
       crop?: Partial<Record<'left' | 'right' | 'top' | 'bottom', number>>;
     }
+  /**
+   * P9: a clip's keyframes, replacing any it had (an empty list removes them). `at` is timeline
+   * seconds; x / y move it (fractions of the frame), scale sizes it, opacity fades it.
+   */
+  | {
+      op: 'set_keyframes';
+      clip: string;
+      frames: Array<{
+        at: number;
+        x?: number;
+        y?: number;
+        scale?: number;
+        opacity?: number;
+        ease?: 'linear' | 'in' | 'out' | 'inOut' | 'outBack' | 'inBack';
+      }>;
+    }
   /** Auto captions: DeskCut turns the AI's `add_captions` into this, using the transcript. */
   | { op: 'set_captions'; from: string; phrases: Array<{ start: number; end: number; text: string }> };
 

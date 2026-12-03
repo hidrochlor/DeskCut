@@ -1,8 +1,26 @@
 import { findBuiltinMotion, type MotionLookup } from '../motion/builtins';
 import { poseAt, windowsOf } from '../motion/motionWindows';
+import { keyPoseAt, stackPoses } from '../motion/keyframes';
 import { REST, type Pose } from '../motion/MotionSpec';
 import type { Clip, ClipTransform, MediaItem, Row, Version } from '../types/project';
 import { clipAt, transformOf } from './timeline';
+
+/**
+ * Where a clip's picture is posed at time t: its keyframes, with a transition's move on top
+ * (pictures only). Sound clips stay at rest. Export samples this same function.
+ */
+export function poseOf(
+  version: Version,
+  row: Row,
+  clip: Clip,
+  t: number,
+  motions: MotionLookup = findBuiltinMotion,
+): Pose {
+  if (row.kind === 'sound') return { ...REST };
+  const keyed = keyPoseAt(clip.keys, t - clip.startSec);
+  if (row.kind !== 'video') return keyed;
+  return stackPoses(keyed, poseAt(windowsOf(version, row, clip, motions), t));
+}
 
 /** One thing that is visible or audible at a moment on the timeline. */
 export interface ActiveLayer {
@@ -14,7 +32,7 @@ export interface ActiveLayer {
   /** 0 = bottom. Only meaningful for pictures. */
   depth: number;
   transform: ClipTransform;
-  /** Where a transition has moved the picture right now (rest = not moved). */
+  /** Where keyframes and transitions have moved the picture right now (rest = not moved). */
   pose: Pose;
   /** 0..2 after row mute. */
   volume: number;
@@ -53,7 +71,7 @@ export function frameAt(
       sourceSec: clip.inSec + (t - clip.startSec),
       depth: rows.length - 1 - i,
       transform: transformOf(clip),
-      pose: row.kind === 'video' ? poseAt(windowsOf(version, row, clip, motions), t) : { ...REST },
+      pose: poseOf(version, row, clip, t, motions),
       volume: row.hidden ? 0 : (clip.volume ?? 1),
     };
     if (row.kind === 'sound') {
