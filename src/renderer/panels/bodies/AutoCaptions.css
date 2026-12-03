@@ -1,0 +1,83 @@
+/* Auto captions block (Text panel). */
+
+.dc-text__autobox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--dc-color-divider);
+}
+
+.dc-text__auto-label {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dc-text__source {
+  margin-left: 2px;
+  max-width: 150px;
+}
+
+.dc-text__auto-note {
+  font-size: var(--dc-text-sm);
+  line-height: 1.5;
+  color: var(--dc-color-text-muted);
+}
+
+.dc-text__auto-note--error {
+  color: var(--dc-color-red);
+}
+
+.dc-text__auto-opts {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 10px;
+}
+
+.dc-text__auto-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--dc-text-xs);
+  color: var(--dc-color-text-muted);
+}
+
+.dc-text__lang {
+  width: 100%;
+}
+
+.dc-text__progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--dc-text-sm);
+}
+
+.dc-text__progress-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dc-text__bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--dc-color-panel-2);
+  overflow: hidden;
+}
+
+.dc-text__bar-fill {
+  height: 100%;
+  background: var(--dc-color-accent);
+  transition: width 0.3s ease;
+}
+
+/* Narrow (docked thin): language and accuracy stack instead of squeezing side by side. */
+@container dc-panel (max-width: 300px) {
+  .dc-text__auto-opts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--dc-space-2);
+  }
+}

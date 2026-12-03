@@ -18,7 +18,7 @@ import { parseSceneOutput } from '../src/main/bridge/sceneChanges';
 import { FfmpegLocator } from '../src/main/ffmpeg/FfmpegLocator';
 import { runProcess } from '../src/main/ffmpeg/runProcess';
 import { probeFile } from '../src/main/media/probe';
-import { projectWithMedia, rowId } from './helpers/project';
+import { projectWithMedia, rowId, withClassicRows } from './helpers/project';
 
 function run(project: Project, ...commands: Command[]): Project {
   let history = emptyHistory();
@@ -200,7 +200,11 @@ describe.skipIf(!ffmpegWorks)('with real FFmpeg', () => {
       { id: 'v', path: video, kind: 'video', name: 'cut.mp4', info, durationSec: info.durationSec },
       { id: 'l', path: logo, kind: 'image', name: 'logo.png', info: await probeFile(paths.ffprobe, logo) },
     ];
-    let project: Project = { ...createProject('AI'), media, settings: { width: 640, height: 360, fps: 30 } };
+    let project: Project = {
+      ...withClassicRows(createProject('AI')),
+      media,
+      settings: { width: 640, height: 360, fps: 30 },
+    };
     const row = new AddRow('video', 'Logo');
     const logoClip = new AddClip(row.row.id, 'l', 0);
     project = run(

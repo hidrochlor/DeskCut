@@ -49,8 +49,12 @@
 
 .dc-media__meta {
   font-family: var(--dc-font-mono);
-  font-size: var(--dc-text-sm);
+  font-size: var(--dc-text-xs);
   color: var(--dc-color-text-muted);
+  /* One line: length · size · frame rate; the full line is in the tooltip. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dc-media__status {

@@ -14,11 +14,12 @@ export function createRow(kind: RowKind, name: string): Row {
 }
 
 /**
- * The rows a new version starts with. A camera row is not included:
- * not everyone records one, and the user adds it from Layers when needed.
+ * The rows a new version starts with: one empty picture row. Text and sound rows appear when
+ * the first text or sound is added (EditOps.addMedia, StyleOps.addTextAtPlayhead), and more
+ * rows come from Layers.
  */
 export function defaultRows(): Row[] {
-  return [createRow('text', 'Text'), createRow('video', 'Video 1'), createRow('sound', 'Sound 1')];
+  return [createRow('video', 'Video 1')];
 }
 
 export function createVersion(name: string, aspect: AspectRatio = '16:9'): Version {

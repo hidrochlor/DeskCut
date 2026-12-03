@@ -13,7 +13,7 @@ import {
 import type { Clip, MediaItem, Row } from '@shared/types/project';
 import { Component } from '../core/Component';
 import { clear, cx, elementAt, h } from '../core/dom';
-import { icon } from '../core/icons';
+import { icon, type IconName } from '../core/icons';
 import { shallowEqual } from '../core/Store';
 import type { AppContext } from '../state/AppContext';
 import { isPanelShown, type AppState } from '../state/AppState';
@@ -49,6 +49,8 @@ type Drag =
   | { kind: 'trim'; clipId: string; edge: 'start' | 'end'; key: string };
 
 let dragCounter = 0;
+
+const ROW_ICONS: Record<Row['kind'], IconName> = { video: 'film', sound: 'music', text: 'text' };
 
 /** How much of the scroll track the thumb covers. */
 const THUMB_SHARE = 0.25;
@@ -288,17 +290,20 @@ export class TimelineView extends Component {
     }
   }
 
+  /** Row label: the row's type icon and its number ("Video 2" → film icon, 2); full name on hover. */
   private label(row: Row): HTMLElement {
+    const number = /(\d+)\s*$/.exec(row.name)?.[1] ?? '';
+    const state = [row.hidden ? 'hidden' : '', row.locked ? 'locked' : ''].filter(Boolean).join(', ');
     return h(
       'div',
       {
         class: cx('dc-tl__label', `dc-tl__label--${row.kind}`, row.hidden && 'dc-tl__label--hidden'),
         dataset: { row: row.id },
-        attrs: { title: row.name },
+        attrs: { title: state ? `${row.name} (${state})` : row.name, 'aria-label': row.name },
       },
-      h('span', { class: 'dc-tl__label-name' }, row.name),
-      row.hidden ? icon(row.kind === 'sound' ? 'volumeOff' : 'eyeOff', 11) : null,
-      row.locked ? icon('lock', 11) : null,
+      icon(ROW_ICONS[row.kind], 14),
+      h('span', { class: 'dc-tl__label-num' }, number),
+      row.locked ? h('span', { class: 'dc-tl__label-lock' }, icon('lock', 9, 2.4)) : null,
     );
   }
 

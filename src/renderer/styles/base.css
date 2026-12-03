@@ -11,6 +11,22 @@ body,
   margin: 0;
 }
 
+:root {
+  /* Native parts (dropdown lists, scrollbars, date pickers) draw dark to match. */
+  color-scheme: dark;
+}
+
+/* Dropdown lists: readable on every select, whatever its own text colour or font. */
+select option,
+select optgroup {
+  background: var(--dc-color-panel);
+  color: var(--dc-color-text);
+}
+
+select option:disabled {
+  color: var(--dc-color-text-faint);
+}
+
 body {
   background: var(--dc-color-frame);
   color: var(--dc-color-text);

@@ -126,8 +126,12 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
         filters.push(
           `[${input}:v]fps=${fps},scale=${W}:${H},format=rgba,setpts=PTS-STARTPTS+${num(clip.startSec)}/TB[v${input}]`,
         );
+        // Text dragged on the frame: its offset from where the style puts it (0.5, 0.5 = not moved).
+        const offset = clip.transform ?? { x: 0.5, y: 0.5 };
+        const tx = num(Math.round((offset.x - 0.5) * W));
+        const ty = num(Math.round((offset.y - 0.5) * H));
         filters.push(
-          `[${current}][v${input}]overlay=x=0:y=0:eof_action=pass:enable='between(t,${num(clip.startSec)},${num(clipEnd(clip))})'[o${input}]`,
+          `[${current}][v${input}]overlay=x=${tx}:y=${ty}:eof_action=pass:enable='between(t,${num(clip.startSec)},${num(clipEnd(clip))})'[o${input}]`,
         );
         current = `o${input}`;
         continue;

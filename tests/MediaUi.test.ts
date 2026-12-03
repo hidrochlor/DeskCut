@@ -105,7 +105,7 @@ describe('Media panel', () => {
     openMedia();
     fake.send({ type: 'added', item, source: 'import' });
     expect(row()?.textContent).toContain('clip one.mp4');
-    expect(row()?.textContent).toContain('4:55 · 1080p60');
+    expect(row()?.textContent).toContain('4:55 · 1920×1080 · 60 fps');
     expect(row()?.dataset['status']).toBe('preparing');
 
     fake.send({ type: 'job', job: { mediaId: 'med_1', step: 'proxy', state: 'running', progress: 0.5 } });

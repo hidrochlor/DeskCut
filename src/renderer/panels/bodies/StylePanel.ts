@@ -1,61 +1,38 @@
-import type { BrandKit, Style, StyleKey } from '@shared/style/brandKit';
+import type { StyleKey } from '@shared/style/brandKit';
 import { Component } from '../../core/Component';
-import { cx, h } from '../../core/dom';
+import { h } from '../../core/dom';
 import { shallowEqual } from '../../core/Store';
 import type { AppContext } from '../../state/AppContext';
 import type { AppState } from '../../state/AppState';
 import { openSettingsAt } from './SettingsPanel';
-import { LOOKS, STYLE_GROUPS, linkTag } from './styleWidgets';
+import { STYLE_GROUPS } from './styleWidgets';
+import { StyleEditor } from './StyleEditor';
 import './StylePanel.css';
 
+/** Groups of settings, as the save picker and the change count name them. */
 interface StyleRow {
   name: string;
   keys: readonly StyleKey[];
-  describe: (s: Style | BrandKit) => string;
 }
 
-const pct = (v: number): string => `${Math.round(v * 1000) / 10}%`;
-const where = (p: string): string => p[0]!.toUpperCase() + p.slice(1);
-
 const ROWS: readonly StyleRow[] = [
-  {
-    name: 'Colors',
-    keys: STYLE_GROUPS.colors,
-    describe: (s) => `Accent ${s.accent}, highlight ${s.highlight}, text ${s.textColor}`,
-  },
-  { name: 'Fonts', keys: STYLE_GROUPS.fonts, describe: (s) => `${s.headingFont} + ${s.bodyFont}` },
-  {
-    name: 'Title text',
-    keys: STYLE_GROUPS.title,
-    describe: (s) =>
-      [
-        s.titleUppercase ? 'Capitals' : 'As typed',
-        s.titleUnderline ? 'line under' : 'no line',
-        pct(s.titleSize),
-        where(s.titlePosition),
-      ].join(', '),
-  },
-  {
-    name: 'Captions',
-    keys: ['captionLook', 'captionSize', 'captionPosition'],
-    describe: (s) =>
-      [
-        LOOKS.find(([v]) => v === s.captionLook)?.[1] ?? s.captionLook,
-        pct(s.captionSize),
-        where(s.captionPosition),
-      ].join(', '),
-  },
+  { name: 'Colors', keys: STYLE_GROUPS.colors },
+  { name: 'Fonts', keys: STYLE_GROUPS.fonts },
+  { name: 'Title text', keys: STYLE_GROUPS.title },
+  { name: 'Captions', keys: ['captionLook', 'captionSize', 'captionPosition'] },
 ];
 
-/** Parts of a video's style that arrive in later updates; shown so the list matches the design. */
-const LATER = ['Transitions', 'Music level', 'Intro & end card'];
-
 /**
- * Style (screen 15): what this video changed from the brand kit. Reset one thing or all,
- * or copy the changes into the brand kit.
+ * Style (screen 15): how this video looks (fonts, headings, captions), starting from the brand
+ * kit. Change something and only this video changes; reset one thing or all, or copy the
+ * changes into the brand kit. The brand kit itself is edited in Settings.
  */
 export class StylePanel extends Component {
   private body!: HTMLElement;
+  /** Title and change count; redrawn when the style changes. */
+  private readonly head = h('div', { class: 'dc-stylep__head' });
+  /** Save / reset buttons (or the save picker) and the Settings link. */
+  private readonly foot = h('div', { class: 'dc-stylep__footer' });
   private saving = false;
   private readonly picked = new Set<StyleKey>();
 
@@ -64,11 +41,19 @@ export class StylePanel extends Component {
   }
 
   protected render(): HTMLElement {
-    this.body = h('div', { class: 'dc-stylep' });
+    this.body = h(
+      'div',
+      { class: 'dc-stylep' },
+      this.head,
+      h('div', { class: 'dc-stylep__editor' }),
+      this.foot,
+    );
     return this.body;
   }
 
   protected override onMount(): void {
+    const slot = this.body.querySelector('.dc-stylep__editor');
+    if (slot) this.child(new StyleEditor(this.ctx), slot);
     this.own(
       this.ctx.store.select(
         (s) => ({ style: s.project.style, kit: s.settings?.brandKit }),
@@ -80,62 +65,20 @@ export class StylePanel extends Component {
 
   private draw(state: Readonly<AppState>): void {
     const ops = this.ctx.style;
-    const kit = ops.kit(state);
-    const style = ops.style(state);
     const changedKeys = ops.changed(state);
     const rows = ROWS.map((row) => ({ row, own: row.keys.some((k) => changedKeys.includes(k)) }));
     const changes = rows.filter((r) => r.own).length;
     if (changes === 0) this.saving = false;
 
-    this.body.replaceChildren(
+    this.head.replaceChildren(
+      h('div', { class: 'dc-stylep__title' }, "This video's style"),
       h(
         'div',
-        {},
-        h('div', { class: 'dc-stylep__title' }, "This video's style"),
-        h(
-          'div',
-          { class: 'dc-stylep__sub' },
-          `BASED ON BRAND KIT · ${changes === 0 ? 'NO CHANGES' : `${changes} CHANGE${changes === 1 ? '' : 'S'}`}`,
-        ),
+        { class: 'dc-stylep__sub' },
+        `BASED ON BRAND KIT · ${changes === 0 ? 'NO CHANGES' : `${changes} CHANGE${changes === 1 ? '' : 'S'}`}`,
       ),
-      h(
-        'div',
-        { class: 'dc-stylep__note' },
-        'Linked items follow your brand kit. Change one in Text, or ask your AI, and only this video changes. The brand kit never changes from here unless you save to it.',
-      ),
-      h(
-        'div',
-        { class: 'dc-stylep__list' },
-        ...rows.map(({ row, own }) =>
-          h(
-            'div',
-            { class: 'dc-stylep__row' },
-            h(
-              'span',
-              { class: 'dc-stylep__text' },
-              h('span', { class: 'dc-stylep__name' }, row.name),
-              h(
-                'span',
-                { class: 'dc-stylep__val', attrs: { title: row.describe(style) } },
-                own ? `${row.describe(style)} (brand: ${row.describe(kit)})` : row.describe(style),
-              ),
-            ),
-            linkTag(own, row.name.toLowerCase(), () => ops.reset(row.keys)),
-          ),
-        ),
-        ...LATER.map((name) =>
-          h(
-            'div',
-            { class: cx('dc-stylep__row', 'dc-stylep__row--later') },
-            h(
-              'span',
-              { class: 'dc-stylep__text' },
-              h('span', { class: 'dc-stylep__name' }, name),
-              h('span', { class: 'dc-stylep__val' }, 'Arrives in a later update'),
-            ),
-          ),
-        ),
-      ),
+    );
+    this.foot.replaceChildren(
       this.saving ? this.savePicker(rows.filter((r) => r.own).map((r) => r.row)) : this.actions(changes),
       h(
         'span',

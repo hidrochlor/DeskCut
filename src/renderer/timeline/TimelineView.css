@@ -63,7 +63,7 @@
 /* Labels on the left stay put; the lanes scroll sideways. Many rows scroll up and down together. */
 .dc-tl__body {
   display: grid;
-  grid-template-columns: 76px 1fr;
+  grid-template-columns: 40px 1fr;
   align-content: start;
   gap: 10px;
   flex: 1 1 auto;
@@ -94,12 +94,12 @@
   display: none;
 }
 
-/* Slim scroll indicator under the lanes, lined up with them (label column 76px + 10px gap) */
+/* Slim scroll indicator under the lanes, lined up with them (label column 40px + 10px gap) */
 .dc-tl__scroller {
   flex: 0 0 auto;
   position: relative;
   height: 3px;
-  margin-left: 86px;
+  margin-left: 50px;
 }
 
 .dc-tl__scroller[hidden] {
@@ -168,22 +168,30 @@
 }
 
 .dc-tl__label {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
+  padding-left: 2px;
   font-family: var(--dc-font-mono);
   font-size: var(--dc-text-xs);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--dc-color-text-muted);
   flex: none;
 }
 
-.dc-tl__label-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* Row number, small and raised beside the icon */
+.dc-tl__label-num {
+  align-self: flex-start;
+  margin-top: 4px;
+  font-weight: 600;
+  color: var(--dc-color-yellow);
+}
+
+.dc-tl__label-lock {
+  display: grid;
+  margin-left: auto;
+  color: var(--dc-color-text-faint);
 }
 
 .dc-tl__label--video {
@@ -192,6 +200,7 @@
 
 .dc-tl__label--hidden {
   color: var(--dc-color-text-faint);
+  opacity: 0.6;
 }
 
 .dc-tl__lane {

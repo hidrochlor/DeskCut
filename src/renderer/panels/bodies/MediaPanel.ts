@@ -113,8 +113,10 @@ export class MediaPanel extends Component {
       tone = onTimeline ? 'good' : 'muted';
     }
     const meta = item.info?.variableFrameRate
-      ? `${describeMedia(item)} · uneven timing, fixed in the editing copy`
-      : item.path;
+      ? `${describeMedia(item)} · uneven timing, fixed in the editing copy
+${item.path}`
+      : `${describeMedia(item)}
+${item.path}`;
 
     return h(
       'li',

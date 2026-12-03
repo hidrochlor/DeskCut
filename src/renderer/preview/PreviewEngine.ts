@@ -48,6 +48,8 @@ let dragCounter = 0;
  */
 export class PreviewEngine extends Component {
   private readonly pictures = new Map<string, Picture>();
+  /** A grab area over each text on screen, so text can be clicked and dragged. */
+  private readonly textHits = new Map<string, HTMLElement>();
   private readonly sounds = new Map<string, HTMLAudioElement>();
   private selection: HTMLElement | null = null;
   private badge: HTMLElement | null = null;
@@ -137,6 +139,7 @@ export class PreviewEngine extends Component {
     const { editor } = state;
     const frame = frameAt(version, media, editor.playheadSec);
     const wantedPictures = new Set<string>();
+    const wantedHits = new Set<string>();
     const duck = this.mix.envelope(version, media);
     // Fades and "lower it when someone talks": the same numbers the export uses.
     const mixGain = (layer: ActiveLayer): number =>
@@ -149,6 +152,7 @@ export class PreviewEngine extends Component {
         if (!el) continue;
         wantedPictures.add(layer.clip.id);
         el.style.zIndex = String(layer.depth + 1);
+        if (this.placeText(el, layer, state, version.aspect)) wantedHits.add(layer.clip.id);
         continue;
       }
       const el = this.ensurePicture(layer);
@@ -181,6 +185,12 @@ export class PreviewEngine extends Component {
       if (!wantedPictures.has(id)) {
         stopMedia(el);
         this.pictures.delete(id);
+      }
+    }
+    for (const [id, el] of this.textHits) {
+      if (!wantedHits.has(id)) {
+        el.remove();
+        this.textHits.delete(id);
       }
     }
 
@@ -245,6 +255,41 @@ export class PreviewEngine extends Component {
       this.pictures.set(layer.clip.id, el);
     }
     return el;
+  }
+
+  /**
+   * Moves a text picture by its clip's offset (transform x/y; 0.5, 0.5 = where the style puts
+   * it) and keeps a grab area over the text itself. Returns whether the grab area is shown.
+   */
+  private placeText(
+    el: Picture,
+    layer: ActiveLayer,
+    state: Readonly<AppState>,
+    aspect: AspectRatio,
+  ): boolean {
+    const { dx, dy } = textOffset(layer.clip);
+    el.style.transform = dx || dy ? `translate(${pct(dx)}, ${pct(dy)})` : '';
+    const box = this.ctx.text.box(layer.clip, this.ctx.style.style(state), state.project, aspect);
+    if (!box) return false;
+    let hit = this.textHits.get(layer.clip.id);
+    if (!hit) {
+      hit = h('div', {
+        class: 'dc-preview__text-hit',
+        dataset: { clip: layer.clip.id },
+        attrs: { title: 'Drag to move · double-click to edit' },
+      });
+      this.el.insertBefore(hit, this.selection);
+      this.textHits.set(layer.clip.id, hit);
+    }
+    Object.assign(hit.style, {
+      left: pct(box.left + dx),
+      top: pct(box.top + dy),
+      width: pct(box.width),
+      height: pct(box.height),
+      zIndex: String(layer.depth + 1),
+    });
+    hit.classList.toggle('dc-preview__text-hit--on', state.editor.selectedClipIds.includes(layer.clip.id));
+    return true;
   }
 
   private place(el: HTMLElement, layer: ActiveLayer, aspect: AspectRatio): void {
@@ -491,4 +536,10 @@ function svgEl(tag: string, attrs: Record<string, string>): SVGElement {
   const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
   return el;
+}
+
+/** How far a text clip was dragged from where its style puts it, as fractions of the frame. */
+function textOffset(clip: { transform?: ClipTransform }): { dx: number; dy: number } {
+  const t = clip.transform;
+  return t ? { dx: t.x - 0.5, dy: t.y - 0.5 } : { dx: 0, dy: 0 };
 }

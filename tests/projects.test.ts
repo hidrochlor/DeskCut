@@ -197,6 +197,6 @@ describe('ProjectService', () => {
     // A cached file that no longer exists is dropped so it gets made again.
     expect(relinked.thumbnailPath).toBeUndefined();
     expect(allowed).toContain(join(folder, 'beach.mp4'));
-    expect(activeVersion(opened.project).rows).toHaveLength(3);
+    expect(activeVersion(opened.project).rows).toHaveLength(1);
   });
 });

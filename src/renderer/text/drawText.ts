@@ -1,12 +1,20 @@
 import type { TextImageSpec } from '@shared/style/textImage';
 
+/** Where the text ended up on the frame, in pixels. */
+export interface TextBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /**
  * Draws a text clip onto a transparent canvas the size of the frame.
  * Titles: heading font, optional capitals and accent line. Captions: *words* in stars get the
  * highlight colour ("bold pop" outlines the letters, "boxed" puts a dark box behind each line).
  * Callouts: a highlight-coloured label in the top-left corner.
  */
-export function drawText(g: CanvasRenderingContext2D, spec: TextImageSpec): void {
+export function drawText(g: CanvasRenderingContext2D, spec: TextImageSpec): TextBounds {
   const { width: W, height: H, style, kind } = spec;
   g.clearRect(0, 0, W, H);
   g.textBaseline = 'alphabetic';
@@ -25,7 +33,7 @@ export function drawText(g: CanvasRenderingContext2D, spec: TextImageSpec): void
     g.fill();
     g.fillStyle = '#0e0e12';
     g.fillText(text, x + pad, y + h / 2 + size * 0.36, W * 0.6);
-    return;
+    return { x, y, width: w, height: h };
   }
 
   const title = kind === 'title';
@@ -70,12 +78,20 @@ export function drawText(g: CanvasRenderingContext2D, spec: TextImageSpec): void
     }
   });
 
+  const widest = Math.max(0, ...lines.map((l) => g.measureText(l.map((w) => w.text).join(' ')).width));
+  const bar = Math.max(2, Math.round(H * 0.006));
   if (title && style.titleUnderline && lines.length > 0) {
-    const widest = Math.max(...lines.map((l) => g.measureText(l.map((w) => w.text).join(' ')).width));
-    const bar = Math.max(2, Math.round(H * 0.006));
     g.fillStyle = style.accent;
     g.fillRect((W - widest) / 2, top + block + size * 0.12, widest, bar);
   }
+  // A little room around the letters (outlines, boxes, the line under titles).
+  const pad = size * 0.35;
+  return {
+    x: (W - widest) / 2 - pad,
+    y: top - pad * 0.5,
+    width: widest + pad * 2,
+    height: block + pad * 1.5,
+  };
 }
 
 interface Word {

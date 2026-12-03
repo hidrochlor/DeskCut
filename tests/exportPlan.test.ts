@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { AddClip, SetClipTransform, SetClipVolume } from '@shared/commands/clipCommands';
+import { AddClip, AddText, SetClipTransform, SetClipVolume } from '@shared/commands/clipCommands';
 import type { Command } from '@shared/commands/Command';
 import { emptyHistory, execute } from '@shared/commands/history';
 import { AddRow, SetRowFlag } from '@shared/commands/rowCommands';
@@ -105,6 +105,16 @@ describe('export plan', () => {
     const p = run(p0, new AddClip(rowId(activeVersion(p0), 'Video 1'), 'm-logo', 0));
     const { args } = plan(p);
     expect(args.join(' ')).toContain('-loop 1 -framerate 30 -t 5 -i /img/logo.png');
+  });
+
+  it('text dragged on the frame is placed with the same offset as in the preview', () => {
+    const p0 = projectWithMedia();
+    const add = new AddText(rowId(activeVersion(p0), 'Text'), 'Hello', 'title', 0);
+    const p1 = run(p0, add);
+    const still = graph(plan(p1, { textImage: () => '/t.png' }).args);
+    expect(still).toContain('overlay=x=0:y=0');
+    const p = run(p1, new SetClipTransform(add.clipId, { x: 0.6, y: 0.4, scale: 1 }));
+    expect(graph(plan(p, { textImage: () => '/t.png' }).args)).toContain('overlay=x=192:y=-108');
   });
 
   it('phone photos (HEIC) export from their full-size JPG copy', () => {

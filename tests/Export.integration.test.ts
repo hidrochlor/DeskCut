@@ -19,6 +19,7 @@ import { emptyHistory, execute } from '@shared/commands/history';
 import { AddRow } from '@shared/commands/rowCommands';
 import type { ExportEvent } from '@shared/ipc';
 import { activeVersion, createProject } from '@shared/project/createProject';
+import { withClassicRows } from './helpers/project';
 import { CORNER_TRANSFORM } from '@shared/timeline/geometry';
 import type { MediaItem, Project } from '@shared/types/project';
 import { defaultOutput, ExportService } from '../src/main/export/ExportService';
@@ -73,7 +74,7 @@ describe.skipIf(!ffmpegWorks)('export with real FFmpeg', () => {
       media.push({ id, path, kind, info, ...(kind !== 'image' ? { durationSec: info.durationSec } : {}) });
     }
     let project: Project = {
-      ...createProject('Export test'),
+      ...withClassicRows(createProject('Export test')),
       media,
       settings: { width: 640, height: 360, fps: 30 },
     };
@@ -148,7 +149,7 @@ describe.skipIf(!ffmpegWorks)('export with real FFmpeg', () => {
       media.push({ id, path, kind, info, durationSec: info.durationSec });
     }
     let project: Project = {
-      ...createProject('Polish'),
+      ...withClassicRows(createProject('Polish')),
       media,
       settings: { width: 640, height: 360, fps: 30 },
     };
@@ -209,7 +210,7 @@ describe.skipIf(!ffmpegWorks)('export with real FFmpeg', () => {
     ]);
     const info = await probeFile(paths.ffprobe, video);
     let project: Project = {
-      ...createProject('Cancel'),
+      ...withClassicRows(createProject('Cancel')),
       media: [{ id: 'v', path: video, kind: 'video', info, durationSec: info.durationSec }],
     };
     ({ project } = execute(project, emptyHistory(), new AddClip(activeVersion(project).rows[1]!.id, 'v', 0)));

@@ -1,4 +1,4 @@
-import { createProject } from '@shared/project/createProject';
+import { createProject, createRow } from '@shared/project/createProject';
 import type { MediaItem, Project, Version } from '@shared/types/project';
 
 /** A 10-second 1920×1080 video with sound, a 30-second song and a still image. */
@@ -43,11 +43,22 @@ export const MEDIA: MediaItem[] = [
 
 /** New project with the test media and default rows (Text, Video 1, Sound 1). */
 export function projectWithMedia(): Project {
-  return { ...createProject('Test'), media: MEDIA.map((m) => ({ ...m })) };
+  return { ...withClassicRows(createProject('Test')), media: MEDIA.map((m) => ({ ...m })) };
 }
 
 export function rowId(version: Version, name: string): string {
   const row = version.rows.find((r) => r.name === name);
   if (!row) throw new Error(`No row named ${name}`);
   return row.id;
+}
+
+/** Gives every version the rows new projects used to start with (Text, Video 1, Sound 1); tests are written against them. */
+export function withClassicRows(project: Project): Project {
+  return {
+    ...project,
+    versions: project.versions.map((v) => ({
+      ...v,
+      rows: [createRow('text', 'Text'), createRow('video', 'Video 1'), createRow('sound', 'Sound 1')],
+    })),
+  };
 }

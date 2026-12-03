@@ -615,8 +615,8 @@ describe('Text, Style and the brand kit', () => {
     expect(textClips()[0]!.textKind).toBe('title');
   });
 
-  it('Text panel changes only this video, tags it, and resets back to the brand kit', () => {
-    ctx.actions.openPanel('text');
+  it('Style changes only this video, tags it, and resets; Text adds text to the canvas', () => {
+    ctx.actions.openPanel('style');
     expect(all('.dc-style__own')).toHaveLength(0);
     all('.dc-style__chip')
       .filter((b) => b.closest('[aria-label="Caption position"]'))
@@ -627,8 +627,11 @@ describe('Text, Style and the brand kit', () => {
     expect(all('.dc-style__own')).toHaveLength(1);
     q<HTMLButtonElement>('[aria-label="Reset captions to brand kit"]')!.click();
     expect(ctx.store.get().project.style).toBeUndefined();
+    ctx.actions.openPanel('text');
     q<HTMLButtonElement>('.dc-text__add')!.click();
     expect(textClips()).toHaveLength(1);
+    // The new text is listed under "On the canvas".
+    expect(q('.dc-textp__words')?.textContent).toBe('Your title');
   });
 
   it('Style panel lists the changes and saves the picked ones to the brand kit', async () => {
@@ -710,7 +713,10 @@ describe('Text, Style and the brand kit', () => {
     const spy = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:${painted.length}`);
     const text = new TextImages(fake.api, async (spec) => {
       painted.push(spec.text);
-      return new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type: 'image/png' });
+      return {
+        png: new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type: 'image/png' }),
+        box: { left: 0.3, top: 0.4, width: 0.4, height: 0.1 },
+      };
     });
     Object.assign(ctx, { text });
     shell.destroy();
@@ -719,6 +725,25 @@ describe('Text, Style and the brand kit', () => {
     ctx.style.addTextAtPlayhead('title');
     await vi.waitFor(() => expect(q('.dc-preview__text')).not.toBeNull());
     expect(painted).toEqual(['Your title']);
+
+    // Drag the text on the frame: it moves by the same fraction of the frame.
+    const hit = await vi.waitFor(() => {
+      const el = q('.dc-preview__text-hit');
+      if (!el) throw new Error('no grab area yet');
+      return el;
+    });
+    const preview = q('.dc-preview')!;
+    preview.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 200 }) as DOMRect;
+    const fire = (type: string, x: number, y: number, target: Element = preview): void => {
+      target.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y }));
+    };
+    fire('pointerdown', 200, 100, hit);
+    fire('pointermove', 240, 80);
+    fire('pointerup', 240, 80);
+    const moved = textClips()[0]!.transform!;
+    expect(moved.x).toBeCloseTo(0.6);
+    expect(moved.y).toBeCloseTo(0.4);
+    await vi.waitFor(() => expect(q('.dc-preview__text')?.style.transform).toBe('translate(10%, -10%)'));
     expect(fake.api.text.store).toHaveBeenCalledWith(expect.stringMatching(/^txt-/), expect.any(Uint8Array));
     const state = ctx.store.get();
     await ctx.text.ensure(state.project, activeVersion(state.project), ctx.style.style(state), '9:16');

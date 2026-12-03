@@ -12,9 +12,9 @@ describe('project file', () => {
     expect(loadProject(structuredClone(project))).toEqual(project);
   });
 
-  it('a new project has no camera row (camera is optional)', () => {
+  it('a new project starts with one empty picture row (text and sound rows come when needed)', () => {
     const rows = createProject('x').versions[0]?.rows ?? [];
-    expect(rows.map((r) => r.kind)).toEqual(['text', 'video', 'sound']);
+    expect(rows.map((r) => r.name)).toEqual(['Video 1']);
   });
 
   it('opens a file from before versioning and fills in missing fields', () => {

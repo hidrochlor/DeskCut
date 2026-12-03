@@ -7,9 +7,16 @@ import type { Store } from '../core/Store';
 import type { AppState } from '../state/AppState';
 import type { StyleOps } from '../state/StyleOps';
 import { drawText } from '../text/drawText';
+import type { Box } from '@shared/timeline/geometry';
 
-/** Turns a drawing request into PNG bytes; replaced in tests (jsdom has no canvas). */
-export type TextPainter = (spec: TextImageSpec) => Promise<Blob | null>;
+/** A drawn text picture and where its text sits in the frame (fractions of the frame, 0..1). */
+export interface PaintedText {
+  png: Blob;
+  box: Box | null;
+}
+
+/** Turns a drawing request into a picture; replaced in tests (jsdom has no canvas). */
+export type TextPainter = (spec: TextImageSpec) => Promise<PaintedText | null>;
 
 /** How many drawn pictures stay in memory for the preview. */
 const KEEP = 60;
@@ -21,6 +28,8 @@ const KEEP = 60;
  */
 export class TextImages {
   private readonly urls = new Map<string, string>();
+  /** Where the text sits in each drawing, for dragging it on the frame. */
+  private readonly boxes = new Map<string, Box>();
   private readonly pending = new Map<string, Promise<string | null>>();
   private readonly stored = new Set<string>();
   private readonly listeners = new Set<() => void>();
@@ -49,6 +58,11 @@ export class TextImages {
     if (url) return url;
     void this.draw(key, spec).then((done) => done && this.listeners.forEach((l) => l()));
     return null;
+  }
+
+  /** Where this clip's text sits in the frame (before it is moved), once it has been drawn. */
+  box(clip: Clip, style: Style, project: Project, aspect: AspectRatio): Box | null {
+    return this.boxes.get(textImageKey(textSpec(clip, style, project.settings, aspect))) ?? null;
   }
 
   /**
@@ -117,8 +131,10 @@ export class TextImages {
 
   private async paint(key: string, spec: TextImageSpec): Promise<string | null> {
     if (!this.painter) return null;
-    const blob = await this.painter(spec);
-    if (!blob) return null;
+    const painted = await this.painter(spec);
+    if (!painted) return null;
+    const blob = painted.png;
+    if (painted.box) this.boxes.set(key, painted.box);
     if (!this.urls.has(key)) {
       this.urls.set(key, URL.createObjectURL(blob));
       this.trim();
@@ -135,6 +151,7 @@ export class TextImages {
       const [oldest, url] = this.urls.entries().next().value as [string, string];
       URL.revokeObjectURL(url);
       this.urls.delete(oldest);
+      this.boxes.delete(oldest);
     }
   }
 }
@@ -150,7 +167,14 @@ function canvasPainter(): TextPainter | null {
     canvas.height = spec.height;
     const g = canvas.getContext('2d');
     if (!g) return null;
-    drawText(g, spec);
-    return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    const at = drawText(g, spec);
+    const box: Box = {
+      left: at.x / spec.width,
+      top: at.y / spec.height,
+      width: at.width / spec.width,
+      height: at.height / spec.height,
+    };
+    const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+    return png ? { png, box } : null;
   };
 }

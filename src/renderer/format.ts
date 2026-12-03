@@ -13,18 +13,24 @@ export function formatBytes(bytes: number): string {
   return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
 }
 
-/** One short line about a file: "4:55 · 1080p60", "3:12 · audio", "2400×1080". */
+/** One short line about a file: "4:55 · 1920×1080 · 60 fps", "3:12 · audio", "2400×1080". */
 export function describeMedia(item: MediaItem): string {
   const info = item.info;
   if (item.kind === 'image') return info?.width && info.height ? `${info.width}×${info.height}` : 'image';
   const parts: string[] = [];
   if (item.durationSec) parts.push(formatTime(item.durationSec));
   if (item.kind === 'audio') parts.push('audio');
-  else if (info?.width && info.height) {
-    const lines = Math.min(info.width, info.height);
-    parts.push(`${lines}p${info.fps ? Math.round(info.fps) : ''}`);
+  else {
+    if (info?.width && info.height) parts.push(`${info.width}×${info.height}`);
+    if (info?.fps) parts.push(`${formatFps(info.fps)} fps`);
   }
   return parts.join(' · ');
+}
+
+/** 60 → "60", 29.97 → "29.97", 23.976 → "23.98". */
+export function formatFps(fps: number): string {
+  const whole = Math.round(fps);
+  return Math.abs(fps - whole) < 0.01 ? String(whole) : String(Math.round(fps * 100) / 100);
 }
 
 /** "C:\Users\me\Videos\Recordings" → "Videos › Recordings" */

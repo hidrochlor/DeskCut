@@ -126,16 +126,17 @@ export class StyleOps {
 
   /**
    * Adds a text clip at the playhead on the first unlocked text row (making one if needed),
-   * then selects it so the Clip panel opens for typing. Returns false when it couldn't.
+   * then selects it. With `edit` (the default) the Clip panel opens for typing; the Text panel
+   * passes false so its list stays in view. Returns false when it couldn't.
    */
-  addTextAtPlayhead(kind: TextKind = 'title'): boolean {
+  addTextAtPlayhead(kind: TextKind = 'title', options: { edit?: boolean } = {}): boolean {
     const state = this.store.get();
     const version = activeVersion(state.project);
     const row = version.rows.find((r) => r.kind === 'text' && !r.locked);
     const add = row ? null : new AddRow('text');
     const text = new AddText(row?.id ?? add!.row.id, SAMPLE_TEXT[kind], kind, state.editor.playheadSec);
     if (!this.actions.execute(add ? new CommandBundle('Add text', [add, text]) : text)) return false;
-    this.actions.selectClips([text.clipId], { openPanel: true });
+    this.actions.selectClips([text.clipId], { openPanel: options.edit ?? true });
     return true;
   }
 }
