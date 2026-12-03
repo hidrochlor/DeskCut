@@ -3,9 +3,12 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--dc-space-1);
-  padding: 6px 0 var(--dc-space-2);
-  background: var(--dc-color-frame);
+  gap: 2px;
+  min-height: 0;
+  padding: 4px 0;
+  background: var(--dc-color-chrome);
+  border: 1px solid var(--dc-color-border);
+  border-radius: var(--dc-radius-md);
 }
 
 .dc-rail__spacer {
@@ -18,22 +21,37 @@
   height: var(--dc-control-size);
   display: grid;
   place-items: center;
+  padding: 0;
   border: none;
-  border-radius: var(--dc-radius-md);
+  border-radius: var(--dc-radius-sm);
   background: transparent;
-  color: var(--dc-color-text-muted);
-  transition: background var(--dc-duration-fast) var(--dc-ease);
+  color: var(--dc-color-text-faint);
+  transition:
+    background var(--dc-duration-fast) var(--dc-ease),
+    color var(--dc-duration-fast) var(--dc-ease);
 }
 
 .dc-rail__btn:hover {
   color: var(--dc-color-text);
-  background: var(--dc-color-panel);
+  background: var(--dc-color-panel-2);
 }
 
+/* Showing (floating or docked): brighter icon and a short accent line on the outer edge. */
 .dc-rail__btn--active,
 .dc-rail__btn--active:hover {
-  background: var(--dc-color-accent-soft);
+  background: var(--dc-color-panel-2);
   color: var(--dc-color-text);
+}
+
+.dc-rail__btn--active::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: var(--dc-radius-pill);
+  background: var(--dc-color-accent);
 }
 
 .dc-rail__btn[data-rail='ai'] {
@@ -42,14 +60,13 @@
 
 .dc-rail__dot {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 10px;
-  height: 10px;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
   border-radius: var(--dc-radius-pill);
   background: var(--dc-color-notify);
-  border: 2px solid var(--dc-color-frame);
-  box-shadow: 0 0 0 3px rgb(155 123 255 / 0.25);
+  border: 1.5px solid var(--dc-color-chrome);
 }
 
 .dc-rail__dot[hidden] {

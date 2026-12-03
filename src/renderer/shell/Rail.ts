@@ -1,12 +1,16 @@
 import { Component } from '../core/Component';
 import { h } from '../core/dom';
 import { icon } from '../core/icons';
+import { shallowEqual } from '../core/Store';
 import type { AppContext } from '../state/AppContext';
 import { anchorOf } from './anchor';
 import { RAIL_ITEMS, type RailItem } from './railItems';
 import './Rail.css';
 
-/** The narrow left bar. Each button toggles its panel; the AI button shows a dot for unseen activity. */
+/**
+ * The narrow left bar. Each button shows or hides its panel (floating or docked); the AI button
+ * shows a dot for unseen activity.
+ */
 export class Rail extends Component {
   private readonly buttons = new Map<string, HTMLButtonElement>();
   private aiDot: HTMLElement | null = null;
@@ -31,15 +35,16 @@ export class Rail extends Component {
     const { store } = this.ctx;
     this.own(
       store.select(
-        (s) => s.ui.openPanel,
-        (open) => {
+        (s) => ({ open: s.ui.openPanel, left: s.ui.docks.left, right: s.ui.docks.right }),
+        (ui) => {
           for (const item of RAIL_ITEMS) {
-            const active = open === item.panel;
+            const active = ui.open === item.panel || ui.left === item.panel || ui.right === item.panel;
             const btn = this.buttons.get(item.id);
             btn?.classList.toggle('dc-rail__btn--active', active);
             btn?.setAttribute('aria-pressed', String(active));
           }
         },
+        shallowEqual,
       ),
     );
     this.own(
@@ -63,7 +68,7 @@ export class Rail extends Component {
         dataset: { rail: item.id },
         on: { click: () => this.ctx.actions.togglePanel(item.panel, anchorOf(btn)) },
       },
-      icon(item.icon, 18),
+      icon(item.icon, 16),
     );
     if (item.showsAiDot) {
       this.aiDot = h('span', { class: 'dc-rail__dot', attrs: { hidden: true } });

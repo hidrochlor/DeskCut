@@ -21,8 +21,16 @@ export interface PanelAnchor {
 /** disconnected = no AI set up · waiting = set up, AI app not talking yet · connected */
 export type AiStatus = 'disconnected' | 'waiting' | 'connected';
 
+/** Sides of the work area a panel can be docked to. */
+export type DockSide = 'left' | 'right';
+
+/** Panels docked beside the canvas: they stay open next to the floating one. */
+export type PanelDocks = Record<DockSide, PanelId | null>;
+
 export interface UiState {
+  /** The floating panel (at most one). */
   openPanel: PanelId | null;
+  docks: PanelDocks;
   anchor: PanelAnchor | null;
   /** Files are being dragged over the window. */
   dropActive: boolean;
@@ -151,7 +159,7 @@ export function createInitialState(): AppState {
       working: null,
       error: null,
     },
-    ui: { openPanel: null, anchor: null, dropActive: false },
+    ui: { openPanel: null, docks: { left: null, right: null }, anchor: null, dropActive: false },
     ai: { status: 'disconnected', clientName: null, unread: 0, activity: [], kitDraft: null },
     project: createProject('Untitled project'),
     editor: initialEditor(),
@@ -171,6 +179,18 @@ export function createInitialState(): AppState {
     settings: null,
     appInfo: null,
   };
+}
+
+/** The side a panel is docked to, or null when it isn't docked. */
+export function dockOf(ui: Readonly<UiState>, id: PanelId): DockSide | null {
+  if (ui.docks.left === id) return 'left';
+  if (ui.docks.right === id) return 'right';
+  return null;
+}
+
+/** True when the panel is on screen, floating or docked. */
+export function isPanelShown(ui: Readonly<UiState>, id: PanelId): boolean {
+  return ui.openPanel === id || dockOf(ui, id) !== null;
 }
 
 export function initialEditor(): EditorState {

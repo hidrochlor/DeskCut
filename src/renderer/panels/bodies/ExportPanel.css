@@ -47,27 +47,6 @@
   font-size: var(--dc-text-base);
 }
 
-.dc-export__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.dc-export__chip {
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 17px;
-  border: 1px solid var(--dc-color-border);
-  background: var(--dc-color-panel-2);
-  color: var(--dc-color-text);
-  font-size: var(--dc-text-md);
-}
-
-.dc-export__chip[aria-pressed='true'] {
-  border-color: var(--dc-color-accent);
-  background: var(--dc-color-accent-soft);
-}
-
 .dc-export__row {
   display: flex;
   align-items: center;

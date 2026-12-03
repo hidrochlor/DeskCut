@@ -20,8 +20,12 @@ import { DEFAULT_AI_PERMISSIONS } from '@shared/types/project';
 import { emptyHistory } from '@shared/commands/history';
 import type { Store } from '../core/Store';
 import {
+  dockOf,
   initialEditor,
+  isPanelShown,
   type AiStatus,
+  type DockSide,
+  type PanelDocks,
   type AppState,
   type ExportState,
   type SpeechState,
@@ -50,22 +54,74 @@ const REQUESTS_KEPT = 50;
 export class Actions {
   constructor(private readonly store: Store<AppState>) {}
 
+  /** Shows a panel floating. A docked panel stays where it is (it is already on screen). */
   openPanel(id: PanelId, anchor: PanelAnchor | null = null): void {
     this.store.update('panel/open', (s) => ({
       ...s,
-      ui: { ...s.ui, openPanel: id, anchor },
+      ui: dockOf(s.ui, id) ? s.ui : { ...s.ui, openPanel: id, anchor },
       ai: id === AI_PANEL_ID ? { ...s.ai, unread: 0 } : s.ai,
     }));
   }
 
+  /** Closes the floating panel; docked panels stay. */
   closePanel(): void {
     if (this.store.get().ui.openPanel === null) return;
     this.store.update('panel/close', (s) => ({ ...s, ui: { ...s.ui, openPanel: null, anchor: null } }));
   }
 
+  /** Left-bar buttons: shows the panel, or hides it when it is already showing (floating or docked). */
   togglePanel(id: PanelId, anchor: PanelAnchor | null = null): void {
-    if (this.store.get().ui.openPanel === id) this.closePanel();
+    const ui = this.store.get().ui;
+    const side = dockOf(ui, id);
+    if (side) this.closeDock(side);
+    else if (ui.openPanel === id) this.closePanel();
     else this.openPanel(id, anchor);
+  }
+
+  /** Docks a panel to one side (replacing what was docked there). If it was floating, it moves. */
+  dockPanel(id: PanelId, side: DockSide): void {
+    this.store.update('panel/dock', (s) => {
+      const docks: PanelDocks = { left: s.ui.docks.left, right: s.ui.docks.right, [side]: id };
+      const other: DockSide = side === 'left' ? 'right' : 'left';
+      if (docks[other] === id) docks[other] = null;
+      const wasFloating = s.ui.openPanel === id;
+      return {
+        ...s,
+        ui: {
+          ...s.ui,
+          docks,
+          openPanel: wasFloating ? null : s.ui.openPanel,
+          anchor: wasFloating ? null : s.ui.anchor,
+        },
+        ai: id === AI_PANEL_ID ? { ...s.ai, unread: 0 } : s.ai,
+      };
+    });
+  }
+
+  /** Takes a docked panel out of its dock and shows it floating. */
+  floatPanel(id: PanelId): void {
+    const side = dockOf(this.store.get().ui, id);
+    if (!side) return;
+    this.store.update('panel/float', (s) => ({
+      ...s,
+      ui: { ...s.ui, docks: { ...s.ui.docks, [side]: null }, openPanel: id, anchor: null },
+    }));
+  }
+
+  closeDock(side: DockSide): void {
+    if (this.store.get().ui.docks[side] === null) return;
+    this.store.update('panel/dock-close', (s) => ({
+      ...s,
+      ui: { ...s.ui, docks: { ...s.ui.docks, [side]: null } },
+    }));
+  }
+
+  /** Brings back the docks from the last session. */
+  restoreDocks(docks: PanelDocks): void {
+    this.store.update('panel/docks-restore', (s) => ({
+      ...s,
+      ui: { ...s.ui, docks: { left: docks.left, right: docks.right } },
+    }));
   }
 
   /** Changes the shape of the active version (16:9, 9:16, 1:1). Undoable. */
@@ -161,17 +217,22 @@ export class Actions {
     );
   }
 
-  /** Selects clips. With `openPanel`, also shows the Clip panel for a single clip. */
+  /**
+   * Selects clips. With `openPanel` (double-click), also shows the clip's properties: the Sound
+   * panel for clips on sound rows, the Clip panel for the rest. A single click only selects,
+   * but when a properties panel is already floating it follows the new clip.
+   */
   selectClips(clipIds: string[], options: { openPanel?: boolean } = {}): void {
     this.store.update('editor/select', (s) => ({ ...s, editor: { ...s.editor, selectedClipIds: clipIds } }));
-    if (options.openPanel && clipIds.length === 1) {
-      // Clips on sound rows open the Sound panel; everything else the Clip panel.
+    const open = this.store.get().ui.openPanel;
+    const showingProperties = open === CLIP_PANEL_ID || open === 'sound';
+    if (clipIds.length === 1 && (options.openPanel || showingProperties)) {
       const version = activeVersion(this.store.get().project);
       const row = version.rows.find((r) => r.clips.some((c) => c.id === clipIds[0]));
-      this.openPanel(row?.kind === 'sound' ? 'sound' : CLIP_PANEL_ID);
+      const id = row?.kind === 'sound' ? 'sound' : CLIP_PANEL_ID;
+      if (open !== id) this.openPanel(id);
     }
-    const open = this.store.get().ui.openPanel;
-    if (clipIds.length === 0 && (open === CLIP_PANEL_ID || open === 'sound')) this.closePanel();
+    if (clipIds.length === 0 && showingProperties) this.closePanel();
   }
 
   notify(message: string): void {
@@ -405,7 +466,7 @@ export class Actions {
       ai: {
         ...s.ai,
         activity: [...s.ai.activity, { at, text }].slice(-AI_ACTIVITY_KEPT),
-        unread: s.ui.openPanel === AI_PANEL_ID ? 0 : s.ai.unread + 1,
+        unread: isPanelShown(s.ui, AI_PANEL_ID) ? 0 : s.ai.unread + 1,
       },
     }));
   }

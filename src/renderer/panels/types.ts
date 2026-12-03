@@ -1,6 +1,6 @@
 import type { Component } from '../core/Component';
 import type { AppContext } from '../state/AppContext';
-import type { PanelId } from '../state/AppState';
+import type { DockSide, PanelId } from '../state/AppState';
 
 /**
  * Where a panel appears. Add new placements here (and in FloatingPanel.css); existing panels keep working.
@@ -8,6 +8,7 @@ import type { PanelId } from '../state/AppState';
  *  side                  full-height card on the right
  *  near                  next to the thing that was clicked (falls back to top-left without an anchor)
  *  dialog                centred, dims the whole app
+ * Every placement but dialog can also be docked beside the canvas (see isDockable).
  */
 export type PanelPlacement = 'top-left' | 'top-right' | 'side' | 'near' | 'dialog';
 
@@ -38,4 +39,14 @@ export interface PanelDefinition {
   createHeaderActions?(ctx: AppContext): HTMLElement[];
   /** Builds the panel's content. The frame (dot, title, close) is drawn by FloatingPanel. */
   createBody(ctx: AppContext): Component;
+}
+
+/** Every panel except dialogs can be docked beside the canvas. */
+export function isDockable(def: PanelDefinition): boolean {
+  return def.placement !== 'dialog';
+}
+
+/** The side a panel docks to from its dock button: left-hand panels go left, the rest right. */
+export function homeSide(def: PanelDefinition): DockSide {
+  return def.placement === 'top-left' || def.placement === 'near' ? 'left' : 'right';
 }

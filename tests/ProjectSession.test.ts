@@ -250,15 +250,15 @@ describe('saving', () => {
     await ctx.session.create('Ep. 12', 'talking');
   });
 
-  it('saves by itself shortly after a change, and the bottom bar says so', async () => {
-    const label = (): string | null | undefined => q('.dc-bottombar__save')?.textContent;
-    expect(label()).toBe('SAVED');
+  it('saves by itself shortly after a change, and the save dot says so', async () => {
+    const label = (): string | null | undefined => q('.dc-save')?.getAttribute('aria-label');
+    expect(label()).toBe('Saved');
     ctx.actions.setAspect('9:16');
-    expect(label()).toBe('EDITED');
+    expect(label()).toBe('Edited');
     await new Promise((r) => setTimeout(r, 30));
     expect(fake.saved).toHaveLength(1);
     expect(fake.saved[0]!.versions[0]!.aspect).toBe('9:16');
-    expect(label()).toBe('SAVED');
+    expect(label()).toBe('Saved');
   });
 
   it('Ctrl+S saves at once; nothing is written when nothing changed', async () => {
@@ -277,8 +277,8 @@ describe('saving', () => {
     ctx.actions.setAspect('1:1');
     await ctx.session.saveNow();
     expect(ctx.store.get().session).toMatchObject({ save: 'failed', saveError: 'Disk full' });
-    expect(q('.dc-bottombar__save')?.textContent).toContain("COULDN'T SAVE");
-    q<HTMLButtonElement>('.dc-bottombar__save')!.click();
+    expect(q('.dc-save')?.getAttribute('aria-label')).toContain("Couldn't save");
+    q<HTMLButtonElement>('.dc-save')!.click();
     await flush();
     expect(ctx.store.get().session.save).toBe('saved');
   });
@@ -457,7 +457,9 @@ describe('AI connection', () => {
     expect(q('.dc-rail__dot')?.hasAttribute('hidden')).toBe(false);
     ctx.actions.openPanel('ai');
     expect(ctx.store.get().ai.unread).toBe(0);
-    [...document.querySelectorAll<HTMLButtonElement>('.dc-ai__tab')].find((t) => t.textContent === 'Activity')!.click();
+    [...document.querySelectorAll<HTMLButtonElement>('.dc-ai__tab')]
+      .find((t) => t.textContent === 'Activity')!
+      .click();
     expect(q('.dc-ai__line')?.textContent).toBe('21:14Read the timeline');
     fake.ai.send({ type: 'activity', at: '21:15', text: 'Checked sound levels' });
     expect(ctx.store.get().ai.unread).toBe(0);

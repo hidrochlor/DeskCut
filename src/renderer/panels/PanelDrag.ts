@@ -1,3 +1,5 @@
+import type { DockSide } from '../state/AppState';
+
 /** Where a dragged panel sits, in pixels from the top-left of the area it floats in. */
 interface Spot {
   left: number;
@@ -10,12 +12,17 @@ const CONTROLS = 'button, input, select, textarea, a, [contenteditable]';
 /** Panels remember where they were put while the app is open (closing and reopening keeps it). */
 const remembered = new Map<string, Spot>();
 
+/** Releasing the pointer this close to the left or right edge of the area docks the panel there. */
+const DOCK_EDGE_PX = 36;
+
 /**
  * Lets a floating panel be moved by its title bar, so it can be pushed off the frame or the
  * timeline. Double-clicking the bar puts it back. The panel stays inside its area.
+ * With `onDock`, dragging it to the left or right edge docks it there (the area shows where).
  */
 export class PanelDrag {
   private start: { x: number; y: number; spot: Spot } | null = null;
+  private dockHint: DockSide | null = null;
   private readonly down = (e: PointerEvent): void => this.onDown(e);
   private readonly move = (e: PointerEvent): void => this.onMove(e);
   private readonly up = (e: PointerEvent): void => this.onUp(e);
@@ -25,6 +32,7 @@ export class PanelDrag {
     private readonly id: string,
     private readonly card: HTMLElement,
     private readonly handle: HTMLElement,
+    private readonly onDock?: (side: DockSide) => void,
   ) {}
 
   attach(): void {
@@ -98,6 +106,25 @@ export class PanelDrag {
       top: this.start.spot.top + e.clientY - this.start.y,
     });
     remembered.set(this.id, spot);
+    this.showDockHint(this.dockSideAt(e.clientX));
+  }
+
+  private dockSideAt(clientX: number): DockSide | null {
+    const host = this.host();
+    if (!this.onDock || !host) return null;
+    const area = host.getBoundingClientRect();
+    if (clientX - area.left < DOCK_EDGE_PX) return 'left';
+    if (area.right - clientX < DOCK_EDGE_PX) return 'right';
+    return null;
+  }
+
+  private showDockHint(side: DockSide | null): void {
+    if (side === this.dockHint) return;
+    this.dockHint = side;
+    const host = this.host();
+    if (!host) return;
+    if (side) host.dataset['dockHint'] = side;
+    else delete host.dataset['dockHint'];
   }
 
   private onUp(e: PointerEvent): void {
@@ -105,6 +132,13 @@ export class PanelDrag {
     this.start = null;
     this.handle.releasePointerCapture?.(e.pointerId);
     this.handle.classList.remove('dc-panel__header--dragging');
+    const side = e.type === 'pointerup' ? this.dockHint : null;
+    this.showDockHint(null);
+    if (side && this.onDock) {
+      // Docked panels don't float, so forget where this one was moved to.
+      remembered.delete(this.id);
+      this.onDock(side);
+    }
   }
 
   private onReset(e: MouseEvent): void {

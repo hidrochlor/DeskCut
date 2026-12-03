@@ -29,6 +29,7 @@
   --dc-color-on-accent: #ffffff;
   --dc-color-accent-soft: #2a2340;
   --dc-color-accent-text: #b49cff;
+  --dc-color-accent-wash: rgb(124 77 255 / 0.12); /* drop targets */
   --dc-color-notify: #9b7bff;
   --dc-color-yellow: #e5c04b;
   --dc-color-green: #4ade80;
@@ -59,18 +60,23 @@
   --dc-space-6: 24px;
 
   /* Corners */
-  --dc-radius-sm: 6px;
-  --dc-radius-md: 8px;
-  --dc-radius-lg: 10px;
-  --dc-radius-xl: 14px;
+  --dc-radius-xs: 3px;
+  --dc-radius-sm: 4px;
+  --dc-radius-md: 6px;
+  --dc-radius-lg: 8px;
+  --dc-radius-xl: 8px;
   --dc-radius-pill: 999px;
 
   /* Layout */
-  --dc-topbar-height: 52px; /* main/index.ts mirrors this */
-  --dc-rail-width: 44px;
-  --dc-bottombar-height: 36px;
+  --dc-gap: 4px; /* space between the window's panels; also the grab area of the resize lines */
+  --dc-topbar-height: 32px; /* main/index.ts mirrors this (plus a gap above and below) */
+  --dc-rail-width: 36px;
   --dc-frame-max-width: 1280px;
-  --dc-control-size: 34px;
+  --dc-control-size: 28px;
+  --dc-field-height: 24px; /* option buttons, value fields */
+  --dc-timeline-height: 264px; /* default; the user can drag it */
+  --dc-timeline-collapsed: 34px; /* just the timeline's tool row */
+  --dc-dock-width: 320px; /* default width of a docked panel */
 
   /* Depth */
   --dc-shadow-panel: 0 18px 48px rgb(0 0 0 / 0.55);

@@ -1,0 +1,86 @@
+/* A resize line living in the gap between two window panels (see Sash.ts). */
+.dc-sash {
+  position: absolute;
+  z-index: 5;
+  touch-action: none;
+  outline: none;
+}
+
+.dc-sash--row {
+  left: 0;
+  right: 0;
+  height: var(--dc-gap);
+  cursor: row-resize;
+}
+
+.dc-sash--column {
+  top: 0;
+  bottom: 0;
+  width: var(--dc-gap);
+  cursor: col-resize;
+}
+
+.dc-sash--top {
+  top: calc(-1 * var(--dc-gap));
+}
+
+.dc-sash--left {
+  left: calc(-1 * var(--dc-gap));
+}
+
+.dc-sash--right {
+  right: calc(-1 * var(--dc-gap));
+}
+
+/* A bigger grab area than the gap itself, without covering the panels visibly. */
+.dc-sash::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+}
+
+/* The line: shows on hover (after a short pause, so passing over it stays quiet), while dragging and on focus. */
+.dc-sash::after {
+  content: '';
+  position: absolute;
+  background: var(--dc-color-accent);
+  border-radius: var(--dc-radius-pill);
+  opacity: 0;
+  transition: opacity var(--dc-duration-fast) var(--dc-ease);
+}
+
+.dc-sash--row::after {
+  left: 0;
+  right: 0;
+  top: calc(50% - 1px);
+  height: 2px;
+}
+
+.dc-sash--column::after {
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+}
+
+.dc-sash:hover::after {
+  opacity: 1;
+  transition-delay: 250ms;
+}
+
+.dc-sash--active::after,
+.dc-sash:focus-visible::after {
+  opacity: 1;
+  transition-delay: 0ms;
+}
+
+/* Keep the resize cursor and stop text selection while dragging anywhere on screen. */
+body.dc-resizing--row,
+body.dc-resizing--row * {
+  cursor: row-resize !important;
+}
+
+body.dc-resizing--column,
+body.dc-resizing--column * {
+  cursor: col-resize !important;
+}

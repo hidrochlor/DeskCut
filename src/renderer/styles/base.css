@@ -86,3 +86,98 @@ button:disabled {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/*
+ * Option buttons. Two shared looks so every panel reads the same:
+ *  segmented  one row of joined choices in a sunken track (Top / Middle / Bottom)
+ *  choice     separate square-cornered buttons laid out in a grid (transition styles, layouts)
+ */
+.dc-style__chips,
+.dc-export__chips,
+.dc-trn__sides {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--dc-color-border);
+  border-radius: var(--dc-radius-sm);
+  background: var(--dc-color-sunken);
+}
+
+.dc-style__chip,
+.dc-export__chip,
+.dc-trn__sides .dc-trn__chip {
+  flex: 1 1 0;
+  min-width: 0;
+  height: calc(var(--dc-field-height) - 6px);
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--dc-radius-xs);
+  background: transparent;
+  color: var(--dc-color-text-muted);
+  font-size: var(--dc-text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.dc-style__chip:hover:not(:disabled),
+.dc-export__chip:hover:not(:disabled),
+.dc-trn__sides .dc-trn__chip:hover:not(:disabled) {
+  color: var(--dc-color-text);
+}
+
+.dc-style__chip[aria-pressed='true'],
+.dc-export__chip[aria-pressed='true'],
+.dc-trn__sides .dc-trn__chip[aria-pressed='true'] {
+  background: var(--dc-color-panel-2);
+  color: var(--dc-color-text);
+  box-shadow: inset 0 0 0 1px var(--dc-color-border);
+}
+
+.dc-trn__chip,
+.dc-clip__layout {
+  height: var(--dc-field-height);
+  padding: 0 8px;
+  border: 1px solid var(--dc-color-border);
+  border-radius: var(--dc-radius-sm);
+  background: transparent;
+  color: var(--dc-color-text-soft);
+  font-size: var(--dc-text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+.dc-trn__chip:hover:not(:disabled),
+.dc-clip__layout:hover:not(:disabled) {
+  background: var(--dc-color-panel-2);
+  color: var(--dc-color-text);
+}
+
+.dc-trn__chip[aria-pressed='true'],
+.dc-clip__layout[aria-pressed='true'] {
+  border-color: var(--dc-color-accent);
+  background: var(--dc-color-accent-soft);
+  color: var(--dc-color-text);
+}
+
+.dc-trn__chip--dashed,
+.dc-clip__layout--dashed {
+  border-style: dashed;
+}
+
+.dc-trn__chip--dashed[aria-pressed='true'],
+.dc-clip__layout--dashed[aria-pressed='true'] {
+  border-style: solid;
+}
+
+.dc-trn__chip:disabled,
+.dc-clip__layout:disabled,
+.dc-style__chip:disabled,
+.dc-export__chip:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+

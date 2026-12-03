@@ -26,10 +26,10 @@ import { DEFAULT_KIT, styleOf } from '@shared/style/brandKit';
 import { textImageKey, textSpec } from '@shared/style/textImage';
 import type { AspectRatio, Clip, Project } from '@shared/types/project';
 
-/** Mirrors --dc-color-frame and --dc-topbar-height in src/renderer/styles/tokens.css. */
+/** Mirrors --dc-color-frame and --dc-topbar-height + 2 × --dc-gap in src/renderer/styles/tokens.css. */
 const FRAME_COLOR = '#0F0F12';
 const CONTROLS_COLOR = '#9C9CA6';
-const TOPBAR_HEIGHT = 52;
+const TOPBAR_HEIGHT = 40;
 /** How long the UI gets to save before the window closes anyway. */
 const CLOSE_TIMEOUT_MS = 4000;
 
@@ -48,7 +48,7 @@ function createMainWindow(): BrowserWindow {
     // Our own top bar replaces the system one; the window buttons stay, drawn over it.
     titleBarStyle: 'hidden',
     ...(isMac
-      ? { trafficLightPosition: { x: 14, y: 18 } }
+      ? { trafficLightPosition: { x: 14, y: 14 } }
       : { titleBarOverlay: { color: FRAME_COLOR, symbolColor: CONTROLS_COLOR, height: TOPBAR_HEIGHT } }),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

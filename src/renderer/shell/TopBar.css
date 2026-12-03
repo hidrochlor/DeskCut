@@ -2,72 +2,81 @@
   grid-area: top;
   display: flex;
   align-items: center;
-  gap: var(--dc-space-3);
+  gap: var(--dc-space-2);
   height: var(--dc-topbar-height);
-  /* Leave room for the window buttons Electron draws on the right (Windows/Linux). */
-  padding: 0
-    max(var(--dc-space-4), calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px)) 0
-    9px;
-  background: var(--dc-color-frame);
+  min-width: 0;
+  padding: 0 4px 0 4px;
+  /* The window buttons Electron draws on the right (Windows/Linux) sit outside this panel. */
+  margin-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+  background: var(--dc-color-chrome);
+  border: 1px solid var(--dc-color-border);
+  border-radius: var(--dc-radius-md);
   -webkit-app-region: drag;
 }
 
 .dc-topbar button,
-.dc-topbar select {
+.dc-topbar select,
+.dc-topbar input {
   -webkit-app-region: no-drag;
 }
 
+.dc-topbar__slot {
+  display: contents;
+}
+
 .dc-topbar__logo {
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   display: grid;
   place-items: center;
   flex: 0 0 auto;
   border: none;
   padding: 0;
-  border-radius: 7px;
+  border-radius: var(--dc-radius-sm);
   background: var(--dc-color-accent);
   color: var(--dc-color-on-accent);
 }
 
 .dc-topbar__divider {
+  flex: 0 0 auto;
   width: 1px;
-  height: 22px;
+  height: 16px;
   background: var(--dc-color-border);
 }
 
+.dc-topbar__name,
 .dc-topbar__name-input {
-  -webkit-app-region: no-drag;
-  width: 280px;
-  height: 30px;
-  padding: 0 8px;
-  border-radius: var(--dc-radius-md);
-  border: 1px solid var(--dc-color-accent);
-  background: var(--dc-color-sunken);
-  color: var(--dc-color-text);
-  font-family: var(--dc-font-display);
-  font-size: var(--dc-text-xl);
+  font-size: var(--dc-text-base);
   font-weight: 600;
 }
 
 .dc-topbar__name {
   -webkit-app-region: no-drag;
-  font-family: var(--dc-font-display);
-  font-size: var(--dc-text-xl);
-  font-weight: 600;
+  min-width: 0;
+  max-width: 320px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.dc-topbar__name-input {
+  width: 260px;
+  height: var(--dc-field-height);
+  padding: 0 6px;
+  border-radius: var(--dc-radius-sm);
+  border: 1px solid var(--dc-color-accent);
+  background: var(--dc-color-sunken);
+  color: var(--dc-color-text);
+}
+
 .dc-topbar__version {
-  height: 30px;
-  padding: 0 var(--dc-space-2);
+  height: var(--dc-field-height);
+  padding: 0 var(--dc-space-1);
   border-radius: var(--dc-radius-sm);
   border: 1px solid var(--dc-color-border);
-  background: var(--dc-color-panel);
+  background: var(--dc-color-sunken);
   font-family: var(--dc-font-mono);
-  font-size: var(--dc-text-md);
+  font-size: var(--dc-text-sm);
 }
 
 .dc-topbar__drag {
@@ -77,24 +86,30 @@
 
 .dc-topbar__plug {
   position: relative;
-  width: var(--dc-control-size);
-  height: var(--dc-control-size);
+  width: var(--dc-field-height);
+  height: var(--dc-field-height);
   display: grid;
   place-items: center;
-  border-radius: var(--dc-radius-md);
-  border: 1px solid var(--dc-color-border);
-  background: var(--dc-color-panel);
-  color: var(--dc-color-text-soft);
+  padding: 0;
+  border-radius: var(--dc-radius-sm);
+  border: none;
+  background: transparent;
+  color: var(--dc-color-text-muted);
+}
+
+.dc-topbar__plug:hover {
+  background: var(--dc-color-panel-2);
+  color: var(--dc-color-text);
 }
 
 .dc-topbar__plug-dot {
   position: absolute;
-  top: -3px;
-  right: -3px;
-  width: 10px;
-  height: 10px;
+  top: 2px;
+  right: 2px;
+  width: 7px;
+  height: 7px;
   border-radius: var(--dc-radius-pill);
-  border: 2px solid var(--dc-color-frame);
+  border: 1.5px solid var(--dc-color-chrome);
   background: var(--dc-color-text-faint);
 }
 
@@ -109,13 +124,82 @@
 .dc-topbar__export {
   display: flex;
   align-items: center;
-  gap: var(--dc-space-2);
-  height: var(--dc-control-size);
-  padding: 0 14px;
+  gap: 6px;
+  height: var(--dc-field-height);
+  padding: 0 10px;
   border: none;
-  border-radius: var(--dc-radius-md);
+  border-radius: var(--dc-radius-sm);
   background: var(--dc-color-accent);
   color: var(--dc-color-on-accent);
-  font-size: var(--dc-text-base);
+  font-size: var(--dc-text-md);
   font-weight: 600;
+}
+
+/* Video shape: three icons in a sunken track */
+.dc-shape {
+  display: flex;
+  gap: 1px;
+  padding: 1px;
+  border-radius: var(--dc-radius-sm);
+  background: var(--dc-color-sunken);
+  border: 1px solid var(--dc-color-border);
+}
+
+.dc-shape__btn {
+  width: 24px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: var(--dc-radius-xs);
+  background: transparent;
+  color: var(--dc-color-text-faint);
+}
+
+.dc-shape__btn:hover {
+  color: var(--dc-color-text);
+}
+
+.dc-shape__btn--on {
+  background: var(--dc-color-panel-2);
+  color: var(--dc-color-text);
+}
+
+/* Save dot beside the project name */
+.dc-save {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.dc-save::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: var(--dc-radius-pill);
+  background: var(--dc-color-text-faint);
+}
+
+.dc-save[data-state='saved']::before {
+  background: var(--dc-color-green);
+  opacity: 0.7;
+}
+
+.dc-save[data-state='unsaved']::before,
+.dc-save[data-state='saving']::before {
+  background: var(--dc-color-yellow);
+}
+
+.dc-save[data-state='failed']::before {
+  background: var(--dc-color-red);
+}
+
+.dc-save:disabled {
+  cursor: default;
 }

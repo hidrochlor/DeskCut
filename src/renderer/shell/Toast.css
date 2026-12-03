@@ -1,7 +1,7 @@
 .dc-toast {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--dc-bottombar-height) + 12px);
+  bottom: var(--dc-space-3);
   transform: translateX(-50%);
   z-index: 40;
   max-width: min(520px, 90%);

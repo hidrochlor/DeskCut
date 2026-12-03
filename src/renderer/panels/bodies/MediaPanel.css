@@ -4,35 +4,6 @@
   flex-direction: column;
 }
 
-.dc-media__stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--dc-space-2);
-  padding: 14px var(--dc-space-4);
-}
-
-.dc-media__stat {
-  padding: 10px;
-  border-radius: var(--dc-radius-lg);
-  border: 1px solid var(--dc-color-border);
-  background: var(--dc-color-raised);
-}
-
-.dc-media__stat-value {
-  font-family: var(--dc-font-display);
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.dc-media__stat-value--good {
-  color: var(--dc-color-green);
-}
-
-.dc-media__stat-label {
-  font-size: var(--dc-text-sm);
-  color: var(--dc-color-text-muted);
-}
-
 .dc-media__list {
   list-style: none;
   margin: 0;

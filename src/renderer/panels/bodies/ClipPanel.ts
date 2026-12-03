@@ -24,6 +24,7 @@ import type { AppState } from '../../state/AppState';
 import { SAMPLE_TEXT } from '../../state/StyleOps';
 import { mainVideoRow } from '../../timeline/rowColors';
 import './ClipPanel.css';
+import { scrubField } from './scrubField';
 
 interface Selected {
   clip: Clip;
@@ -212,8 +213,10 @@ export class ClipPanel extends Component {
         h(
           'div',
           { class: 'dc-clip__section' },
-          h('label', { class: 'dc-clip__label', attrs: { for: 'dc-clip-size' } }, 'Size', this.sizeValue),
-          this.sizeInput,
+          scrubField(
+            h('label', { class: 'dc-clip__label', attrs: { for: 'dc-clip-size' } }, 'Size', this.sizeValue),
+            this.sizeInput,
+          ),
         ),
       );
 
@@ -223,7 +226,13 @@ export class ClipPanel extends Component {
           'button',
           {
             class: 'dc-clip__cell',
-            attrs: { type: 'button', disabled: locked, 'aria-label': a.label, title: a.label, 'aria-pressed': 'false' },
+            attrs: {
+              type: 'button',
+              disabled: locked,
+              'aria-label': a.label,
+              title: a.label,
+              'aria-pressed': 'false',
+            },
             on: { click: () => this.snapTo(clip.id, a.axis, a.at) },
           },
           icon(a.icon, 16),
@@ -285,13 +294,15 @@ export class ClipPanel extends Component {
       ? h(
           'div',
           { class: 'dc-clip__section dc-clip__section--plain' },
-          h(
-            'label',
-            { class: 'dc-clip__label', attrs: { for: 'dc-clip-volume' } },
-            'Volume',
-            this.volumeValue,
+          scrubField(
+            h(
+              'label',
+              { class: 'dc-clip__label', attrs: { for: 'dc-clip-volume' } },
+              'Volume',
+              this.volumeValue,
+            ),
+            this.volumeInput,
           ),
-          this.volumeInput,
         )
       : null;
     // Sound clips: volume is the main control. Pictures: it sits under More → Speed & sound.
@@ -561,8 +572,10 @@ export class ClipPanel extends Component {
     return h(
       'div',
       { class: 'dc-clip__slider' },
-      h('label', { class: 'dc-clip__label', attrs: { for: `dc-clip-${id}` } }, label, value),
-      input,
+      scrubField(
+        h('label', { class: 'dc-clip__label', attrs: { for: `dc-clip-${id}` } }, label, value),
+        input,
+      ),
     );
   }
 
@@ -579,8 +592,10 @@ export class ClipPanel extends Component {
       h(
         'div',
         { class: 'dc-clip__section' },
-        h('label', { class: 'dc-clip__label', attrs: { for: 'dc-clip-size' } }, 'Zoom', this.sizeValue),
-        this.sizeInput,
+        scrubField(
+          h('label', { class: 'dc-clip__label', attrs: { for: 'dc-clip-size' } }, 'Zoom', this.sizeValue),
+          this.sizeInput,
+        ),
       ),
       h(
         'div',

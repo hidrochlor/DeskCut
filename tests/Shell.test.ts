@@ -17,6 +17,8 @@ const railButton = (id: string): HTMLButtonElement => {
 const openPanelId = (): string | undefined => q('.dc-panel')?.dataset['panel'];
 
 beforeEach(() => {
+  // The window layout (docks, sizes) is remembered in local storage; start each test clean.
+  localStorage.clear();
   root = document.createElement('div');
   document.body.append(root);
   ctx = createAppContext();
@@ -104,4 +106,63 @@ describe('Shell', () => {
     ctx.actions.openPanel('media');
     expect(root.querySelector('.dc-panel')).toBeNull();
   });
+
+  it('docks a panel beside the canvas, keeps it next to a floating one, and floats it back', () => {
+    railButton('media').click();
+    q<HTMLButtonElement>('.dc-panel__dock')!.click();
+    expect(ctx.store.get().ui).toMatchObject({ openPanel: null, docks: { left: 'media', right: null } });
+    expect(q('.dc-dock--left')?.hidden).toBe(false);
+    expect(q('.dc-dock--left .dc-panel--docked')?.dataset['panel']).toBe('media');
+    expect(railButton('media').getAttribute('aria-pressed')).toBe('true');
+
+    // Another panel still floats; the docked one stays.
+    railButton('text').click();
+    expect(q('.dc-center__panels .dc-panel')?.dataset['panel']).toBe('text');
+    expect(q('.dc-dock--left .dc-panel')?.dataset['panel']).toBe('media');
+
+    // Esc only closes the floating one.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(q('.dc-center__panels .dc-panel')).toBeNull();
+    expect(q('.dc-dock--left .dc-panel')).toBeTruthy();
+
+    q<HTMLButtonElement>('.dc-dock--left .dc-panel__dock')!.click();
+    expect(ctx.store.get().ui).toMatchObject({ openPanel: 'media', docks: { left: null } });
+    expect(q('.dc-dock--left')?.hidden).toBe(true);
+  });
+
+  it('the left-bar button hides a docked panel, and docks come back next time', () => {
+    ctx.actions.dockPanel('ai', 'right');
+    expect(q('.dc-dock--right .dc-panel')?.dataset['panel']).toBe('ai');
+    expect(JSON.parse(localStorage.getItem('deskcut.layout') ?? '{}').docks).toEqual({
+      left: null,
+      right: 'ai',
+    });
+
+    shell.destroy();
+    ctx = createAppContext();
+    shell = new Shell(ctx).mount(root);
+    expect(ctx.store.get().ui.docks.right).toBe('ai');
+
+    railButton('ai').click();
+    expect(ctx.store.get().ui.docks.right).toBeNull();
+    expect(q('.dc-dock--right')?.hidden).toBe(true);
+  });
+
+  it('dragging the line above the timeline resizes it; double-click folds it', () => {
+    const center = q('.dc-center')!;
+    const sash = q('.dc-center__timeline > .dc-sash')!;
+    const slot = q('.dc-center__timeline')!;
+    slot.getBoundingClientRect = () => ({ height: 264 }) as DOMRect;
+    center.getBoundingClientRect = () => ({ height: 800 }) as DOMRect;
+    sash.dispatchEvent(new MouseEvent('pointerdown', { button: 0, clientY: 500, bubbles: true }));
+    sash.dispatchEvent(new MouseEvent('pointermove', { clientY: 400, bubbles: true }));
+    sash.dispatchEvent(new MouseEvent('pointerup', { clientY: 400, bubbles: true }));
+    expect(center.style.getPropertyValue('--dc-tl-height')).toBe('364px');
+
+    sash.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(center.style.getPropertyValue('--dc-tl-height')).toBe('34px');
+    sash.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(center.style.getPropertyValue('--dc-tl-height')).toBe('364px');
+  });
+
 });

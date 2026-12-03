@@ -1,12 +1,11 @@
 import { mediaStatus } from '@shared/media/mediaStatus';
 import { mediaUrl } from '@shared/media/mediaUrl';
-import { formatTime } from '@shared/project/resolution';
 import type { MediaItem } from '@shared/types/project';
 import { Component } from '../../core/Component';
 import { clear, cx, h } from '../../core/dom';
 import { icon, type IconName } from '../../core/icons';
 import { shallowEqual } from '../../core/Store';
-import { describeMedia, shortFolder, totalFootageSec } from '../../format';
+import { describeMedia, shortFolder } from '../../format';
 import type { AppContext } from '../../state/AppContext';
 import type { AppState } from '../../state/AppState';
 import { MEDIA_DRAG_TYPE } from '../../timeline/dragTypes';
@@ -37,7 +36,7 @@ export function mediaHeaderActions(ctx: AppContext): HTMLElement[] {
 }
 
 /**
- * Imported files (screen 7): totals, one row per file with its status, and the drop zone
+ * Imported files (screen 7): one row per file with its status, and the drop zone
  * that also names the watched folder. Drag a row onto the timeline, or double-click it.
  */
 export class MediaPanel extends Component {
@@ -71,36 +70,9 @@ export class MediaPanel extends Component {
     const root = this.content;
     if (!root) return;
     clear(root);
-    root.append(this.stats(state));
     if (state.project.media.length > 0) root.append(this.list(state));
     if (state.media.skipped.length > 0) root.append(this.skipped(state));
     root.append(this.dropZone(state));
-  }
-
-  private stats(state: Readonly<AppState>): HTMLElement {
-    const items = state.project.media;
-    const ready = items.filter((m) => mediaStatus(m, state.media.jobs[m.id]).state === 'ready').length;
-    const videos = items.filter((m) => m.kind === 'video').length;
-    const images = items.filter((m) => m.kind === 'image').length;
-    const sounds = items.filter((m) => m.kind === 'audio').length;
-    const card = (value: string, label: string, good = false): HTMLElement =>
-      h(
-        'div',
-        { class: 'dc-media__stat' },
-        h('div', { class: cx('dc-media__stat-value', good && 'dc-media__stat-value--good') }, value),
-        h('div', { class: 'dc-media__stat-label' }, label),
-      );
-    const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);
-    return h(
-      'div',
-      { class: 'dc-media__stats' },
-      card(String(videos), plural(videos, 'video', 'videos')),
-      sounds > 0
-        ? card(String(images + sounds), 'images & sound')
-        : card(String(images), plural(images, 'image', 'images')),
-      card(formatTime(totalFootageSec(items)), 'raw footage'),
-      card(`${ready}/${items.length}`, 'ready to edit', items.length > 0 && ready === items.length),
-    );
   }
 
   private list(state: Readonly<AppState>): HTMLElement {

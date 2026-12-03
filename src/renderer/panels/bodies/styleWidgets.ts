@@ -9,6 +9,7 @@ import {
 import { cx, h } from '../../core/dom';
 import { icon } from '../../core/icons';
 import './styleWidgets.css';
+import { scrubField } from './scrubField';
 
 /** Kit settings that belong together, as the Text and Style panels show them. */
 export const STYLE_GROUPS = {
@@ -125,7 +126,7 @@ export function swatch(
   );
 }
 
-/** Slider for a size given as a fraction of the frame height. */
+/** Value field for a size given as a fraction of the frame height. */
 export function sizeSlider(
   id: string,
   label: string,
@@ -143,12 +144,7 @@ export function sizeSlider(
       change: () => onChange(Number(input.value) / 1000),
     },
   });
-  return h(
-    'div',
-    { class: 'dc-style__slider' },
-    h('label', { class: 'dc-style__slider-label', attrs: { for: id } }, label, out),
-    input,
-  );
+  return scrubField(h('label', { class: 'dc-style__slider-label', attrs: { for: id } }, label, out), input);
 }
 
 export function fontSelect(

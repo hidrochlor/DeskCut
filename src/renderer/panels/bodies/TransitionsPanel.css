@@ -24,50 +24,10 @@
   color: var(--dc-color-text);
 }
 
-.dc-trn__sides,
 .dc-trn__choices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--dc-space-2);
-}
-
-.dc-trn__chip {
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 16px;
-  border: 1px solid var(--dc-color-border);
-  background: var(--dc-color-panel-2);
-  color: var(--dc-color-text);
-  font-size: var(--dc-text-md);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dc-trn__chip[aria-pressed='true'] {
-  border-color: var(--dc-color-accent);
-  background: var(--dc-color-accent-soft);
-}
-
-.dc-trn__chip--dashed {
-  border-style: dashed;
-  background: transparent;
-  color: var(--dc-color-text-soft);
-}
-
-.dc-trn__chip--dashed[aria-pressed='true'] {
-  border-style: solid;
-  color: var(--dc-color-text);
-}
-
-.dc-trn__chip:disabled {
-  opacity: 0.5;
-}
-
-.dc-trn__range {
-  width: 100%;
-  margin: 0;
-  accent-color: var(--dc-color-accent);
+  gap: var(--dc-space-1);
 }
 
 .dc-trn__note {

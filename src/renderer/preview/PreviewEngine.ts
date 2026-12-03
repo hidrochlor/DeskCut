@@ -11,7 +11,7 @@ import { SoundMix } from '../services/SoundMix';
 import { findClip, transformOf } from '@shared/timeline/timeline';
 import type { AspectRatio, ClipTransform } from '@shared/types/project';
 import { Component } from '../core/Component';
-import { h } from '../core/dom';
+import { elementAt, h } from '../core/dom';
 import type { AppContext } from '../state/AppContext';
 import type { AppState, EditorState } from '../state/AppState';
 import './PreviewEngine.css';
@@ -98,6 +98,7 @@ export class PreviewEngine extends Component {
     root.addEventListener('pointermove', (e) => this.onPointerMove(e));
     root.addEventListener('pointerup', (e) => this.onPointerUp(e));
     root.addEventListener('pointercancel', () => (this.drag = null));
+    root.addEventListener('dblclick', (e) => this.onDoubleClick(e));
     return root;
   }
 
@@ -341,6 +342,12 @@ export class PreviewEngine extends Component {
 
   /* Selecting, moving and resizing pictures in the frame */
 
+  /** Double-clicking a picture in the frame opens its properties. */
+  private onDoubleClick(event: MouseEvent): void {
+    const clipId = elementAt(event)?.closest<HTMLElement>('[data-clip]')?.dataset['clip'];
+    if (clipId) this.ctx.actions.selectClips([clipId], { openPanel: true });
+  }
+
   private onPointerDown(event: PointerEvent): void {
     if (event.button !== 0) return;
     const target = event.target as HTMLElement;
@@ -353,8 +360,9 @@ export class PreviewEngine extends Component {
     const state = this.ctx.store.get();
     const found = findClip(activeVersion(state.project), clipId);
     if (!found) return;
-    if (!state.editor.selectedClipIds.includes(clipId) || state.ui.openPanel !== 'clip') {
-      this.ctx.actions.selectClips([clipId], { openPanel: true });
+    // A click selects; a double-click opens the properties (see onDoubleClick).
+    if (state.editor.selectedClipIds.length !== 1 || state.editor.selectedClipIds[0] !== clipId) {
+      this.ctx.actions.selectClips([clipId]);
     }
     if (found.row.locked) return;
 

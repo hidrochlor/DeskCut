@@ -10,6 +10,7 @@ import type { AppState } from '../../state/AppState';
 import { denoiseSwitch, duckSwitch, fadeChips } from './soundControls';
 import './ClipPanel.css';
 import './SoundPanel.css';
+import { scrubField } from './scrubField';
 
 export const SOUND_PANEL_ID = 'sound';
 
@@ -119,13 +120,15 @@ export class SoundPanel extends Component {
       h(
         'div',
         { class: 'dc-clip__section' },
-        h(
-          'label',
-          { class: 'dc-clip__label', attrs: { for: 'dc-sound-volume' } },
-          'Volume',
-          this.volumeValue,
+        scrubField(
+          h(
+            'label',
+            { class: 'dc-clip__label', attrs: { for: 'dc-sound-volume' } },
+            'Volume',
+            this.volumeValue,
+          ),
+          this.volumeInput,
         ),
-        this.volumeInput,
         duckSwitch(this.ctx, clip, locked),
       ),
       h('div', { class: 'dc-clip__section' }, fadeChips(this.ctx, clip, locked)),

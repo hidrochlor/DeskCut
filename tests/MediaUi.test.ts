@@ -118,7 +118,6 @@ describe('Media panel', () => {
     });
     expect(row()?.dataset['status']).toBe('ready');
     expect(row()?.querySelector('img')?.getAttribute('src')).toBe('deskcut-media://file/%2Fc%2Ft.jpg');
-    expect(root.querySelector('.dc-media__stats')?.textContent).toContain('1/1');
     expect(row()?.querySelector('.dc-media__status')?.textContent).toBe('Not used');
     ctx.edit.addMedia('med_1');
     expect(row()?.querySelector('.dc-media__status')?.textContent).toBe('On timeline');

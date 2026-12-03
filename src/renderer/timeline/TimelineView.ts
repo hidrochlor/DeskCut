@@ -12,14 +12,15 @@ import {
 } from '@shared/timeline/timeline';
 import type { Clip, MediaItem, Row } from '@shared/types/project';
 import { Component } from '../core/Component';
-import { clear, cx, h } from '../core/dom';
+import { clear, cx, elementAt, h } from '../core/dom';
 import { icon } from '../core/icons';
 import { shallowEqual } from '../core/Store';
 import type { AppContext } from '../state/AppContext';
-import type { AppState } from '../state/AppState';
+import { isPanelShown, type AppState } from '../state/AppState';
 import { removedRanges } from '@shared/ai/edits';
 import { REVIEW_PANEL_ID } from '../state/actions';
 import { MEDIA_DRAG_TYPE } from './dragTypes';
+import { TimelineTools } from './TimelineTools';
 import { drawPeaks, WaveformCache } from './waveforms';
 import './TimelineView.css';
 
@@ -31,9 +32,6 @@ const TAIL_SEC = 30;
 /** Ruler steps, in seconds; the smallest one that leaves ~70px between labels is used. */
 const TICK_STEPS = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800];
 const MIN_TICK_PX = 70;
-/** Minimum height of the timeline lanes area when resized, and minimum space left for the frame. */
-const MIN_BODY_PX = 64;
-const MIN_CANVAS_PX = 180;
 
 type Drag =
   | { kind: 'scrub' }
@@ -52,6 +50,9 @@ type Drag =
 
 let dragCounter = 0;
 
+/** How much of the scroll track the thumb covers. */
+const THUMB_SHARE = 0.25;
+
 /**
  * The timeline: a ruler, one lane per row (top row is drawn on top in the preview),
  * clips you can move, trim and select, and the playhead.
@@ -61,10 +62,11 @@ let dragCounter = 0;
  */
 export class TimelineView extends Component {
   private root!: HTMLElement;
-  private resizer!: HTMLElement;
   private body!: HTMLElement;
   private labels!: HTMLElement;
   private viewport!: HTMLElement;
+  private scroller!: HTMLElement;
+  private thumb!: HTMLElement;
   private content!: HTMLElement;
   private ruler!: HTMLElement;
   private lanes!: HTMLElement;
@@ -98,41 +100,17 @@ export class TimelineView extends Component {
     );
     this.content = h('div', { class: 'dc-tl__content' }, this.ruler, this.lanes, this.playhead);
     this.viewport = h('div', { class: 'dc-tl__viewport' }, this.content);
+    // Slim scroll indicator: a short thumb, a quarter of the track long.
+    this.thumb = h('div', { class: 'dc-tl__thumb' });
+    this.scroller = h('div', { class: 'dc-tl__scroller', attrs: { hidden: true } }, this.thumb);
 
-    const fit = h(
-      'button',
-      {
-        class: 'dc-tl__tool',
-        attrs: { type: 'button', title: 'Fit the whole video', 'aria-label': 'Fit the whole video' },
-        on: { click: () => this.fit() },
-      },
-      icon('fit', 14),
-    );
-
-    this.resizer = h('div', {
-      class: 'dc-tl__resizer',
-      attrs: {
-        role: 'separator',
-        'aria-orientation': 'horizontal',
-        'aria-label': 'Resize timeline',
-        title: 'Drag to resize timeline (double-click to reset)',
-      },
-    });
     this.body = h('div', { class: 'dc-tl__body' }, this.labels, this.viewport);
     this.root = h(
       'section',
       { class: 'dc-tl', attrs: { 'aria-label': 'Timeline' } },
-      this.resizer,
-      h(
-        'div',
-        { class: 'dc-tl__header' },
-        h('span', { class: 'dc-label' }, 'Timeline'),
-        h('div', { class: 'dc-tl__spacer' }),
-        this.legend,
-        h('span', { class: 'dc-label dc-tl__hint' }, 'Ctrl + scroll to zoom'),
-        fit,
-      ),
+      h('div', { class: 'dc-tl__header' }, this.legend, h('div', { class: 'dc-tl__spacer' })),
       this.body,
+      this.scroller,
     );
     return this.root;
   }
@@ -147,7 +125,10 @@ export class TimelineView extends Component {
     vp.addEventListener('dragover', (e) => this.onDragOver(e));
     vp.addEventListener('dragleave', () => this.markDropRow(null));
     vp.addEventListener('drop', (e) => this.onDrop(e));
-    this.attachResizer();
+    vp.addEventListener('dblclick', (e) => this.onDoubleClick(e));
+    this.attachScroller();
+    const header = this.root.querySelector('.dc-tl__header');
+    if (header) this.child(new TimelineTools(this.ctx, () => this.fit()), header);
 
     this.own(
       this.ctx.store.select(
@@ -157,7 +138,7 @@ export class TimelineView extends Component {
           s.editor.zoom,
           s.editor.selectedClipIds,
           s.session.missing,
-          s.ui.openPanel,
+          isPanelShown(s.ui, REVIEW_PANEL_ID),
           s.review,
           s.project.proposals,
         ],
@@ -224,13 +205,63 @@ export class TimelineView extends Component {
     }
     this.drawRemoved(state, zoom);
     this.movePlayhead(state.editor.playheadSec);
+    this.syncThumb();
+  }
+
+  /* Scroll indicator */
+
+  /** Places the thumb for the current scroll position; hidden when everything fits. */
+  private syncThumb(): void {
+    const vp = this.viewport;
+    const max = vp.scrollWidth - vp.clientWidth;
+    this.scroller.hidden = max <= 1;
+    if (this.scroller.hidden) return;
+    const room = this.scroller.clientWidth * (1 - THUMB_SHARE);
+    this.thumb.style.left = `${Math.round((vp.scrollLeft / max) * room)}px`;
+  }
+
+  private attachScroller(): void {
+    const vp = this.viewport;
+    vp.addEventListener('scroll', () => this.syncThumb());
+    const onResize = (): void => this.syncThumb();
+    window.addEventListener('resize', onResize);
+    this.own(() => window.removeEventListener('resize', onResize));
+
+    let start: { x: number; left: number } | null = null;
+    const scrollTo = (x: number): void => {
+      const room = this.scroller.clientWidth * (1 - THUMB_SHARE);
+      const max = vp.scrollWidth - vp.clientWidth;
+      if (room > 0) vp.scrollLeft = Math.min(Math.max(x, 0), room) * (max / room);
+    };
+    this.thumb.addEventListener('pointerdown', (e) => {
+      start = { x: e.clientX, left: this.thumb.offsetLeft };
+      this.thumb.setPointerCapture?.(e.pointerId);
+      this.thumb.classList.add('dc-tl__thumb--active');
+      e.stopPropagation();
+    });
+    this.thumb.addEventListener('pointermove', (e) => {
+      if (start) scrollTo(start.left + (e.clientX - start.x));
+    });
+    const stop = (e: PointerEvent): void => {
+      start = null;
+      this.thumb.releasePointerCapture?.(e.pointerId);
+      this.thumb.classList.remove('dc-tl__thumb--active');
+    };
+    this.thumb.addEventListener('pointerup', stop);
+    this.thumb.addEventListener('pointercancel', stop);
+    // Clicking the track jumps there, centring the thumb on the click.
+    this.scroller.addEventListener('pointerdown', (e) => {
+      if (e.target !== this.scroller) return;
+      const rect = this.scroller.getBoundingClientRect();
+      scrollTo(e.clientX - rect.left - this.thumb.offsetWidth / 2);
+    });
   }
 
   /** While reviewing AI edits: the stretches they would remove, hatched over every row. */
   private drawRemoved(state: Readonly<AppState>, zoom: number): void {
     for (const el of Array.from(this.content.querySelectorAll('.dc-tl__removed'))) el.remove();
     const reviewing =
-      state.ui.openPanel === REVIEW_PANEL_ID &&
+      isPanelShown(state.ui, REVIEW_PANEL_ID) &&
       state.review.original === null &&
       this.ctx.review.proposal(state)?.status === 'pending';
     const ranges = reviewing
@@ -354,9 +385,8 @@ export class TimelineView extends Component {
         this.ctx.actions.selectClips(next);
         return;
       }
-      if (!selected.includes(clipId) || selected.length > 1 || state.ui.openPanel !== 'clip') {
-        this.ctx.actions.selectClips([clipId], { openPanel: true });
-      }
+      // A click selects; a double-click opens the properties (onDoubleClick).
+      if (!selected.includes(clipId) || selected.length > 1) this.ctx.actions.selectClips([clipId]);
       if (found.row.locked) return;
       const edge = target.dataset['trim'];
       dragCounter += 1;
@@ -457,6 +487,13 @@ export class TimelineView extends Component {
     }
   }
 
+  /** Double-clicking a clip opens its properties (Clip or Sound panel). */
+  private onDoubleClick(event: MouseEvent): void {
+    // After pointer capture the event's target is the viewport, so look at what is under the pointer.
+    const clipId = elementAt(event)?.closest<HTMLElement>('[data-clip]')?.dataset['clip'];
+    if (clipId) this.ctx.actions.selectClips([clipId], { openPanel: true });
+  }
+
   /* Wheel: Ctrl zooms around the pointer, otherwise scroll sideways */
 
   private onWheel(event: WheelEvent): void {
@@ -501,37 +538,6 @@ export class TimelineView extends Component {
     for (const lane of Array.from(this.lanes.children) as HTMLElement[]) {
       lane.classList.toggle('dc-tl__lane--drop', lane.dataset['row'] === rowId);
     }
-  }
-
-  private attachResizer(): void {
-    let start: { y: number; height: number } | null = null;
-    const stop = (e: PointerEvent): void => {
-      if (!start) return;
-      start = null;
-      this.resizer.releasePointerCapture?.(e.pointerId);
-      this.resizer.classList.remove('dc-tl__resizer--active');
-    };
-    this.resizer.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      start = { y: e.clientY, height: this.body.getBoundingClientRect().height };
-      this.resizer.setPointerCapture?.(e.pointerId);
-      this.resizer.classList.add('dc-tl__resizer--active');
-      e.preventDefault();
-    });
-    this.resizer.addEventListener('pointermove', (e) => {
-      if (!start) return;
-      const workHeight = this.root.parentElement?.getBoundingClientRect().height ?? 0;
-      const max = workHeight > 0 ? Math.max(MIN_BODY_PX, workHeight - MIN_CANVAS_PX) : 520;
-      const next = Math.round(Math.min(Math.max(start.height + (start.y - e.clientY), MIN_BODY_PX), max));
-      this.root.style.setProperty('--dc-tl-body-height', `${next}px`);
-      this.root.style.setProperty('--dc-tl-body-max-height', 'none');
-    });
-    this.resizer.addEventListener('pointerup', stop);
-    this.resizer.addEventListener('pointercancel', stop);
-    this.resizer.addEventListener('dblclick', () => {
-      this.root.style.removeProperty('--dc-tl-body-height');
-      this.root.style.removeProperty('--dc-tl-body-max-height');
-    });
   }
 }
 

@@ -10,6 +10,7 @@ import { clear, h } from '../../core/dom';
 import type { AppContext } from '../../state/AppContext';
 import type { AppState } from '../../state/AppState';
 import './TransitionsPanel.css';
+import { scrubField } from './scrubField';
 
 type Side = 'start' | 'end';
 
@@ -150,8 +151,10 @@ export class TransitionsPanel extends Component {
       h(
         'div',
         { class: 'dc-trn__section' },
-        h('label', { class: 'dc-trn__label', attrs: { for: 'dc-trn-length' } }, 'Length', this.lengthValue),
-        this.lengthInput,
+        scrubField(
+          h('label', { class: 'dc-trn__label', attrs: { for: 'dc-trn-length' } }, 'Length', this.lengthValue),
+          this.lengthInput,
+        ),
       ),
       this.note(
         locked

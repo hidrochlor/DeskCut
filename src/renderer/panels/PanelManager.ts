@@ -1,21 +1,32 @@
 import { shallowEqual } from '../core/Store';
 import type { AppContext } from '../state/AppContext';
+import type { DockSide, PanelId } from '../state/AppState';
 import { FloatingPanel } from './FloatingPanel';
+import { isDockable } from './types';
+
+/** Where panels go: floating ones over the canvas, dialogs over the whole app, docked ones in their column. */
+export interface PanelHosts {
+  floating: HTMLElement;
+  dialog: HTMLElement;
+  docks: Record<DockSide, HTMLElement>;
+}
+
+const SIDES: readonly DockSide[] = ['left', 'right'];
 
 /**
- * Shows at most one panel at a time, driven by `ui.openPanel` in the store.
- * Floating panels go in the work area; dialogs go over the whole app.
- * Esc closes. Focus moves into the panel and back to where it was on close.
+ * Shows the panels the store asks for: at most one floating (`ui.openPanel`) plus one docked
+ * on each side (`ui.docks`). Esc closes the floating one. Focus moves into a floating panel
+ * and back to where it was on close.
  */
 export class PanelManager {
   private current: FloatingPanel | null = null;
+  private readonly docked = new Map<DockSide, { id: PanelId; panel: FloatingPanel }>();
   private returnFocusTo: HTMLElement | null = null;
   private readonly cleanups: Array<() => void> = [];
 
   constructor(
     private readonly ctx: AppContext,
-    private readonly floatingHost: HTMLElement,
-    private readonly dialogHost: HTMLElement,
+    private readonly hosts: PanelHosts,
   ) {}
 
   start(): void {
@@ -35,12 +46,23 @@ export class PanelManager {
         shallowEqual,
       ),
     );
+    this.cleanups.push(
+      this.ctx.store.select(
+        (s) => s.ui.docks,
+        (docks) => {
+          for (const side of SIDES) this.showDocked(side, docks[side]);
+        },
+        shallowEqual,
+      ),
+    );
   }
 
   destroy(): void {
     for (const cleanup of this.cleanups.splice(0)) cleanup();
     this.current?.destroy();
     this.current = null;
+    for (const { panel } of this.docked.values()) panel.destroy();
+    this.docked.clear();
   }
 
   private show(id: string | null): void {
@@ -63,10 +85,25 @@ export class PanelManager {
     if (!hadPanel && document.activeElement instanceof HTMLElement) {
       this.returnFocusTo = document.activeElement;
     }
-    const host = definition.placement === 'dialog' ? this.dialogHost : this.floatingHost;
+    const host = definition.placement === 'dialog' ? this.hosts.dialog : this.hosts.floating;
     const panel = new FloatingPanel(definition, this.ctx).mount(host);
     panel.placeNear(this.ctx.store.get().ui.anchor, host.getBoundingClientRect());
     panel.focus();
     this.current = panel;
+  }
+
+  private showDocked(side: DockSide, id: PanelId | null): void {
+    const now = this.docked.get(side);
+    if (now?.id === id) return;
+    now?.panel.destroy();
+    this.docked.delete(side);
+    if (id === null) return;
+    const definition = this.ctx.panels.get(id);
+    if (!definition || !isDockable(definition)) {
+      console.warn(`Panel "${id}" can't be docked.`);
+      return;
+    }
+    const panel = new FloatingPanel(definition, this.ctx, side).mount(this.hosts.docks[side]);
+    this.docked.set(side, { id, panel });
   }
 }

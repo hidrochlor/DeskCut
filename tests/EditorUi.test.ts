@@ -89,12 +89,16 @@ describe('editing on the timeline', () => {
     expect(v.rows.find((r) => r.id === rowId(v, 'Sound 1'))?.clips).toHaveLength(1);
   });
 
-  it('clicking a clip opens the Clip panel; Delete removes it and undo brings it back', () => {
+  it('a click selects a clip, a double-click opens the Clip panel; Delete removes it and undo brings it back', () => {
     ctx.edit.addMedia('m-video');
     ctx.actions.selectClips([]);
     const clipEl = q('.dc-tl__clip')!;
     pointer(clipEl, 'pointerdown');
     pointer(clipEl, 'pointerup');
+    expect(ctx.store.get().editor.selectedClipIds).toHaveLength(1);
+    expect(q('.dc-panel')).toBeNull();
+    // Selecting redraws the lanes, so find the clip again.
+    q('.dc-tl__clip')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     expect(q('.dc-panel')?.dataset['panel']).toBe('clip');
     expect(q('.dc-clip__title')?.textContent).toBe('game');
     expect(q('.dc-clip__meta')?.textContent).toBe('VIDEO 1 · MAIN PICTURE · 0:00–0:10');
@@ -156,7 +160,7 @@ describe('editing on the timeline', () => {
   });
 
   it('Undo and Redo buttons say what they will do', () => {
-    const undo = q<HTMLButtonElement>('.dc-bottombar__plain')!;
+    const undo = q<HTMLButtonElement>('.dc-tl__tool[data-tool="undo"]')!;
     expect(undo.disabled).toBe(true);
     ctx.edit.addMedia('m-video');
     expect(undo.disabled).toBe(false);

@@ -1,0 +1,60 @@
+/* A value field that fills up to its value (replaces bare sliders). See scrubField.ts. */
+.dc-scrub {
+  position: relative;
+  height: var(--dc-field-height);
+  border: 1px solid var(--dc-color-border);
+  border-radius: var(--dc-radius-sm);
+  background: var(--dc-color-sunken);
+  overflow: hidden;
+  cursor: ew-resize;
+}
+
+/* The filled part */
+.dc-scrub::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--dc-fill, 0%);
+  background: var(--dc-color-accent-soft);
+  border-right: 1px solid var(--dc-color-accent);
+  pointer-events: none;
+}
+
+.dc-scrub:hover {
+  border-color: var(--dc-color-text-faint);
+}
+
+.dc-scrub:focus-within {
+  border-color: var(--dc-color-accent);
+}
+
+.dc-scrub--disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* The real range input: invisible, covers the box, takes the clicks, drags and keys. */
+.dc-scrub__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.dc-scrub .dc-scrub__label {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dc-space-2);
+  margin: 0;
+  padding: 0 8px;
+  font-size: var(--dc-text-sm);
+  color: var(--dc-color-text-soft);
+  pointer-events: none;
+}

@@ -2,16 +2,18 @@ import { Component } from '../core/Component';
 import { cx, h } from '../core/dom';
 import { icon } from '../core/icons';
 import type { AppContext } from '../state/AppContext';
-import type { PanelAnchor } from '../state/AppState';
+import type { DockSide, PanelAnchor } from '../state/AppState';
 import { PanelDrag } from './PanelDrag';
-import { hasHeaderBar, type PanelDefinition } from './types';
+import { hasHeaderBar, homeSide, isDockable, type PanelDefinition } from './types';
 import './FloatingPanel.css';
 
 const GAP = 12;
-/** Panels on the right sit over the frame and timeline, so they can be moved out of the way. */
-const DRAGGABLE: readonly string[] = ['top-right', 'side'];
 
-/** The frame every panel shares: coloured dot, title, close button, scrollable body. */
+/**
+ * The frame every panel shares: coloured dot, title, dock and close buttons, scrollable body.
+ * Floating, it can be moved by its title bar (and docked by dragging it to an edge);
+ * docked (`dock` set), it fills its column beside the canvas.
+ */
 export class FloatingPanel extends Component {
   private closeButton: HTMLButtonElement | null = null;
   private card: HTMLElement | null = null;
@@ -19,37 +21,57 @@ export class FloatingPanel extends Component {
   constructor(
     private readonly definition: PanelDefinition,
     private readonly ctx: AppContext,
+    private readonly dock: DockSide | null = null,
   ) {
     super();
   }
 
   protected render(): HTMLElement {
-    const { definition: def } = this;
+    const { definition: def, dock } = this;
+    const { actions } = this.ctx;
+    const floating = dock === null;
+    const dockable = isDockable(def);
     this.closeButton = h(
       'button',
       {
         class: 'dc-panel__close',
-        attrs: { type: 'button', 'aria-label': `Close ${def.title}` },
-        on: { click: () => this.ctx.actions.closePanel() },
+        attrs: { type: 'button', 'aria-label': `Close ${def.title}`, title: 'Close' },
+        on: { click: () => (dock ? actions.closeDock(dock) : actions.closePanel()) },
       },
-      icon('close', 16),
+      icon('close', 14),
     );
+    const side = homeSide(def);
+    const dockButton = dockable
+      ? h(
+          'button',
+          {
+            class: 'dc-panel__dock',
+            attrs: {
+              type: 'button',
+              'aria-label': floating ? `Dock ${def.title} to the ${side}` : `Float ${def.title}`,
+              title: floating ? `Dock to the ${side} (or drag it to an edge)` : 'Float',
+            },
+            on: { click: () => (floating ? actions.dockPanel(def.id, side) : actions.floatPanel(def.id)) },
+          },
+          icon(floating ? (side === 'left' ? 'dockLeft' : 'dockRight') : 'popOut', 14),
+        )
+      : null;
 
     const body = h('div', { class: 'dc-panel__body' });
     this.card = h(
       'section',
       {
-        class: cx('dc-panel', `dc-panel--${def.placement}`),
-        attrs: { role: 'dialog', 'aria-label': def.title },
-        dataset: { panel: def.id },
-        style: def.width ? { '--dc-panel-width': `${def.width}px` } : {},
+        class: cx('dc-panel', floating ? `dc-panel--${def.placement}` : `dc-panel--docked`),
+        attrs: { role: floating ? 'dialog' : 'region', 'aria-label': def.title },
+        dataset: { panel: def.id, ...(dock ? { dock } : {}) },
+        style: floating && def.width ? { '--dc-panel-width': `${def.width}px` } : {},
       },
       def.frameless
         ? null
         : h(
             'header',
             { class: cx('dc-panel__header', def.divider === false && 'dc-panel__header--plain') },
-            DRAGGABLE.includes(def.placement)
+            floating && dockable
               ? h(
                   'span',
                   { class: 'dc-panel__grip', attrs: { 'aria-hidden': 'true', title: 'Drag to move' } },
@@ -59,6 +81,7 @@ export class FloatingPanel extends Component {
             h('span', { class: cx('dc-panel__dot', `dc-panel__dot--${def.tone}`) }),
             h('span', { class: 'dc-panel__title' }, def.title),
             ...(def.createHeaderActions?.(this.ctx) ?? []),
+            dockButton,
             this.closeButton,
           ),
       body,
@@ -72,8 +95,8 @@ export class FloatingPanel extends Component {
       header.querySelector('.dc-panel__title')?.replaceWith(content.headerBar());
       header.classList.add('dc-panel__header--bar');
     }
-    if (header && DRAGGABLE.includes(def.placement)) {
-      const drag = new PanelDrag(def.id, this.card, header);
+    if (header && floating && dockable) {
+      const drag = new PanelDrag(def.id, this.card, header, (to) => actions.dockPanel(def.id, to));
       drag.attach();
       this.own(() => drag.detach());
     }
@@ -81,7 +104,7 @@ export class FloatingPanel extends Component {
     if (def.placement === 'dialog') {
       const backdrop = h('div', { class: 'dc-dialog' }, this.card);
       backdrop.addEventListener('mousedown', (event) => {
-        if (event.target === backdrop) this.ctx.actions.closePanel();
+        if (event.target === backdrop) actions.closePanel();
       });
       return backdrop;
     }
@@ -97,7 +120,7 @@ export class FloatingPanel extends Component {
 
   /** For "near" panels: places the card above the anchor, inside the host. */
   placeNear(anchor: PanelAnchor | null, host: DOMRect): void {
-    if (this.definition.placement !== 'near' || !anchor || !this.card) return;
+    if (this.definition.placement !== 'near' || this.dock || !anchor || !this.card) return;
     const width = this.card.offsetWidth;
     const centre = anchor.left + anchor.width / 2 - host.left;
     const left = Math.min(Math.max(centre - width / 2, GAP), host.width - width - GAP);

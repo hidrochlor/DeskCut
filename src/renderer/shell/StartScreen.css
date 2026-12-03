@@ -19,7 +19,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: var(--dc-topbar-height);
+  min-height: calc(var(--dc-topbar-height) + 2 * var(--dc-gap));
   /* Leave room for the window buttons Electron draws on the right (Windows/Linux). */
   padding: 8px
     max(var(--dc-space-6), calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px))
@@ -49,8 +49,8 @@
 
 .dc-start__gear {
   position: fixed;
-  left: calc((var(--dc-rail-width) - var(--dc-control-size)) / 2);
-  bottom: var(--dc-space-2);
+  left: calc(var(--dc-gap) + (var(--dc-rail-width) - var(--dc-control-size)) / 2);
+  bottom: calc(var(--dc-gap) + var(--dc-space-1));
   z-index: 1;
   width: var(--dc-control-size);
   height: var(--dc-control-size);

@@ -42,7 +42,9 @@ export function describeOp(op: EditOp): string {
     case 'add_text':
       return `Add ${op.kind ?? 'text'} “${clip(op.text)}” at ${formatTime(op.start)}`;
     case 'set_text':
-      return op.text !== undefined ? `Change text to “${clip(op.text)}”` : `Make text a ${op.kind ?? 'title'}`;
+      return op.text !== undefined
+        ? `Change text to “${clip(op.text)}”`
+        : `Make text a ${op.kind ?? 'title'}`;
     case 'keep':
       return `Keep ${formatTime(op.from)}–${formatTime(op.to)}`;
     case 'set_layout':

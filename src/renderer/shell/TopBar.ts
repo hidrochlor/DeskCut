@@ -6,9 +6,14 @@ import type { AppContext } from '../state/AppContext';
 import { VERSION_PANEL_ID } from '../state/VersionOps';
 import type { AiState } from '../state/AppState';
 import { anchorOf } from './anchor';
+import { SaveStatus } from './SaveStatus';
+import { ShapeSwitch } from './ShapeSwitch';
 import './TopBar.css';
 
-/** Full-width top bar: project name, version, AI connection status, Export. Doubles as the window drag area. */
+/**
+ * Full-width top bar: project name with its save dot, version, video shape, AI connection
+ * status, Export. Doubles as the window drag area.
+ */
 const ACTION = { short: '__new-short', copy: '__copy', settings: '__settings' } as const;
 
 export class TopBar extends Component {
@@ -16,6 +21,9 @@ export class TopBar extends Component {
   private versionSelect: HTMLSelectElement | null = null;
   private plugButton: HTMLButtonElement | null = null;
   private plugDot: HTMLElement | null = null;
+  /** Where the save dot and the shape switch are mounted (display: contents). */
+  private readonly saveSlot = h('span', { class: 'dc-topbar__slot' });
+  private readonly shapeSlot = h('span', { class: 'dc-topbar__slot' });
 
   constructor(private readonly ctx: AppContext) {
     super();
@@ -41,7 +49,7 @@ export class TopBar extends Component {
         attrs: { type: 'button' },
         on: { click: () => actions.togglePanel('connect') },
       },
-      icon('plug', 16),
+      icon('plug', 14),
       this.plugDot,
     );
     const exportButton = h(
@@ -51,7 +59,7 @@ export class TopBar extends Component {
         attrs: { type: 'button' },
         on: { click: () => actions.togglePanel('export', anchorOf(exportButton)) },
       },
-      icon('download', 15, 2.2),
+      icon('download', 13, 2.2),
       'Export',
     );
 
@@ -65,11 +73,13 @@ export class TopBar extends Component {
           attrs: { type: 'button', 'aria-label': 'All projects', title: 'All projects' },
           on: { click: () => void this.ctx.session.showStartScreen() },
         },
-        icon('logo', 14, 2.4),
+        icon('logo', 12, 2.4),
       ),
-      h('span', { class: 'dc-topbar__divider' }),
       this.nameEl,
+      this.saveSlot,
       this.versionSelect,
+      h('span', { class: 'dc-topbar__divider' }),
+      this.shapeSlot,
       h('div', { class: 'dc-topbar__drag' }),
       this.plugButton,
       exportButton,
@@ -78,6 +88,8 @@ export class TopBar extends Component {
 
   protected override onMount(): void {
     const { store } = this.ctx;
+    this.child(new SaveStatus(this.ctx), this.saveSlot);
+    this.child(new ShapeSwitch(this.ctx), this.shapeSlot);
     this.own(
       store.select(
         (s) => s.project.name,

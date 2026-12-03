@@ -33,11 +33,6 @@ export function shortFolder(path: string): string {
   return parts.slice(-2).join(' › ') || path;
 }
 
-/** Total length of all video and audio files. */
-export function totalFootageSec(items: readonly MediaItem[]): number {
-  return items.reduce((sum, m) => sum + (m.kind === 'image' ? 0 : (m.durationSec ?? 0)), 0);
-}
-
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** "just now", "12 min ago", "today", "yesterday", "3 days ago", "last week", "Nov 14". */

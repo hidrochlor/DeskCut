@@ -66,3 +66,16 @@ export function cx(...names: Array<string | false | null | undefined>): string {
 export function clear(el: Element): void {
   while (el.firstChild) el.firstChild.remove();
 }
+
+/**
+ * The element under the pointer. Use it for click/dblclick after pointer capture, when the
+ * event's own target is the capturing element. Falls back to the target where hit-testing
+ * isn't available (tests).
+ */
+export function elementAt(event: MouseEvent): Element | null {
+  const fromPoint =
+    typeof document.elementFromPoint === 'function'
+      ? document.elementFromPoint(event.clientX, event.clientY)
+      : null;
+  return fromPoint ?? (event.target instanceof Element ? event.target : null);
+}

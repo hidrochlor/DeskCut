@@ -8,6 +8,8 @@
   align-items: center;
   justify-content: center;
   padding: var(--dc-space-3) var(--dc-space-4);
+  border: 1px solid var(--dc-color-border);
+  border-radius: var(--dc-radius-md);
   background-color: var(--dc-color-canvas);
   background-image: radial-gradient(var(--dc-color-dot) 1px, transparent 1.2px);
   background-size: 18px 18px;
