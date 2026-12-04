@@ -1,4 +1,4 @@
-import { AddClip, DeleteClips, SetClipKeys, SplitClips } from '@shared/commands/clipCommands';
+import { AddClip, DeleteClips, DuplicateClip, SetClipKeys, SplitClips } from '@shared/commands/clipCommands';
 import { fullPose, keyAt, keyPoseAt, withKey, type ClipKey } from '@shared/motion/keyframes';
 import { LIMITS, type Channel, type Ease } from '@shared/motion/MotionSpec';
 import type { Clip } from '@shared/types/project';
@@ -103,6 +103,16 @@ export class EditOps {
     for (const row of version.rows)
       for (const c of sortClips(row.clips)) points.add(c.startSec).add(clipEnd(c));
     return [...points].sort((a, b) => a - b);
+  }
+
+  /** Copies the selected clip onto a new row right above its own (look, keys and mask too), and selects the copy. */
+  duplicateSelected(): boolean {
+    const ids = this.store.get().editor.selectedClipIds;
+    if (ids.length !== 1) return false;
+    const copy = new DuplicateClip(ids[0]!);
+    if (!this.actions.execute(copy)) return false;
+    this.actions.selectClips([copy.clipId]);
+    return true;
   }
 
   /* Keyframes (P9) */

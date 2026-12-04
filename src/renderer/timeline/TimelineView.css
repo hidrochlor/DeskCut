@@ -481,3 +481,19 @@
 .dc-tl__trim {
   z-index: 3;
 }
+
+/* A clip made or shaped by a recipe: a small badge before its name */
+.dc-tl__recipe {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  margin: 0 0 2px 3px;
+  border-radius: var(--dc-radius-sm);
+  background: var(--dc-color-yellow);
+  color: var(--dc-color-frame);
+  cursor: pointer;
+}

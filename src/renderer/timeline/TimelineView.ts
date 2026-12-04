@@ -326,6 +326,17 @@ export class TimelineView extends Component {
         style: { left: `${clip.startSec * zoom}px`, width: `${Math.max(2, width)}px` },
         attrs: { title: name },
       },
+      clip.recipe
+        ? h(
+            'span',
+            {
+              class: 'dc-tl__recipe',
+              dataset: { recipeClip: clip.id },
+              attrs: { title: `Recipe: ${clip.recipe}` },
+            },
+            icon('recipe', 10),
+          )
+        : null,
       h('span', { class: 'dc-tl__clip-name' }, name),
     );
     if (row.kind === 'video' && item?.thumbnailPath) {
@@ -423,6 +434,14 @@ export class TimelineView extends Component {
         this.ctx.actions.selectClips([found.clip.id]);
         this.ctx.playback.seek(found.clip.startSec + Number(keyEl.dataset['keyT']));
       }
+      event.preventDefault();
+      return;
+    }
+    // A recipe badge: select its clip and show Recipes (in Transitions).
+    const recipeEl = target.closest<HTMLElement>('[data-recipe-clip]');
+    if (recipeEl?.dataset['recipeClip']) {
+      this.ctx.actions.selectClips([recipeEl.dataset['recipeClip']]);
+      this.ctx.actions.openPanel('transitions');
       event.preventDefault();
       return;
     }

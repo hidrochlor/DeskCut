@@ -1,5 +1,6 @@
 import { ApplyChanges, checkChanges, readChanges } from '@shared/ai/edits';
 import type { DeskCutApi } from '@shared/ipc';
+import { ApplyRecipe } from '@shared/commands/clipCommands';
 import { activeVersion } from '@shared/project/createProject';
 import { BUILTIN_RECIPES } from '@shared/recipes/builtins';
 import { expandRecipe, parseRecipe, RecipeError, type Recipe, type RecipeArgs } from '@shared/recipes/recipe';
@@ -59,7 +60,12 @@ export class RecipeOps {
       if (problem) return problem.reason;
       const checked = checkChanges(state.project, version, read.changes);
       if (checked.rejected[0]) return checked.rejected[0].reason;
-      const ok = this.actions.execute(new ApplyChanges(listed.recipe.name, state.project, checked.accepted));
+      const ok = this.actions.execute(
+        new ApplyRecipe(
+          listed.recipe.name,
+          new ApplyChanges(listed.recipe.name, state.project, checked.accepted),
+        ),
+      );
       return ok ? null : 'It couldn’t be applied here.';
     } catch (error) {
       return error instanceof RecipeError || error instanceof Error ? error.message : String(error);

@@ -591,3 +591,32 @@ export class SetClipText implements Command {
     });
   }
 }
+
+/**
+ * Runs a recipe's edits (one command, usually ApplyChanges) and marks every clip they made or
+ * changed with the recipe's name, so the timeline can show where a recipe was used. Clips are
+ * immutable, so "changed" is simply "not the same object as before".
+ */
+export class ApplyRecipe implements Command {
+  readonly label: string;
+
+  constructor(
+    private readonly name: string,
+    private readonly edits: Command,
+  ) {
+    this.label = name;
+  }
+
+  apply(version: Version, context: CommandContext): Version {
+    const before = new Set(version.rows.flatMap((r) => r.clips));
+    const after = this.edits.apply(version, context);
+    return {
+      ...after,
+      rows: after.rows.map((row) =>
+        row.clips.some((c) => !before.has(c))
+          ? { ...row, clips: row.clips.map((c) => (before.has(c) ? c : { ...c, recipe: this.name })) }
+          : row,
+      ),
+    };
+  }
+}

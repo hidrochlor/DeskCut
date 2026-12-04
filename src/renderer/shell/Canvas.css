@@ -239,3 +239,77 @@
   color: var(--dc-color-on-accent);
   font-weight: 600;
 }
+
+/* Full screen: only the video. Editing layers hide; a small bar shows while the mouse moves. */
+.dc-frame:fullscreen {
+  cursor: none;
+}
+
+.dc-frame--awake:fullscreen {
+  cursor: default;
+}
+
+.dc-frame:fullscreen .dc-preview__selection,
+.dc-frame:fullscreen .dc-preview__handle,
+.dc-frame:fullscreen .dc-preview__badge,
+.dc-frame:fullscreen .dc-preview__text-hit,
+.dc-frame:fullscreen .dc-preview__zones {
+  display: none !important;
+}
+
+.dc-fsbar {
+  display: none;
+}
+
+.dc-frame:fullscreen .dc-fsbar {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: var(--dc-space-2);
+  width: min(720px, calc(100% - 48px));
+  padding: 6px 10px;
+  transform: translateX(-50%);
+  border: 1px solid var(--dc-color-border);
+  border-radius: var(--dc-radius-md, 8px);
+  background: color-mix(in srgb, var(--dc-color-panel) 88%, transparent);
+  box-shadow: var(--dc-shadow-panel);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.dc-frame--awake:fullscreen .dc-fsbar,
+.dc-frame:fullscreen .dc-fsbar:hover {
+  opacity: 1;
+}
+
+.dc-fsbar__btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: var(--dc-radius-sm);
+  background: transparent;
+  color: var(--dc-color-text);
+}
+
+.dc-fsbar__btn:hover {
+  background: var(--dc-color-panel-2);
+}
+
+.dc-fsbar__time {
+  flex: 0 0 auto;
+  font-family: var(--dc-font-mono);
+  font-size: var(--dc-text-xs);
+  color: var(--dc-color-text-muted);
+}
+
+.dc-fsbar__seek {
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: var(--dc-color-accent);
+}

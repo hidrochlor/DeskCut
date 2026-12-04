@@ -33,6 +33,22 @@ export const SHORTCUTS: readonly Shortcut[] = [
     run: (c) => void c.edit.splitAtPlayhead(),
   },
   {
+    keys: 'D',
+    description: 'Duplicate the selected clip to a new row above',
+    matches: (e) => e.key.toLowerCase() === 'd' && !ctrl(e) && !e.altKey,
+    run: (c) => void c.edit.duplicateSelected(),
+  },
+  {
+    keys: 'F',
+    description: 'Full screen preview',
+    matches: (e) => e.key.toLowerCase() === 'f' && !ctrl(e) && !e.altKey,
+    run: () => {
+      const frame = document.querySelector('.dc-frame');
+      if (document.fullscreenElement) void document.exitFullscreen();
+      else void frame?.requestFullscreen?.();
+    },
+  },
+  {
     keys: 'T',
     description: 'Add text at the playhead',
     matches: (e) => e.key.toLowerCase() === 't' && !ctrl(e) && !e.altKey,

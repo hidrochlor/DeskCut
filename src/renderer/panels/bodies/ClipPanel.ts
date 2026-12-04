@@ -138,6 +138,12 @@ export class ClipPanel extends Component {
         ].join('|')
       : `many:${selected.length}`;
     if (signature !== this.builtFor) {
+      // Rebuilding for the same clip (e.g. a mask setting changed) keeps open folds open.
+      const sameClip = one !== null && this.builtFor.startsWith(`${one.clip.id}|`);
+      const open = sameClip
+        ? [...this.body.querySelectorAll('details[open] > summary')].map((s) => s.textContent)
+        : [];
+      const scroll = this.body.parentElement?.scrollTop ?? 0;
       this.builtFor = signature;
       clear(this.body);
       this.sizeInput = this.volumeInput = null;
@@ -149,6 +155,9 @@ export class ClipPanel extends Component {
       this.kindButtons.clear();
       if (one) this.build(one, state);
       else this.body.append(this.multiple(selected.length));
+      for (const s of this.body.querySelectorAll('details > summary'))
+        if (open.includes(s.textContent)) (s.parentElement as HTMLDetailsElement).open = true;
+      if (sameClip && this.body.parentElement) this.body.parentElement.scrollTop = scroll;
     }
     if (one) this.refresh(one, state);
   }

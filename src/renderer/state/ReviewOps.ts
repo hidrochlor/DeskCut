@@ -1,4 +1,5 @@
 import { applyChanges, ApplyChanges, checkChanges } from '@shared/ai/edits';
+import { ApplyRecipe } from '@shared/commands/clipCommands';
 import { createId } from '@shared/id';
 import { DEFAULT_AI_PERMISSIONS, type Version } from '@shared/types/project';
 import type { Proposal, ProposedChange } from '@shared/types/proposals';
@@ -171,7 +172,10 @@ export class ReviewOps {
       ok = true;
     } else {
       if (state.project.activeVersionId !== base.id) this.actions.setActiveVersion(base.id);
-      ok = this.actions.execute(new ApplyChanges(label, state.project, changes));
+      // A recipe from your AI (apply_recipe) marks the clips it makes or changes, like one applied here.
+      const recipe = /^Recipe: (.+)$/.exec(p.request ?? '')?.[1];
+      const edits = new ApplyChanges(label, state.project, changes);
+      ok = this.actions.execute(recipe ? new ApplyRecipe(recipe, edits) : edits);
     }
     if (!ok) return false;
     this.actions.setProposalStatus(p.id, 'applied');

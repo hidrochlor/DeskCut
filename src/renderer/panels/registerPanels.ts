@@ -117,7 +117,7 @@ export function registerPanels(registry: PanelRegistry): void {
     title: 'Settings',
     tone: 'muted',
     placement: 'dialog',
-    width: 1080,
+    width: 820,
     frameless: true,
     createBody: (ctx) => new SettingsPanel(ctx),
   });

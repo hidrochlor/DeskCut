@@ -360,7 +360,7 @@ export class SettingsPanel extends Component {
           h(
             'span',
             { class: 'dc-settings__kit-how' },
-            'Every new video starts linked to this kit. A video can change anything for itself without touching this kit. Videos still linked pick up changes you make here. Exported files never change.',
+            'New videos follow this kit. A video can change its own look without touching the kit; exported files never change.',
           ),
         ),
       ),
@@ -378,8 +378,8 @@ export class SettingsPanel extends Component {
               'span',
               { class: 'dc-settings__hint' },
               aiConnected
-                ? 'Paste the request into your AI app. It asks a few questions, then shows you a draft here to save or skip.'
-                : 'Connect your AI first (plug icon in the top bar). It asks a few questions, then shows you a draft here.',
+                ? 'Paste it into your AI app. It asks a few questions, then shows a draft here.'
+                : 'Connect your AI first (plug icon, top bar). It asks a few questions, then shows a draft here.',
             ),
           ),
           h(
@@ -442,7 +442,7 @@ export class SettingsPanel extends Component {
         h(
           'p',
           { class: 'dc-settings__rules-note' },
-          'Your AI reads these before every edit and follows the ones that are on. Write them the way you would tell an editor.',
+          'Your AI follows the rules that are on, every edit. Write them as you’d tell an editor.',
         ),
         ...kit.rules.map((rule, i) => {
           const toggle = h('input', {
@@ -598,7 +598,7 @@ export class SettingsPanel extends Component {
             h(
               'span',
               { class: 'dc-settings__hint' },
-              'Each new project gets its own folder in here. Projects you already made stay where they are.',
+              'Each new project gets a folder here. Existing projects stay where they are.',
             ),
             h(
               'span',
@@ -692,7 +692,7 @@ export class SettingsPanel extends Component {
             h(
               'span',
               { class: 'dc-settings__hint' },
-              'Used when this PC has it; otherwise exports still work, a bit slower.',
+              'Used when this PC has it; otherwise export is a bit slower.',
             ),
           ),
           hw,
@@ -700,7 +700,7 @@ export class SettingsPanel extends Component {
         h(
           'p',
           { class: 'dc-settings__rules-note' },
-          'Files are MP4 (H.264 video, AAC sound), saved in the project folder unless you pick another place when exporting.',
+          'MP4 (H.264, AAC), saved in the project folder unless you pick another place.',
         ),
       ),
     ];
@@ -730,7 +730,7 @@ export class SettingsPanel extends Component {
             h(
               'span',
               { class: 'dc-settings__hint' },
-              'Your AI app talks to DeskCut through MCP with a key made on this PC. Nothing changes in a project without you.',
+              'Your AI app connects through MCP with a key made on this PC. Nothing changes without you.',
             ),
           ),
           h(
@@ -743,7 +743,7 @@ export class SettingsPanel extends Component {
           'p',
           { class: 'dc-settings__rules-note' },
           state.session.screen === 'editor'
-            ? 'What your AI may do (read the timeline, listen, look at frames, apply edits) is set per project in This project.'
+            ? 'What your AI may do is set per project, in This project.'
             : 'What your AI may do is set per project: open a project, then Settings → This project.',
         ),
       ),

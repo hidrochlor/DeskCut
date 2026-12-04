@@ -382,7 +382,7 @@
 
 /* Editing rules */
 .dc-settings__rules-note {
-  margin: 0 0 6px;
+  margin: 12px 0 6px;
   font-size: var(--dc-text-md);
   line-height: 1.5;
   color: var(--dc-color-text-muted);
@@ -413,4 +413,13 @@
 .dc-settings__icon-btn:hover {
   background: var(--dc-color-panel-2);
   color: var(--dc-color-red);
+}
+
+/* Row buttons keep their words on one line; the text beside them wraps instead. */
+.dc-settings__row-actions {
+  flex: 0 0 auto;
+}
+
+.dc-settings__row-actions button {
+  white-space: nowrap;
 }

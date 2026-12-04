@@ -139,6 +139,8 @@ export interface Clip {
   keys?: ClipKey[];
   /** Hides part of the picture (edge or box, feathered, animatable); see shared/motion/mask.ts. */
   mask?: ClipMask;
+  /** P9: the recipe that made or last shaped this clip (its name), shown as a badge on the timeline. */
+  recipe?: string;
 }
 
 export interface ClipLook {

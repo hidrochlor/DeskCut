@@ -8,15 +8,28 @@ import { icon, type IconName } from '../core/icons';
 import type { AppContext } from '../state/AppContext';
 import { anchorOf } from '../shell/anchor';
 
-type ToolId = 'split' | 'text' | 'image' | 'transition' | 'pip' | 'keyframe' | 'undo' | 'redo' | 'fit';
+type ToolId =
+  | 'split'
+  | 'duplicate'
+  | 'text'
+  | 'image'
+  | 'transition'
+  | 'pip'
+  | 'keyframe'
+  | 'recipe'
+  | 'undo'
+  | 'redo'
+  | 'fit';
 
 const TOOLS: ReadonlyArray<{ id: ToolId; icon: IconName; label: string } | 'divider'> = [
   { id: 'split', icon: 'scissors', label: 'Split at playhead (S)' },
+  { id: 'duplicate', icon: 'copy', label: 'Duplicate to a new row above (D)' },
   { id: 'text', icon: 'text', label: 'Add text at the playhead (T)' },
   { id: 'image', icon: 'image', label: 'Add a video or image from Media' },
   { id: 'transition', icon: 'diamond', label: 'Add transition to the selected clip' },
   { id: 'pip', icon: 'pip', label: 'Picture in picture: move the selected clip to the corner' },
   { id: 'keyframe', icon: 'keyframe', label: 'Add a keyframe at the playhead (K)' },
+  { id: 'recipe', icon: 'recipe', label: 'Recipes' },
   'divider',
   { id: 'undo', icon: 'undo', label: 'Undo' },
   { id: 'redo', icon: 'redo', label: 'Redo' },
@@ -73,6 +86,7 @@ export class TimelineTools extends Component {
     const nextRedo = future[future.length - 1];
 
     this.enable('split', this.ctx.edit.canSplit());
+    this.enable('duplicate', found !== null && !found.row.locked);
     this.enable('transition', found !== null && found.row.kind === 'video' && found.clip.text === undefined);
     this.enable('pip', found !== null && found.row.kind === 'video' && !found.row.locked);
     const key = this.ctx.edit.keyframeTarget();
@@ -117,6 +131,8 @@ export class TimelineTools extends Component {
     if (id === 'redo') actions.redo();
     if (id === 'fit') this.onFit();
     if (id === 'keyframe') edit.toggleKeyframe();
+    if (id === 'duplicate') edit.duplicateSelected();
+    if (id === 'recipe') actions.openPanel('transitions', anchorOf(button));
     if (id === 'pip') {
       const clipId = store.get().editor.selectedClipIds[0];
       if (clipId) actions.execute(new SetClipTransform(clipId, CORNER_TRANSFORM));

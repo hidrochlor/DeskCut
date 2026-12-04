@@ -60,7 +60,7 @@ export class Canvas extends Component {
       this.emptyText,
       importButton,
     );
-    this.frameEl = h('div', { class: 'dc-frame' }, this.emptyEl);
+    this.frameEl = h('div', { class: 'dc-frame' }, this.emptyEl, this.fullscreenBar());
     this.playButton = h(
       'button',
       {
@@ -100,12 +100,19 @@ export class Canvas extends Component {
         h('div', { class: 'dc-playback__spacer' }),
         this.speedButton,
         this.muteButton,
-        this.control('fullscreen', 'Full screen preview', () => void this.frameEl?.requestFullscreen?.()),
+        this.control('fullscreen', 'Full screen (F)', () => this.toggleFullscreen()),
       ),
     );
   }
 
   protected override onMount(): void {
+    const wake = (): void => this.wake();
+    this.frameEl?.addEventListener('mousemove', wake);
+    document.addEventListener('fullscreenchange', wake);
+    this.own(() => {
+      this.frameEl?.removeEventListener('mousemove', wake);
+      document.removeEventListener('fullscreenchange', wake);
+    });
     this.own(
       this.ctx.store.select(
         (s) => ({ aspect: activeVersion(s.project).aspect, settings: s.project.settings }),
@@ -170,11 +177,83 @@ export class Canvas extends Component {
       this.playButton.title = label;
     }
     this.speedButton?.replaceChildren(`${v.rate}×`);
+    if (this.fsParts) {
+      const { play, seek, time, mute } = this.fsParts;
+      play.replaceChildren(icon(v.playing ? 'pause' : 'play', 16));
+      seek.max = String(Math.max(0.01, v.end));
+      if (document.activeElement !== seek) seek.value = String(v.t);
+      time.textContent = `${formatTime(v.t)} / ${formatTime(v.end)}`;
+      mute.replaceChildren(icon(v.muted ? 'volumeOff' : 'volume', 16));
+    }
     if (this.muteButton) {
       this.muteButton.replaceChildren(icon(v.muted ? 'volumeOff' : 'volume', 16));
       this.muteButton.setAttribute('aria-label', v.muted ? 'Unmute preview' : 'Mute preview');
       this.muteButton.setAttribute('aria-pressed', String(v.muted));
     }
+  }
+
+  /**
+   * Full screen shows only the video: editing layers (selection, grab areas, guides) are hidden
+   * by CSS, and this small bar (play, time, seek, mute, exit) appears while the mouse moves.
+   */
+  private fullscreenBar(): HTMLElement {
+    const play = h(
+      'button',
+      {
+        class: 'dc-fsbar__btn',
+        attrs: { type: 'button', 'aria-label': 'Play (Space)' },
+        on: { click: () => this.ctx.playback.toggle() },
+      },
+      icon('play', 16),
+    );
+    const seek = h('input', {
+      class: 'dc-fsbar__seek',
+      attrs: { type: 'range', min: 0, max: 1, step: 0.01, value: 0, 'aria-label': 'Position' },
+      on: { input: () => this.ctx.playback.seek(Number(seek.value)) },
+    });
+    const time = h('span', { class: 'dc-fsbar__time' });
+    const mute = h(
+      'button',
+      {
+        class: 'dc-fsbar__btn',
+        attrs: { type: 'button', 'aria-label': 'Mute' },
+        on: { click: () => this.ctx.actions.setMuted(!this.ctx.store.get().editor.muted) },
+      },
+      icon('volume', 16),
+    );
+    const exit = h(
+      'button',
+      {
+        class: 'dc-fsbar__btn',
+        attrs: { type: 'button', 'aria-label': 'Exit full screen (Esc)' },
+        on: { click: () => void document.exitFullscreen() },
+      },
+      icon('close', 16),
+    );
+    this.fsParts = { play, seek, time, mute };
+    return h('div', { class: 'dc-fsbar' }, play, time, seek, mute, exit);
+  }
+
+  private fsParts: {
+    play: HTMLButtonElement;
+    seek: HTMLInputElement;
+    time: HTMLElement;
+    mute: HTMLButtonElement;
+  } | null = null;
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+  toggleFullscreen(): void {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void this.frameEl?.requestFullscreen?.();
+  }
+
+  /** In full screen the bar and cursor hide after a moment without mouse movement. */
+  private wake(): void {
+    const frame = this.frameEl;
+    if (!frame || document.fullscreenElement !== frame) return;
+    frame.classList.add('dc-frame--awake');
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => frame.classList.remove('dc-frame--awake'), 2200);
   }
 
   private jump(seconds: number): void {
