@@ -153,7 +153,19 @@ const opSchema = {
       items: { type: 'string' },
       description: 'split: row names or ids (default: all unlocked rows).',
     },
-    clip: { type: 'string', description: 'Clip id from get_timeline.' },
+    clip: {
+      type: 'string',
+      description: 'Clip id from get_timeline (or an "id" an earlier edit in the change gave).',
+    },
+    id: {
+      type: 'string',
+      description:
+        'add_clip / add_text / duplicate_clip: name for the new clip (3–60 letters, digits, _ or -).',
+    },
+    above: {
+      type: 'string',
+      description: 'duplicate_clip: put the copy’s row above this row (name or id) or above this clip’s row.',
+    },
     start: {
       type: 'number',
       description: 'trim_clip: new start on the timeline; move_clip / add_clip: where it starts (s).',
@@ -282,8 +294,10 @@ const EDIT_HELP =
   'delete_range {from,to,ripple?} removes a stretch from every row and closes the gap; ' +
   'split {at,rows?}; trim_clip {clip,start?,end?}; move_clip {clip,start,row?}; delete_clip {clip}; ' +
   'set_clip {clip, layout? full|corner|side_by_side, x?, y?, scale?, volume? 0..2}; ' +
-  'add_clip {file,start,row?}; add_row {kind,name?}; set_row {row,hidden}; set_shape {shape}; ' +
-  'add_text {text, start, length?, kind? title|caption|callout, row?} (styled by the brand kit; *stars* highlight words in captions); set_text {clip, text?, kind?}. ' +
+  'add_clip {file,start,row?,id?}; add_row {kind,name?}; set_row {row,hidden}; set_shape {shape}; ' +
+  'duplicate_clip {clip, above?, id?} copies a clip onto a new row (same timing, look, keyframes, mask), right above its row or above "above" (a row, or a clip whose row it means). ' +
+  '"id" on add_clip, add_text or duplicate_clip names the new clip so later edits in the same change can use it as "clip". ' +
+  'add_text {text, start, length?, kind? title|caption|callout, row?, id?} (styled by the brand kit; *stars* highlight words in captions); set_text {clip, text?, kind?}. ' +
   'add_captions {row?} captions everything said in a row (default: the first row with sound) on its own "Captions" row, from the transcript DeskCut makes on this PC. ' +
   'In 9:16 versions: set_layout {layout camera-top|no-camera|split}; set_focus {clip, x? | keys [{at, x}]} aims the crop of a picture in its strip (x 0..1 of the picture; keys make it move with the action). ' +
   'add_transition {row, at, type | motion, duration?} puts a transition at a cut (a time where one clip ends and the next starts on that row; also the very start or end of a row). ' +
@@ -454,11 +468,56 @@ export const EDIT_TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
+/** P9: recipes, named combinations of edits with blanks (see deskcut://recipes). */
+export const RECIPE_TOOLS: readonly ToolDefinition[] = [
+  {
+    name: 'apply_recipe',
+    title: 'Use a recipe',
+    description:
+      'Uses a recipe (built in, or one saved earlier) with values for its blanks, e.g. the horizon title: {recipe: "title-behind-horizon", args: {clip, text, at}}. ' +
+      'It arrives in Review as one change, like propose_edits. Read deskcut://recipes for the list and each recipe’s params.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ...version,
+        recipe: { type: 'string', description: 'Recipe id from deskcut://recipes.' },
+        args: {
+          type: 'object',
+          description:
+            'A value for each param: clip = clip id, time = timeline seconds, number, text = words.',
+        },
+        summary: { type: 'string', description: 'One line for Review (default: the recipe name).' },
+      },
+      required: ['recipe'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'save_recipe',
+    title: 'Save a recipe',
+    description:
+      'Saves a combination the user liked as a named recipe, so it can be used again in one step. Only when the user asks (e.g. "save that as a recipe"). ' +
+      'Format: {name, description, params [{name, kind text|time|number|clip, label?, default?}], steps [edits as in propose_edits, with blanks]}. ' +
+      'Blanks: {{param}}, {{at+0.8}} or {{at+length-0.5}} (time/number params plus or minus numbers or other number params), {{clip.start}} / {{clip.end}} / {{clip.length}} for clip params, {{new:name}} for a clip a step makes (give it as "id" in add_text, add_clip or duplicate_clip, then use the same blank as "clip" later). ' +
+      'Saved for this project, or for all projects with scope "all". The user can rename or remove it in DeskCut (Transitions → Recipes).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        recipe: { type: 'object', description: 'The recipe.' },
+        scope: { type: 'string', enum: ['project', 'all'], description: 'Default: project.' },
+      },
+      required: ['recipe'],
+      additionalProperties: false,
+    },
+  },
+];
+
 export const TOOLS: readonly ToolDefinition[] = [
   ...READ_TOOLS,
   ...EDIT_TOOLS,
   ...STYLE_TOOLS,
   ...MOTION_TOOLS,
+  ...RECIPE_TOOLS,
 ];
 
 export const RESOURCES: readonly ResourceDefinition[] = [
@@ -481,6 +540,13 @@ export const RESOURCES: readonly ResourceDefinition[] = [
       'Shapes, layouts, clip settings and limits, so suggestions stay within what DeskCut supports.',
     mimeType: 'application/json',
   },
+  {
+    uri: 'deskcut://recipes',
+    name: 'Recipes',
+    description:
+      'Named combinations of edits (built in and saved): what each does, its params, and its steps as a worked example. Use one with apply_recipe; save a new one with save_recipe.',
+    mimeType: 'application/json',
+  },
 ];
 
 export const SERVER_INSTRUCTIONS =
@@ -490,4 +556,5 @@ export const SERVER_INSTRUCTIONS =
   'To change the project, use propose_edits: the user reviews and applies the changes in DeskCut. ' +
   'Group edits into changes the user can accept one by one, give each a plain title, and fix rejected ones with update_proposal. ' +
   'For a Short or another cut of the same video, use propose_short (it makes a new version; the original stays). ' +
+  'For effects made of several edits (a reveal, a title rising from behind the horizon, a Ken Burns zoom, a lower third), look in deskcut://recipes first and use apply_recipe; when the user likes a combination you built, offer to save it with save_recipe. ' +
   'Read get_brand_kit and follow its editing rules. If the user has no kit yet or wants one, ask a few questions about their videos and send a draft with propose_brand_kit.';

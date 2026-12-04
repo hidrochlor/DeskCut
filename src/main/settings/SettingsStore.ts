@@ -5,6 +5,7 @@ import type { AppSettings } from '@shared/ipc';
 import { isRecord, runMigrations, type Migration } from '@shared/schema/migrations';
 import { parseRecent } from '../projects/recentProjects';
 import { parseKit } from '@shared/style/brandKit';
+import { parseRecipes } from '@shared/recipes/recipe';
 import { isSpeechLanguage } from '@shared/speech/transcript';
 import type { ExportDefaults, SpeechSettings } from '@shared/ipc';
 
@@ -52,6 +53,7 @@ export class SettingsStore {
       brandKit: parseKit(this.data['brandKit']),
       speech: parseSpeech(this.data['speech']),
       exportDefaults: parseExportDefaults(this.data['exportDefaults']),
+      recipes: parseRecipes(this.data['recipes']),
     };
   }
 

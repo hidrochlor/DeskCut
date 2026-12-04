@@ -23,6 +23,7 @@ export const SUPPORTED_OPS = [
   'set_look',
   'set_keyframes',
   'set_mask',
+  'duplicate_clip',
 ] as const;
 
 export type SupportedOp = (typeof SUPPORTED_OPS)[number];

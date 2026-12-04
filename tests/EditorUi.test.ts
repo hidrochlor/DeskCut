@@ -72,6 +72,26 @@ afterEach(() => {
 });
 
 describe('editing on the timeline', () => {
+  it('a recipe from Transitions → Recipes applies as one undoable step', () => {
+    ctx.edit.addMedia('m-video');
+    const clip = (): { keys?: unknown[] } =>
+      activeVersion(ctx.store.get().project).rows.find((r) => r.name === 'Video 1')!.clips[0]!;
+    ctx.actions.selectClips([
+      activeVersion(ctx.store.get().project).rows.find((r) => r.name === 'Video 1')!.clips[0]!.id,
+    ]);
+    ctx.actions.openPanel('transitions');
+    all('.dc-recipes__head')
+      .find((b) => b.textContent?.includes('Ken Burns'))!
+      .click();
+    expect(q('.dc-recipes__clip')?.textContent).toBe('game.mp4');
+    q<HTMLButtonElement>('.dc-recipes__apply')!.click();
+    expect(clip().keys).toHaveLength(2);
+    expect(q('.dc-recipes__msg')?.textContent).toMatch(/Applied “Ken Burns”/);
+    expect(ctx.store.get().history.past.at(-1)?.label).toBe('Ken Burns');
+    ctx.actions.undo();
+    expect(clip().keys).toBeUndefined();
+  });
+
   it('K adds a keyframe at the playhead (diamond on the clip, ◆ tool lit) and K again removes it', () => {
     ctx.edit.addMedia('m-video');
     const clipId = activeVersion(ctx.store.get().project).rows.find((r) => r.name === 'Video 1')!.clips[0]!

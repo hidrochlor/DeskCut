@@ -10,6 +10,7 @@ import { ProjectSession, type ProjectSessionOptions } from '../services/ProjectS
 import { Actions } from './actions';
 import { createInitialState, type AppState } from './AppState';
 import { EditOps } from './EditOps';
+import { RecipeOps } from './RecipeOps';
 import { ReviewOps } from './ReviewOps';
 import { StyleOps } from './StyleOps';
 import { VersionOps } from './VersionOps';
@@ -28,6 +29,7 @@ export interface AppContext {
   exporter: ExportBridge;
   ai: AiBridge;
   review: ReviewOps;
+  recipes: RecipeOps;
   style: StyleOps;
   text: TextImages;
   speech: SpeechBridge;
@@ -55,6 +57,7 @@ export function createAppContext(options: AppContextOptions = {}): AppContext {
   registerPanels(panels);
   const review = new ReviewOps(store, actions);
   const style = new StyleOps(store, actions, options.api);
+  const recipes = new RecipeOps(store, actions, options.api);
   const text =
     options.textPainter === undefined
       ? new TextImages(options.api)
@@ -68,7 +71,8 @@ export function createAppContext(options: AppContextOptions = {}): AppContext {
     media: new MediaBridge(store, actions, options.api),
     session: new ProjectSession(store, actions, options.api, options.session),
     exporter: new ExportBridge(actions, options.api),
-    ai: new AiBridge(store, actions, options.api, review, style),
+    ai: new AiBridge(store, actions, options.api, review, style, recipes),
+    recipes,
     review,
     style,
     text,

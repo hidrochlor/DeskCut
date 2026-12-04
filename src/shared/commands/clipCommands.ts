@@ -15,6 +15,8 @@ import {
 import type { TextKind } from '../style/brandKit';
 import { cleanKeys, keysOfPart, type ClipKey } from '../motion/keyframes';
 import { cleanMask, shiftMask, type ClipMask } from '../motion/mask';
+import { createRow } from '../project/createProject';
+import { nextRowName } from './rowCommands';
 import type { Clip, ClipLook, ClipTransform, CropEdges, Version } from '../types/project';
 import {
   assertUnlocked,
@@ -307,6 +309,45 @@ export class SetClipKeys implements Command {
       else delete next.keys;
       return next;
     });
+  }
+}
+
+/**
+ * Copies a clip onto a new row of the same kind, with the same timing and everything else
+ * (look, keyframes, mask). The row goes right above the clip's own row, or above another row
+ * (`aboveRowId`), e.g. above a text row so the copy covers part of the text (P9).
+ */
+export class DuplicateClip implements Command {
+  readonly label = 'Copy to a new row';
+  readonly clipId: string;
+  readonly rowId: string;
+
+  constructor(
+    private readonly sourceId: string,
+    private readonly aboveRowId?: string,
+    clipId?: string,
+  ) {
+    this.clipId = clipId ?? createId('clip');
+    this.rowId = createId('row');
+  }
+
+  apply(version: Version): Version {
+    const found = findClip(version, this.sourceId);
+    if (!found) throw new CommandError('That clip no longer exists.');
+    if (findClip(version, this.clipId)) throw new CommandError(`A clip "${this.clipId}" already exists.`);
+    const { clip, row } = found;
+    const above = this.aboveRowId ?? row.id;
+    const index = version.rows.findIndex((r) => r.id === above);
+    if (index < 0) throw new CommandError('That row no longer exists.');
+    const copy: Clip = { ...clip, id: this.clipId };
+    const newRow = {
+      ...createRow(row.kind, nextRowName(version, row.kind)),
+      id: this.rowId,
+      clips: [copy],
+    };
+    const rows = [...version.rows];
+    rows.splice(index, 0, newRow);
+    return { ...version, rows };
   }
 }
 

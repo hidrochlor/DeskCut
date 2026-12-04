@@ -129,7 +129,8 @@ export function cleanKeys(
     const r = item as Record<string, unknown>;
     const tRaw = typeof r['t'] === 'number' && Number.isFinite(r['t']) ? r['t'] : null;
     if (tRaw === null) continue;
-    const t = Math.min(Math.max(tRaw, 0), Math.max(0, clipLength));
+    // Rounded to 0.1 ms so times made by subtraction stay tidy (1.2, not 1.2000000000000002).
+    const t = Math.round(Math.min(Math.max(tRaw, 0), Math.max(0, clipLength)) * 10000) / 10000;
     if (t !== tRaw) notes(`A keyframe at ${tRaw.toFixed(2)} s was moved inside the clip.`);
     const poseRaw = (r['pose'] && typeof r['pose'] === 'object' ? r['pose'] : {}) as Record<string, unknown>;
     const pose: Partial<Pose> = {};

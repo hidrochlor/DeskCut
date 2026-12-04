@@ -65,6 +65,8 @@ export function describeOp(op: EditOp): string {
     }
     case 'set_look':
       return op.crop && !op.look ? 'Crop edges' : 'Change look';
+    case 'duplicate_clip':
+      return 'Copy a clip to a new row';
     case 'set_mask':
       return op.mask
         ? `Mask: ${op.mask.kind === 'edge' ? 'edge' : 'box'}${op.mask.frames?.length ? ', animated' : ''}`

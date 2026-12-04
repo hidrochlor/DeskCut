@@ -12,6 +12,7 @@ import type { AppState } from '../../state/AppState';
 import './TransitionsPanel.css';
 import { scrubField } from './scrubField';
 import { keyframeSection } from './keyframeControls';
+import { RecipeList } from './RecipeList';
 
 type Side = 'start' | 'end';
 
@@ -39,12 +40,16 @@ export class TransitionsPanel extends Component {
     super();
   }
 
+  /** Recipes stay mounted while the transition part above is rebuilt. */
+  private readonly recipesSlot = h('div', { class: 'dc-trn__recipes' });
+
   protected render(): HTMLElement {
     this.body = h('div', { class: 'dc-trn' });
-    return this.body;
+    return h('div', { class: 'dc-trn-wrap' }, this.body, this.recipesSlot);
   }
 
   protected override onMount(): void {
+    this.child(new RecipeList(this.ctx), this.recipesSlot);
     this.update(this.ctx.store.get());
     let last: unknown[] = [];
     this.own(

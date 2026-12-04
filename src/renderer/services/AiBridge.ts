@@ -4,6 +4,8 @@ import type { Actions } from '../state/actions';
 import type { AppState } from '../state/AppState';
 import type { ReviewOps } from '../state/ReviewOps';
 import type { StyleOps } from '../state/StyleOps';
+import type { RecipeOps } from '../state/RecipeOps';
+import type { Recipe } from '@shared/recipes/recipe';
 
 /** Share the project with the AI side this long after the last change. */
 const PUBLISH_MS = 300;
@@ -19,10 +21,24 @@ export class AiBridge {
     private readonly api: DeskCutApi | undefined,
     private readonly review: ReviewOps,
     private readonly style?: StyleOps,
+    private readonly recipes?: RecipeOps,
   ) {}
 
   get available(): boolean {
     return Boolean(this.api?.ai);
+  }
+
+  /** Your AI saved a recipe: keep it (project or all projects) and say so; the user can remove it. */
+  private async receiveRecipe(recipe: Recipe, scope: 'project' | 'all'): Promise<void> {
+    if (!this.recipes) return;
+    try {
+      const saved = await this.recipes.save(recipe, scope, 'ai');
+      this.actions.notify(
+        `Your AI saved the recipe “${saved.name}”${scope === 'all' ? ' for all projects' : ''}. Find it in Transitions → Recipes.`,
+      );
+    } catch {
+      // A broken recipe was already refused on the AI side; nothing to keep.
+    }
   }
 
   start(): () => void {
@@ -34,6 +50,7 @@ export class AiBridge {
         if (event.type === 'status') this.actions.setAiStatus(event.status, event.client);
         else if (event.type === 'activity') this.actions.addAiActivity(event.at, event.text);
         else if (event.type === 'kit') this.style?.receiveDraft(event.kit);
+        else if (event.type === 'recipe') void this.receiveRecipe(event.recipe, event.scope);
         else this.review.receive(event.proposal);
       }),
     );

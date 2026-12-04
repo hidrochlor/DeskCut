@@ -19,6 +19,7 @@ import type { MediaService } from '../media/MediaService';
 import type { ProjectService } from '../projects/ProjectService';
 import type { SettingsStore } from '../settings/SettingsStore';
 import type { TextCache } from '../text/TextCache';
+import { parseRecipes } from '@shared/recipes/recipe';
 import { parseKit } from '@shared/style/brandKit';
 
 export interface IpcDeps {
@@ -126,6 +127,9 @@ export function registerIpc({ media, settings, watcher, projects, exporter, text
 
   ipcMain.handle(IpcChannel.settingsSetBrandKit, (_event, kit: unknown): AppSettings => {
     return settings.update({ brandKit: parseKit(kit) });
+  });
+  ipcMain.handle(IpcChannel.settingsSetRecipes, (_event, recipes: unknown): AppSettings => {
+    return settings.update({ recipes: parseRecipes(recipes) });
   });
 
   ipcMain.handle(IpcChannel.textStore, (_event, key: unknown, png: unknown): string => {

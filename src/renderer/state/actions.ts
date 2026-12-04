@@ -1,3 +1,4 @@
+import type { Recipe } from '@shared/recipes/recipe';
 import { CommandError, type Command } from '@shared/commands/Command';
 import { execute, executeVersions, redo, undo, type ExecuteOptions } from '@shared/commands/history';
 import type { BrandKit, StyleOverrides } from '@shared/style/brandKit';
@@ -485,6 +486,16 @@ export class Actions {
 
   setAppInfo(info: AppInfo): void {
     this.store.update('app/info', (s) => ({ ...s, appInfo: info }));
+  }
+
+  /** P9: this project's recipes (saved with the project). */
+  setProjectRecipes(recipes: Recipe[]): void {
+    this.store.update('project/recipes', (s) => {
+      const project = { ...s.project };
+      if (recipes.length) project.recipes = recipes;
+      else delete project.recipes;
+      return { ...s, project };
+    });
   }
 
   setSettings(settings: AppSettings): void {

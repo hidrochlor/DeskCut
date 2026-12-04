@@ -16,6 +16,7 @@ import {
   TrimClip,
   SetClipKeys,
   SetClipMask,
+  DuplicateClip,
 } from '../commands/clipCommands';
 import { cleanMask } from '../motion/mask';
 import { MAX_KEYS } from '../motion/keyframes';
@@ -131,6 +132,14 @@ function readOp(raw: unknown, note: (reason: string) => void = () => undefined):
     if (required) throw new Error(`"${op}" needs "${key}".`);
     return undefined;
   };
+  /** An id for a clip this edit makes, so later edits can refer to it (letters, digits, _ and -). */
+  const newId = (): string | undefined => {
+    const v = o['id'];
+    if (v === undefined) return undefined;
+    if (typeof v !== 'string' || !/^[A-Za-z0-9_-]{3,60}$/.test(v))
+      throw new Error(`"${op}": "id" must be 3–60 letters, digits, _ or -.`);
+    return v;
+  };
   const with_ = <T extends object>(base: T, extra: Record<string, unknown>): T => {
     for (const [k, v] of Object.entries(extra)) if (v !== undefined) (base as Record<string, unknown>)[k] = v;
     return base;
@@ -166,7 +175,9 @@ function readOp(raw: unknown, note: (reason: string) => void = () => undefined):
       );
     }
     case 'add_clip':
-      return with_({ op, file: s('file')!, start: n('start')! }, { row: s('row', false) });
+      return with_({ op, file: s('file')!, start: n('start')! }, { row: s('row', false), id: newId() });
+    case 'duplicate_clip':
+      return with_({ op, clip: s('clip')! }, { above: s('above', false), id: newId() });
     case 'add_row': {
       const kind = s('kind')!;
       if (kind !== 'video' && kind !== 'sound' && kind !== 'text')
@@ -188,7 +199,7 @@ function readOp(raw: unknown, note: (reason: string) => void = () => undefined):
         throw new Error('"kind" must be title, caption or callout.');
       return with_(
         { op, text: s('text')!.slice(0, 300), start: n('start')! },
-        { length: n('length', false), kind, row: s('row', false) },
+        { length: n('length', false), kind, row: s('row', false), id: newId() },
       );
     }
     case 'keep':
@@ -387,6 +398,10 @@ function fileRef(project: Project, ref: string): string {
 
 /** The commands for one edit, checked against the version as it is at that moment. */
 export function opToCommands(project: Project, version: Version, op: EditOp): Command[] {
+  const freshId = (id: string | undefined): void => {
+    if (id && findClip(version, id))
+      throw new CommandError(`A clip "${id}" already exists; pick another "id".`);
+  };
   const length = versionDuration(version);
   const inside = (t: number, label: string): void => {
     if (t < 0 || t > length + 1e-6)
@@ -455,7 +470,21 @@ export function opToCommands(project: Project, version: Version, op: EditOp): Co
         ? rowRef(version, op.row)
         : version.rows.find((r) => r.kind === rowKindFor(item.kind) && !r.locked);
       if (!row) throw new CommandError(`No unlocked ${rowKindFor(item.kind)} row to put "${item.name}" on.`);
-      return [new AddClip(row.id, mediaId, Math.max(0, op.start))];
+      freshId(op.id);
+      return [new AddClip(row.id, mediaId, Math.max(0, op.start), op.id)];
+    }
+    case 'duplicate_clip': {
+      const found = clipRef(version, op.clip);
+      freshId(op.id);
+      let above: string | undefined;
+      if (op.above) above = findClip(version, op.above)?.row.id ?? rowRef(version, op.above).id;
+      if (
+        above &&
+        version.rows.find((r) => r.id === above)?.kind !== found.row.kind &&
+        found.row.kind === 'sound'
+      )
+        throw new CommandError('A sound copy can only go among sound rows.');
+      return [new DuplicateClip(op.clip, above, op.id)];
     }
     case 'add_row':
       return [new AddRow(op.kind, op.name)];
@@ -466,12 +495,14 @@ export function opToCommands(project: Project, version: Version, op: EditOp): Co
     case 'add_text': {
       inside(op.start, 'Start');
       const kind = op.kind ?? 'title';
-      if (op.row) return [new AddText(rowRef(version, op.row).id, op.text, kind, op.start, op.length)];
+      freshId(op.id);
+      const text = (rowId: string): AddText => new AddText(rowId, op.text, kind, op.start, op.length, op.id);
+      if (op.row) return [text(rowRef(version, op.row).id)];
       const row = version.rows.find((r) => r.kind === 'text' && !r.locked);
-      if (row) return [new AddText(row.id, op.text, kind, op.start, op.length)];
+      if (row) return [text(row.id)];
       // No text row yet: make one (it goes on top).
       const add = new AddRow('text');
-      return [add, new AddText(add.row.id, op.text, kind, op.start, op.length)];
+      return [add, text(add.row.id)];
     }
     case 'add_transition': {
       inside(op.at, 'Transition');

@@ -18,7 +18,15 @@ describe('SettingsStore', () => {
       brandKit: DEFAULT_KIT,
       speech: { model: 'base', language: 'auto' },
       exportDefaults: { quality: '1080p', hardware: true },
+      recipes: [],
     });
+  });
+
+  it('keeps recipes for all projects, dropping broken ones', () => {
+    const file = tempFile();
+    const recipe = { name: 'Fade up', params: [], steps: [{ op: 'set_shape', shape: '1:1' }] };
+    new SettingsStore(file).update({ recipes: [recipe as never, { name: 'Broken', steps: [] } as never] });
+    expect(new SettingsStore(file).get().recipes?.map((r) => r.id)).toEqual(['fade-up']);
   });
 
   it('saves the brand kit, cleaning anything it does not understand', () => {

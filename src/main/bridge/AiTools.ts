@@ -3,6 +3,14 @@ import type { AiSnapshot } from '@shared/ipc';
 import { describeCapabilities, describeProject, describeTimeline, findVersion } from '@shared/mcp/describe';
 import { applyChanges, checkChanges, readChanges } from '@shared/ai/edits';
 import { createId } from '@shared/id';
+import { BUILTIN_RECIPES } from '@shared/recipes/builtins';
+import {
+  expandRecipe,
+  parseRecipe,
+  parseRecipes,
+  type Recipe,
+  type RecipeArgs,
+} from '@shared/recipes/recipe';
 import { evalMotion } from '@shared/motion/evalMotion';
 import { ANIMATED_CHANNELS } from '@shared/motion/MotionSpec';
 import { parseMotionSpec } from '@shared/motion/parseMotionSpec';
@@ -51,6 +59,10 @@ export interface AiToolsDeps {
   propose: (proposal: Proposal) => void;
   /** The brand kit saved in Settings. */
   brandKit?: () => BrandKit;
+  /** P9: recipes kept for all projects (Settings). */
+  globalRecipes?: () => Recipe[];
+  /** P9: hands a recipe the AI saved to the app, which keeps it. */
+  saveRecipe?: (recipe: Recipe, scope: 'project' | 'all') => void;
   /** Hands a drafted kit to the app; the user saves or skips it. */
   proposeKit?: (kit: BrandKit) => void;
   /** Path of the drawn picture of a text clip, when the app has drawn it. */
@@ -107,6 +119,10 @@ export class AiTools {
           return this.proposeBrandKit(args);
         case 'check_motion':
           return this.checkMotion(args);
+        case 'apply_recipe':
+          return this.applyRecipe(args, client);
+        case 'save_recipe':
+          return this.saveRecipe(args);
         default:
           throw new ToolError(`DeskCut has no tool called "${name}".`);
       }
@@ -132,6 +148,11 @@ export class AiTools {
         const { project, missing } = this.open();
         this.deps.log('Read the project');
         return json(describeProject(project, missing));
+      }
+      case 'deskcut://recipes': {
+        const { project } = this.open();
+        this.deps.log('Read the recipes');
+        return json(this.describeRecipes(project));
       }
       case 'deskcut://timeline': {
         const { project } = this.open('readTimeline');
@@ -440,6 +461,103 @@ export class AiTools {
     }
     this.deps.log(`Looked at ${times.length} frame${times.length === 1 ? '' : 's'}`);
     return { content };
+  }
+
+  /* Recipes (P9) */
+
+  private recipesOf(project: Project): Array<{ recipe: Recipe; scope: 'project' | 'all' | 'builtin' }> {
+    const out: Array<{ recipe: Recipe; scope: 'project' | 'all' | 'builtin' }> = [];
+    const add = (list: readonly Recipe[], scope: 'project' | 'all' | 'builtin'): void => {
+      for (const recipe of list) if (!out.some((o) => o.recipe.id === recipe.id)) out.push({ recipe, scope });
+    };
+    add(parseRecipes(project.recipes), 'project');
+    add(this.deps.globalRecipes?.() ?? [], 'all');
+    add(BUILTIN_RECIPES, 'builtin');
+    return out;
+  }
+
+  private describeRecipes(project: Project): unknown {
+    return {
+      how: 'apply_recipe {recipe: id, args: {param: value}} fills the blanks and proposes the steps as one change. clip params take clip ids from get_timeline; time params take timeline seconds.',
+      blanks:
+        '{{param}}; {{at+0.8}} or {{at+length-0.5}} for time/number params; {{clip.start}}, {{clip.end}}, {{clip.length}} for clip params; {{new:name}} = a clip a step makes ("id" in add_text, add_clip, duplicate_clip), used as "clip" in later steps.',
+      save: 'When the user likes a combination you built, offer save_recipe {recipe, scope project|all}.',
+      recipes: this.recipesOf(project).map(({ recipe, scope }) => ({
+        id: recipe.id,
+        name: recipe.name,
+        description: recipe.description,
+        where:
+          scope === 'builtin'
+            ? 'built in'
+            : scope === 'all'
+              ? 'saved for all projects'
+              : 'saved in this project',
+        params: recipe.params,
+        steps: recipe.steps,
+      })),
+    };
+  }
+
+  private applyRecipe(args: Args, client: string | null): ToolResult {
+    const { project } = this.open();
+    const version = findVersion(project, str(args['version']));
+    const id = str(args['recipe']);
+    const found = this.recipesOf(project).find((r) => r.recipe.id === id);
+    if (!found)
+      throw new ToolError(
+        `No recipe "${id ?? ''}". Recipes: ${this.recipesOf(project)
+          .map((r) => r.recipe.id)
+          .join(', ')} (see deskcut://recipes).`,
+      );
+    const raw = args['args'];
+    const values = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as RecipeArgs;
+    let ops: Array<Record<string, unknown>>;
+    try {
+      ops = expandRecipe(found.recipe, values, version);
+    } catch (error) {
+      throw new ToolError(error instanceof Error ? error.message : String(error));
+    }
+    const proposal = this.check(
+      project,
+      version,
+      {
+        id: createId('prop'),
+        versionId: version.id,
+        summary: str(args['summary'])?.slice(0, 160) ?? found.recipe.name,
+        request: `Recipe: ${found.recipe.name}`,
+        createdAt: (this.deps.now?.() ?? new Date()).toISOString(),
+        ...opt('client', client ?? undefined),
+        changes: [],
+        unsupported: [],
+        status: 'pending',
+      },
+      [{ title: found.recipe.name, ops }],
+    );
+    return this.reply(project, version, proposal, 'Proposed');
+  }
+
+  private saveRecipe(args: Args): ToolResult {
+    this.open();
+    if (!this.deps.saveRecipe) throw new ToolError('This version of DeskCut cannot save recipes.');
+    const scope = str(args['scope']) === 'all' ? 'all' : 'project';
+    let recipe: Recipe;
+    try {
+      recipe = parseRecipe(args['recipe'], 'ai');
+    } catch (error) {
+      throw new ToolError(
+        `That recipe can't be saved: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    this.deps.saveRecipe(recipe, scope);
+    this.deps.log(`Saved the recipe “${recipe.name}”`);
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `Saved “${recipe.name}” (id "${recipe.id}") ${scope === 'all' ? 'for all projects' : 'in this project'}. Use it with apply_recipe {recipe: "${recipe.id}", args: {${recipe.params.map((p) => p.name).join(', ')}}}. The user can rename or remove it in Transitions → Recipes.`,
+        },
+      ],
+    };
   }
 
   private proposeEdits(args: Args, client: string | null): ToolResult {

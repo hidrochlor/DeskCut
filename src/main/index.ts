@@ -170,6 +170,8 @@ void app.whenReady().then(() => {
     log: (text) => link.log(text),
     propose: (proposal) => broadcastAiEvent({ type: 'proposal', proposal }),
     brandKit: () => settings.get().brandKit ?? DEFAULT_KIT,
+    globalRecipes: () => settings.get().recipes ?? [],
+    saveRecipe: (recipe, scope) => broadcastAiEvent({ type: 'recipe', recipe, scope }),
     proposeKit: (kit) => broadcastAiEvent({ type: 'kit', kit }),
     textImage,
     speech,

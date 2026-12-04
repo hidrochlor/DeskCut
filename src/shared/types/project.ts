@@ -9,6 +9,7 @@
 
 import type { ClipKey } from '../motion/keyframes';
 import type { ClipMask } from '../motion/mask';
+import type { Recipe } from '../recipes/recipe';
 import type { MotionSpec } from '../motion/MotionSpec';
 import type { MediaInfo } from './media';
 import type { Proposal, RequestedFeature } from './proposals';
@@ -250,4 +251,6 @@ export interface Project {
   requestedFeatures?: RequestedFeature[];
   /** Added in P6: this video's changes to the brand kit. Missing keys follow the kit. */
   style?: StyleOverrides;
+  /** P9: recipes saved for this project (named combinations of edits; see shared/recipes). */
+  recipes?: Recipe[];
 }

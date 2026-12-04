@@ -22,7 +22,8 @@ export type EditOp =
       scale?: number;
       volume?: number;
     }
-  | { op: 'add_clip'; file: string; start: number; row?: string }
+  /** `id` (P9): name the new clip so a later edit in the same proposal can refer to it. */
+  | { op: 'add_clip'; file: string; start: number; row?: string; id?: string }
   | { op: 'add_row'; kind: 'video' | 'sound' | 'text'; name?: string }
   | { op: 'set_row'; row: string; hidden: boolean }
   | { op: 'set_shape'; shape: '16:9' | '9:16' | '1:1' }
@@ -33,6 +34,8 @@ export type EditOp =
       length?: number;
       kind?: 'title' | 'caption' | 'callout';
       row?: string;
+      /** P9: name the new clip so a later edit in the same proposal can refer to it. */
+      id?: string;
     }
   | { op: 'set_text'; clip: string; text?: string; kind?: 'title' | 'caption' | 'callout' }
   /** P7: a moment to keep in a new version (only in proposals with `newVersion`). */
@@ -90,6 +93,11 @@ export type EditOp =
       clip: string;
       mask: (Omit<ClipMask, 'keys'> & { frames?: Array<Omit<MaskKey, 't'> & { time: number }> }) | null;
     }
+  /**
+   * P9: copy a clip onto a new row (same timing, look, keyframes, mask). The row goes right above
+   * the clip's row, or above `above` (a row, or a clip whose row it means). `id` names the copy.
+   */
+  | { op: 'duplicate_clip'; clip: string; above?: string; id?: string }
   /** Auto captions: DeskCut turns the AI's `add_captions` into this, using the transcript. */
   | { op: 'set_captions'; from: string; phrases: Array<{ start: number; end: number; text: string }> };
 

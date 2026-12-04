@@ -1,3 +1,4 @@
+import type { Recipe } from './recipes/recipe';
 /**
  * The contract between the UI (renderer) and the main process.
  *
@@ -33,6 +34,7 @@ export const IpcChannel = {
   settingsSetWatchFolder: 'settings:set-watch-folder',
   settingsPickProjectsFolder: 'settings:pick-projects-folder',
   settingsSetBrandKit: 'settings:set-brand-kit',
+  settingsSetRecipes: 'settings:set-recipes',
   textStore: 'text:store',
   settingsSetSpeech: 'settings:set-speech',
   settingsSetExportDefaults: 'settings:set-export-defaults',
@@ -89,6 +91,8 @@ export interface AppSettings {
   speech?: SpeechSettings;
   /** Added in v10: what the Export panel starts with. Always filled in by the app. */
   exportDefaults?: ExportDefaults;
+  /** P9: recipes kept for all projects. */
+  recipes?: Recipe[];
 }
 
 export interface ExportDefaults {
@@ -211,7 +215,9 @@ export type AiEvent =
   /** A new or updated proposal from the AI, for Review. */
   | { type: 'proposal'; proposal: Proposal }
   /** The AI drafted a brand kit (kit interview) for the user to look at and save. */
-  | { type: 'kit'; kit: BrandKit };
+  | { type: 'kit'; kit: BrandKit }
+  /** P9: the AI saved a recipe (for this project, or for all projects). */
+  | { type: 'recipe'; recipe: Recipe; scope: 'project' | 'all' };
 
 /** What the app shares with the AI side in main: the open project and session details. */
 export interface AiSnapshot {
@@ -250,6 +256,8 @@ export interface DeskCutApi {
     /** null goes back to the default (Videos/DeskCut). */
     setProjectsFolder(path: string | null): Promise<AppSettings>;
     setBrandKit(kit: BrandKit): Promise<AppSettings>;
+    /** P9: recipes kept for all projects. */
+    setRecipes?(recipes: Recipe[]): Promise<AppSettings>;
     setSpeech(speech: SpeechSettings): Promise<AppSettings>;
     setExportDefaults(defaults: ExportDefaults): Promise<AppSettings>;
   };

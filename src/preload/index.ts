@@ -53,6 +53,8 @@ const api: DeskCutApi = {
     setProjectsFolder: (path) =>
       ipcRenderer.invoke(IpcChannel.settingsSetProjectsFolder, path) as Promise<AppSettings>,
     setBrandKit: (kit) => ipcRenderer.invoke(IpcChannel.settingsSetBrandKit, kit) as Promise<AppSettings>,
+    setRecipes: (recipes) =>
+      ipcRenderer.invoke(IpcChannel.settingsSetRecipes, recipes) as Promise<AppSettings>,
     setSpeech: (speech) => ipcRenderer.invoke(IpcChannel.settingsSetSpeech, speech) as Promise<AppSettings>,
     setExportDefaults: (defaults) =>
       ipcRenderer.invoke(IpcChannel.settingsSetExportDefaults, defaults) as Promise<AppSettings>,
