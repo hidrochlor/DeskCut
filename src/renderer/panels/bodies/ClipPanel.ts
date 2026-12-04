@@ -1,11 +1,14 @@
 import {
   SetClipCrop,
   SetClipLook,
+  SetClipMask,
   SetClipText,
   SetClipTransform,
   SetClipVolume,
 } from '@shared/commands/clipCommands';
 import { denoiseSwitch, fadeChips } from './soundControls';
+import { chips, switchRow } from './styleWidgets';
+import type { ClipMask } from '@shared/motion/mask';
 import { SetFocus } from '@shared/versions/versions';
 import type { TextKind } from '@shared/style/brandKit';
 import { CommandBundle, type Command } from '@shared/commands/Command';
@@ -128,6 +131,10 @@ export class ClipPanel extends Component {
           one.clip.fadeInSec,
           one.clip.fadeOutSec,
           one.clip.denoise,
+          one.clip.mask?.kind,
+          one.clip.mask?.angle,
+          one.clip.mask?.invert,
+          one.clip.mask?.keys?.length ?? 0,
         ].join('|')
       : `many:${selected.length}`;
     if (signature !== this.builtFor) {
@@ -195,6 +202,17 @@ export class ClipPanel extends Component {
     if (clip.text !== undefined) {
       this.buildText(clip, locked);
       this.body.append(
+        h(
+          'div',
+          { class: 'dc-clip__more' },
+          h('span', { class: 'dc-clip__more-label' }, 'MORE'),
+          h(
+            'details',
+            { class: 'dc-clip__more-item' },
+            h('summary', {}, 'Mask'),
+            this.maskBody(clip, locked),
+          ),
+        ),
         this.footer(state.ai.status === 'connected', 'or ask your AI “add a title at the start”'),
       );
       return;
@@ -351,6 +369,7 @@ export class ClipPanel extends Component {
                   ),
                 ),
               ),
+              more('Mask', this.maskBody(clip, locked)),
             ]
           : []),
         ...(picture
@@ -464,6 +483,150 @@ export class ClipPanel extends Component {
       ),
       this.footer(state.ai.status === 'connected'),
     );
+  }
+
+  /**
+   * Mask (MORE → Mask): none, an edge (keep one side of a line) or a box, feathered, inverted,
+   * and a one-click reveal. Values are read fresh when written, so dragging one keeps the others.
+   */
+  private maskBody(clip: Clip, locked: boolean): HTMLElement {
+    const now = (): ClipMask | undefined =>
+      findClip(activeVersion(this.ctx.store.get().project), clip.id)?.clip.mask;
+    const set = (patch: Partial<ClipMask> | null, merge?: string): void => {
+      const current = now();
+      const next = patch === null || !current ? (patch as ClipMask | null) : { ...current, ...patch };
+      this.run(new SetClipMask(clip.id, next), merge ? `mask-${merge}:${clip.id}` : undefined);
+    };
+    const mask = clip.mask;
+    const animated = (ch: 'at' | 'left' | 'top' | 'width' | 'height' | 'feather'): boolean =>
+      Boolean(mask?.keys?.some((k) => k[ch] !== undefined));
+    const kind = chips(
+      'Mask',
+      [
+        ['none', 'None'],
+        ['edge', 'Edge'],
+        ['rect', 'Box'],
+      ] as const,
+      mask?.kind ?? 'none',
+      (k) =>
+        set(
+          k === 'none'
+            ? null
+            : k === 'edge'
+              ? { kind: 'edge', angle: 180, at: 0.5, feather: 0.04 }
+              : { kind: 'rect', left: 0.2, top: 0.2, width: 0.6, height: 0.6, feather: 0.04 },
+        ),
+      locked,
+    );
+    const parts: Array<HTMLElement | null> = [
+      h(
+        'span',
+        { class: 'dc-clip__soon' },
+        'Hide part of the picture. Put a copy above with a mask to tuck text behind it.',
+      ),
+      kind,
+    ];
+    if (mask?.kind === 'edge') {
+      parts.push(
+        h('span', { class: 'dc-clip__label' }, 'Keep'),
+        chips(
+          'Keep side',
+          [
+            ['0', 'Top'],
+            ['180', 'Bottom'],
+            ['270', 'Left'],
+            ['90', 'Right'],
+          ] as const,
+          String(Math.round(mask.angle ?? 180)) as '0' | '180' | '270' | '90',
+          (v) => set({ angle: Number(v) }),
+          locked,
+        ),
+        this.slider(
+          'mask-at',
+          animated('at') ? 'Line (animated)' : 'Line',
+          0,
+          100,
+          (c) => (c.mask?.at ?? 0.5) * 100,
+          (v) => set({ at: v / 100 }, 'at'),
+          (v) => `${Math.round(v)}%`,
+          locked || animated('at'),
+        ),
+      );
+    }
+    if (mask?.kind === 'rect') {
+      for (const ch of ['left', 'top', 'width', 'height'] as const)
+        parts.push(
+          this.slider(
+            `mask-${ch}`,
+            ch[0]!.toUpperCase() + ch.slice(1),
+            0,
+            100,
+            (c) => (c.mask?.[ch] ?? (ch === 'width' || ch === 'height' ? 0.6 : 0.2)) * 100,
+            (v) => set({ [ch]: v / 100 }, ch),
+            (v) => `${Math.round(v)}%`,
+            locked || animated(ch),
+          ),
+        );
+    }
+    if (mask) {
+      parts.push(
+        this.slider(
+          'mask-feather',
+          'Soft edge',
+          0,
+          30,
+          (c) => (c.mask?.feather ?? 0.02) * 100,
+          (v) => set({ feather: v / 100 }, 'feather'),
+          (v) => `${Math.round(v)}%`,
+          locked || animated('feather'),
+        ),
+        switchRow('Invert (keep the other part)', mask.invert === true, (on) => set({ invert: on }), locked),
+      );
+      const keyCount = mask.keys?.length ?? 0;
+      parts.push(
+        keyCount > 0
+          ? h(
+              'div',
+              { class: 'dc-clip__kinds' },
+              h('span', { class: 'dc-clip__soon' }, `Animated (${keyCount} keys)`),
+              h(
+                'button',
+                {
+                  class: 'dc-clip__layout dc-clip__layout--dashed',
+                  attrs: { type: 'button', disabled: locked },
+                  on: { click: () => set({ keys: undefined }) },
+                },
+                'Stop animating',
+              ),
+            )
+          : mask.kind === 'edge'
+            ? h(
+                'button',
+                {
+                  class: 'dc-clip__layout',
+                  attrs: {
+                    type: 'button',
+                    disabled: locked,
+                    title: 'The picture appears from the kept side over the first second, up to the line',
+                  },
+                  on: {
+                    click: () => {
+                      const length = clip.outSec - clip.inSec;
+                      set({
+                        keys: [
+                          { t: 0, at: 1 },
+                          { t: Math.min(1, length / 2), at: mask.at ?? 0.5, ease: 'out' },
+                        ],
+                      });
+                    },
+                  },
+                },
+                'Reveal at the start (1 s)',
+              )
+            : null,
+      );
+    }
+    return h('div', { class: 'dc-clip__more-body' }, ...parts);
   }
 
   /** Text clips: the words, the kind, and where the look comes from. */

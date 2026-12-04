@@ -25,29 +25,47 @@ export const MAX_KEYS = 64;
 /** Two keys closer than this are the same moment (about a frame at 60 fps). */
 export const KEY_SNAP_SEC = 1 / 60;
 
+/** Anything keyed in time: a moment and how the move into it eases. */
+export interface Timed {
+  t: number;
+  ease?: Ease;
+}
+
+/**
+ * One channel of time-sorted keys at time t: holds before the first key that sets it and after
+ * the last, eases between (with the later key's ease). Undefined when no key sets it.
+ */
+export function channelAt<K extends Timed>(
+  keys: readonly K[],
+  value: (k: K) => number | undefined,
+  t: number,
+): number | undefined {
+  let before: K | null = null;
+  let after: K | null = null;
+  for (const k of keys) {
+    if (value(k) === undefined) continue;
+    if (k.t <= t) before = k;
+    else {
+      after = k;
+      break;
+    }
+  }
+  if (!before && !after) return undefined;
+  if (!after) return value(before!);
+  if (!before) return value(after);
+  const span = after.t - before.t;
+  const k = span > 0 ? ease(after.ease ?? 'inOut', (t - before.t) / span) : 1;
+  const a = value(before)!;
+  return a + (value(after)! - a) * k;
+}
+
 /** The pose `t` seconds into a clip with these keys (rest when there are none). */
 export function keyPoseAt(keys: readonly ClipKey[] | undefined, t: number): Pose {
   const pose = { ...REST };
   if (!keys || keys.length === 0) return pose;
   for (const ch of ANIMATED_CHANNELS) {
-    let before: ClipKey | null = null;
-    let after: ClipKey | null = null;
-    for (const k of keys) {
-      if (k.pose[ch] === undefined) continue;
-      if (k.t <= t) before = k;
-      else {
-        after = k;
-        break;
-      }
-    }
-    if (!before && !after) continue;
-    if (!after) pose[ch] = before!.pose[ch]!;
-    else if (!before) pose[ch] = after.pose[ch]!;
-    else {
-      const span = after.t - before.t;
-      const k = span > 0 ? ease(after.ease ?? 'inOut', (t - before.t) / span) : 1;
-      pose[ch] = before.pose[ch]! + (after.pose[ch]! - before.pose[ch]!) * k;
-    }
+    const v = channelAt(keys, (k) => k.pose[ch], t);
+    if (v !== undefined) pose[ch] = v;
   }
   return pose;
 }
@@ -77,9 +95,9 @@ export function hasKeys(keys: readonly ClipKey[] | undefined): keys is readonly 
  * Moments to sample the keys at between `from` and `to` (clip seconds), so straight lines
  * between samples follow the eases closely enough for the export.
  */
-export function keySampleTimes(keys: readonly ClipKey[], from: number, to: number): number[] {
+export function keySampleTimes<K extends Timed>(keys: readonly K[], from: number, to: number): number[] {
   const times = new Set<number>([from, to]);
-  let previous: ClipKey | null = null;
+  let previous: Timed | null = null;
   for (const k of keys) {
     if (k.t >= from && k.t <= to) times.add(k.t);
     if (previous && k.t > from && previous.t < to) {

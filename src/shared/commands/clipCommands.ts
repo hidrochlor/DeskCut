@@ -14,6 +14,7 @@ import {
 } from '../timeline/timeline';
 import type { TextKind } from '../style/brandKit';
 import { cleanKeys, keysOfPart, type ClipKey } from '../motion/keyframes';
+import { cleanMask, shiftMask, type ClipMask } from '../motion/mask';
 import type { Clip, ClipLook, ClipTransform, CropEdges, Version } from '../types/project';
 import {
   assertUnlocked,
@@ -124,6 +125,7 @@ export class TrimClip implements Command {
           startSec: start,
           inSec: c.inSec + delta,
           ...keysOfPart(c.keys, delta, clipDuration(c)),
+          ...shiftMask(c.mask, delta),
         };
       }
       const nextStart = Math.min(
@@ -167,6 +169,7 @@ export class SplitClips implements Command {
         startSec: this.atSec,
         inSec: cutIn,
         ...keysOfPart(clip.keys, at, clipDuration(clip)),
+        ...shiftMask(clip.mask, at),
       };
       next = mapRow(next, row.id, (r) => ({
         ...r,
@@ -302,6 +305,32 @@ export class SetClipKeys implements Command {
       const next: Clip = { ...c };
       if (keys.length > 0) next.keys = keys;
       else delete next.keys;
+      return next;
+    });
+  }
+}
+
+/** Sets or removes (null) a clip's mask (P9). The mask is cleaned first. Pictures and text only. */
+export class SetClipMask implements Command {
+  readonly label: string;
+
+  constructor(
+    private readonly clipId: string,
+    private readonly mask: ClipMask | null,
+    label?: string,
+  ) {
+    this.label = label ?? (mask ? 'Change mask' : 'Remove mask');
+  }
+
+  apply(version: Version): Version {
+    return mapClip(version, this.clipId, (c, row) => {
+      if (row.kind === 'sound') throw new CommandError('Sound clips have no picture to mask.');
+      if (c.transform?.band)
+        throw new CommandError('Pictures in a vertical layout strip can’t have a mask yet.');
+      const mask = this.mask ? cleanMask(this.mask) : null;
+      const next: Clip = { ...c };
+      if (mask) next.mask = mask;
+      else delete next.mask;
       return next;
     });
   }
@@ -448,6 +477,7 @@ export class RippleDelete implements Command {
                 startSec: to - gap,
                 inSec: c.inSec + (to - s),
                 ...keysOfPart(c.keys, to - s, e - s),
+                ...shiftMask(c.mask, to - s),
               }
             : null;
         if (left && clipDuration(left) >= MIN_CLIP_SEC) clips.push(left);

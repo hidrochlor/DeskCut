@@ -15,7 +15,9 @@ import {
   SplitClips,
   TrimClip,
   SetClipKeys,
+  SetClipMask,
 } from '../commands/clipCommands';
+import { cleanMask } from '../motion/mask';
 import { MAX_KEYS } from '../motion/keyframes';
 import { ANIMATED_CHANNELS, EASES, type Ease } from '../motion/MotionSpec';
 import { CommandError, type Command, type CommandContext } from '../commands/Command';
@@ -271,6 +273,33 @@ function readOp(raw: unknown, note: (reason: string) => void = () => undefined):
       });
       return { op, clip: s('clip')!, frames };
     }
+    case 'set_mask': {
+      const raw = o['mask'];
+      if (raw === null) return { op, clip: s('clip')!, mask: null };
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+        throw new Error('"set_mask" needs "mask": an object, or null to remove it.');
+      const m = raw as Record<string, unknown>;
+      if (m['kind'] !== 'edge' && m['kind'] !== 'rect')
+        throw new Error('"mask.kind" must be "edge" or "rect".');
+      const framesRaw = m['frames'];
+      if (framesRaw !== undefined && (!Array.isArray(framesRaw) || framesRaw.length > 64))
+        throw new Error('"mask.frames" must be a list (at most 64).');
+      // Read through the same cleaner the app uses, with timeline times kept for now.
+      const keyed = (framesRaw as unknown[] | undefined)?.map((f, i) => {
+        const r = (f ?? {}) as Record<string, unknown>;
+        if (typeof r['time'] !== 'number' || !Number.isFinite(r['time']))
+          throw new Error(`Mask frame ${i + 1} needs a number "time" (timeline seconds).`);
+        return { ...r, t: r['time'] };
+      });
+      const clean = cleanMask({ ...m, keys: keyed }, note);
+      if (!clean) throw new Error('"mask" is not a mask.');
+      const { keys, ...rest } = clean;
+      return {
+        op,
+        clip: s('clip')!,
+        mask: { ...rest, ...(keys ? { frames: keys.map(({ t, ...k }) => ({ ...k, time: t })) } : {}) },
+      };
+    }
     case 'set_focus': {
       const raw = o['keys'];
       if (raw !== undefined && (!Array.isArray(raw) || raw.length > 200))
@@ -484,6 +513,16 @@ export function opToCommands(project: Project, version: Version, op: EditOp): Co
       if (op.look) commands.push(new SetClipLook(op.clip, op.look));
       if (op.crop) commands.push(new SetClipCrop(op.clip, op.crop));
       return commands;
+    }
+    case 'set_mask': {
+      const found = clipRef(version, op.clip);
+      if (found.row.kind === 'sound') throw new CommandError('Sound clips have no picture to mask.');
+      if (found.clip.transform?.band)
+        throw new CommandError('Pictures in a vertical layout strip can’t have a mask yet.');
+      if (!op.mask) return [new SetClipMask(op.clip, null)];
+      const { frames, ...rest } = op.mask;
+      const keys = frames?.map(({ time, ...k }) => ({ ...k, t: time - found.clip.startSec }));
+      return [new SetClipMask(op.clip, { ...rest, ...(keys?.length ? { keys } : {}) }, 'Mask')];
     }
     case 'set_keyframes': {
       const found = clipRef(version, op.clip);

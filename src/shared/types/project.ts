@@ -8,6 +8,7 @@
  */
 
 import type { ClipKey } from '../motion/keyframes';
+import type { ClipMask } from '../motion/mask';
 import type { MotionSpec } from '../motion/MotionSpec';
 import type { MediaInfo } from './media';
 import type { Proposal, RequestedFeature } from './proposals';
@@ -135,6 +136,8 @@ export interface Clip {
   // Added in P9. Optional: missing means no keyframes (so older files open unchanged).
   /** Poses at moments in the clip (pictures and text); see shared/motion/keyframes.ts. */
   keys?: ClipKey[];
+  /** Hides part of the picture (edge or box, feathered, animatable); see shared/motion/mask.ts. */
+  mask?: ClipMask;
 }
 
 export interface ClipLook {

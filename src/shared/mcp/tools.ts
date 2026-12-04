@@ -236,6 +236,12 @@ const opSchema = {
       description:
         'set_keyframes: poses over time for a picture or text clip, replacing its keyframes ([] removes them). Channels left out of a frame keep animating between the frames that set them.',
     },
+    mask: {
+      type: ['object', 'null'],
+      description:
+        'set_mask: {kind "edge"|"rect", angle?, at?, left?, top?, width?, height?, feather?, invert?, frames? [{time, at?, left?, top?, width?, height?, feather?, ease?}]} or null to remove. ' +
+        'edge keeps the side "angle" points to (CSS degrees: 0 up, 90 right, 180 down, 270 left), "at" is where the line sits along it, 0..1. rect keeps a box (fractions of the picture). feather softens (0..0.5). frames animate it (time = timeline seconds).',
+    },
     keys: {
       type: 'array',
       maxItems: 200,
@@ -284,6 +290,7 @@ const EDIT_HELP =
   'If DeskCut has no built-in that matches what the user wants (e.g. "morph in right, fly out top-left"), build it as a motion (see capabilities) and send it as "motion". ' +
   'set_sound {clip, volume?, fadeIn?, fadeOut?, duck?, denoise?}: fades in seconds; duck lowers music while someone talks; denoise cleans up hiss and hum. ' +
   'set_look {clip, look?, crop?}: rounded corners, see-through, colour fix, trimmed edges (pictures only). ' +
+  'set_mask {clip, mask {kind edge|rect, …} | null} hides part of a picture or text (wipes, reveals, a box); see capabilities.masks. To tuck text behind part of a shot, copy the shot to a row above the text and mask the copy (e.g. keep below the horizon). ' +
   'set_keyframes {clip, frames [{at, x?, y?, scale?, opacity?, ease?}]} animates a picture or text over the clip (Ken Burns, slide a title in, fade a logo); x/y are offsets from where it normally sits (fractions of the frame), scale 1 = normal; ease is how it arrives at that frame. Transitions still play on top. ' +
   'Speed changes and other effects are not available yet: say so instead of faking them. ' +
   'Follow the editing rules from get_brand_kit.';

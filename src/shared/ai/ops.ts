@@ -22,6 +22,7 @@ export const SUPPORTED_OPS = [
   'set_sound',
   'set_look',
   'set_keyframes',
+  'set_mask',
 ] as const;
 
 export type SupportedOp = (typeof SUPPORTED_OPS)[number];

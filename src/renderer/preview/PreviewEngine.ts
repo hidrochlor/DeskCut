@@ -1,5 +1,6 @@
 import { SetClipKeys, SetClipTransform } from '@shared/commands/clipCommands';
 import { fullPose, keyAt, keyPoseAt, withKey, type ClipKey } from '@shared/motion/keyframes';
+import { maskAt, maskCss, type ClipMask } from '@shared/motion/mask';
 import type { Pose } from '@shared/motion/MotionSpec';
 import { SetFocus } from '@shared/versions/versions';
 import { mediaUrl } from '@shared/media/mediaUrl';
@@ -280,6 +281,7 @@ export class PreviewEngine extends Component {
     const moves = mx !== 0 || my !== 0 || pose.scale !== 1;
     el.style.transform = moves ? `translate(${pct(mx)}, ${pct(my)}) scale(${pose.scale})` : '';
     el.style.opacity = pose.opacity === 1 ? '' : String(pose.opacity);
+    applyMask(el, layer.clip.mask, state.editor.playheadSec - layer.clip.startSec, null, null);
     const drawn = this.ctx.text.box(layer.clip, this.ctx.style.style(state), state.project, aspect);
     if (!drawn) return false;
     const box = {
@@ -346,6 +348,13 @@ export class PreviewEngine extends Component {
     el.style.clipPath =
       visible || radius > 0 ? insetOf(box, visible ?? box, radius, aspectValue(aspect)) : '';
     el.style.filter = this.colorFilter(layer.clip);
+    applyMask(
+      el,
+      placed.cut === 'strip' ? undefined : layer.clip.mask,
+      layer.sourceSec - layer.clip.inSec,
+      box,
+      visible,
+    );
   }
 
   /** The SVG filter for a clip's colour fix (same numbers as the export), or ''. */
@@ -587,4 +596,42 @@ function svgEl(tag: string, attrs: Record<string, string>): SVGElement {
 function textOffset(clip: { transform?: ClipTransform }): { dx: number; dy: number } {
   const t = clip.transform;
   return t ? { dx: t.x - 0.5, dy: t.y - 0.5 } : { dx: 0, dy: 0 };
+}
+
+/**
+ * Puts a clip's mask on its element as a CSS mask (same shape the export draws, see
+ * shared/motion/mask.ts), or clears it. With cropped edges (`visible` inside `box`), the mask
+ * covers only the part that shows, as in the export.
+ */
+function applyMask(
+  el: HTMLElement,
+  mask: ClipMask | undefined,
+  tInClip: number,
+  box: Box | null,
+  visible: Box | null,
+): void {
+  const style = el.style;
+  if (!mask) {
+    if (style.maskImage || style.webkitMaskImage) {
+      style.maskImage = style.webkitMaskImage = '';
+      style.maskComposite = style.maskSize = style.maskPosition = style.maskRepeat = '';
+    }
+    return;
+  }
+  const css = maskCss(maskAt(mask, tInClip));
+  style.maskImage = css.image;
+  style.webkitMaskImage = css.image;
+  style.maskComposite = css.composite;
+  style.maskRepeat = 'no-repeat';
+  if (box && visible && (visible.width < box.width - 1e-6 || visible.height < box.height - 1e-6)) {
+    const sizeX = visible.width / box.width;
+    const sizeY = visible.height / box.height;
+    const posX = sizeX < 1 ? (visible.left - box.left) / (box.width - visible.width) : 0;
+    const posY = sizeY < 1 ? (visible.top - box.top) / (box.height - visible.height) : 0;
+    style.maskSize = `${pct(sizeX)} ${pct(sizeY)}`;
+    style.maskPosition = `${pct(posX)} ${pct(posY)}`;
+  } else {
+    style.maskSize = '100% 100%';
+    style.maskPosition = '0 0';
+  }
 }

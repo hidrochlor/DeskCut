@@ -139,6 +139,7 @@ export function describeTimeline(project: Project, version: Version): Record<str
           ...(clip.denoise ? { denoise: true } : {}),
           ...(clip.look && Object.keys(clip.look).length ? { look: clip.look } : {}),
           ...(t.crop ? { cropEdges: t.crop } : {}),
+          ...(clip.mask ? { mask: clip.mask } : {}),
           ...(clip.keys?.length
             ? {
                 keyframes: clip.keys.map((k) => ({
@@ -222,6 +223,20 @@ export function describeCapabilities(): Record<string, unknown> {
       examples: [
         'Ken Burns over a 6 s photo from 0:10: frames [{at:10, scale:1}, {at:16, scale:1.2, x:-0.05, ease:"linear"}]',
         'Title rises into place: frames [{at:3, y:0.15, opacity:0}, {at:3.6, y:0, opacity:1, ease:"out"}]',
+      ],
+    },
+    masks: {
+      edit: 'set_mask {clip, mask | null} in propose_edits (picture and text clips; not Short strips)',
+      edge: 'keeps the side "angle" points to. angle in CSS degrees: 0 up, 90 right, 180 down, 270 left. "at" 0..1 = where the line sits along that direction, corner to corner (0.5 = middle).',
+      rect: 'keeps a box: left, top, width, height as fractions of the picture',
+      feather: '0..0.5, softens the edge (0.02 default)',
+      invert: 'true keeps the other part',
+      frames:
+        'animate at / box / feather: [{time (timeline s), at?, left?, …, ease?}]. Before the first frame it holds; after the last it holds.',
+      examples: [
+        'Wipe in from the left over 1 s, clip starts at 4: {kind:"edge", angle:270, frames:[{time:4, at:1}, {time:5, at:0, ease:"out"}]}',
+        'Keep what is below a horizon 55% down, soft: {kind:"edge", angle:180, at:0.55, feather:0.06}',
+        'Title behind the horizon: copy the shot to a row above the text row (same start), mask the copy {kind:"edge", angle:180, at:0.55, feather:0.06}, then keyframe the title rising from y:0.2 to y:0 with opacity 0 → 1.',
       ],
     },
     look: {

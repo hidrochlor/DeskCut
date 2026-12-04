@@ -1,5 +1,6 @@
 import type { ExportQuality } from '@shared/ipc';
 import { hasKeys } from '@shared/motion/keyframes';
+import { maskGeq, type ClipMask } from '@shared/motion/mask';
 import { windowsOf } from '@shared/motion/motionWindows';
 import { resolutionFor } from '@shared/project/resolution';
 import { placement } from '@shared/timeline/geometry';
@@ -124,9 +125,20 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
           '-i',
           png,
         ]);
+        const textOut = clip.mask ? `v${input}p` : `v${input}`;
         filters.push(
-          `[${input}:v]fps=${fps},scale=${W}:${H},format=rgba,setpts=PTS-STARTPTS+${num(clip.startSec)}/TB[v${input}]`,
+          `[${input}:v]fps=${fps},scale=${W}:${H},format=rgba,setpts=PTS-STARTPTS+${num(clip.startSec)}/TB[${textOut}]`,
         );
+        if (clip.mask)
+          filters.push(
+            ...maskFilters(clip.mask, textOut, `v${input}`, {
+              w: W,
+              h: H,
+              hasAlpha: true,
+              start: clip.startSec,
+              length: clipDuration(clip),
+            }),
+          );
         // Text dragged on the frame: its offset from where the style puts it (0.5, 0.5 = not moved).
         const offset = clip.transform ?? { x: 0.5, y: 0.5 };
         const tx = Math.round((offset.x - 0.5) * W);
@@ -209,9 +221,23 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
         x = Math.round(strip.left * W);
         y = top;
       }
+      // A mask is drawn on the picture before it is placed (it moves along with it).
+      const mask = strip ? undefined : clip.mask;
+      const look = lookFilters(clip, Math.min(w, h));
+      const pictureOut = mask ? `v${input}p` : `v${input}`;
       filters.push(
-        `[${input}:v]fps=${fps},${pre}scale=${w}:${h},setsar=1${crop}${lookFilters(clip, Math.min(w, h))},setpts=PTS-STARTPTS+${num(start)}/TB[v${input}]`,
+        `[${input}:v]fps=${fps},${pre}scale=${w}:${h},setsar=1${crop}${look},setpts=PTS-STARTPTS+${num(start)}/TB[${pictureOut}]`,
       );
+      if (mask)
+        filters.push(
+          ...maskFilters(mask, pictureOut, `v${input}`, {
+            w,
+            h,
+            hasAlpha: look.includes('yuva420p'),
+            start,
+            length,
+          }),
+        );
       const windows = row.kind === 'video' && !strip ? windowsOf(version, row, clip) : [];
       const keys = strip ? undefined : clip.keys;
       if (windows.length > 0 || hasKeys(keys)) {
@@ -335,6 +361,43 @@ function evenUp(value: number): number {
 }
 
 /** Colour fix, then see-through and rounded corners (which need an alpha channel). */
+/** Short side of the small image a mask is worked out on, before it is scaled up to the picture. */
+const MASK_SHORT_SIDE = 270;
+
+/**
+ * Cuts a picture with its mask (shared/motion/mask.ts): the mask's alpha is computed with the
+ * same formula as the preview, on a small grey image (cheap on a laptop), scaled up to the
+ * picture and multiplied into the alpha it already has (rounded corners, see-through).
+ */
+function maskFilters(
+  mask: ClipMask,
+  from: string,
+  to: string,
+  picture: { w: number; h: number; hasAlpha: boolean; start: number; length: number },
+): string[] {
+  const { w, h } = picture;
+  const k = Math.min(1, MASK_SHORT_SIDE / Math.min(w, h));
+  const mw = Math.max(2, Math.round((w * k) / 2) * 2);
+  const mh = Math.max(2, Math.round((h * k) / 2) * 2);
+  const expr = maskGeq(mask, picture.start, picture.length, w / h);
+  const id = to;
+  const out: string[] = [
+    `[${from}]split[${id}ma][${id}mb]`,
+    `[${id}mb]scale=${mw}:${mh},format=gray,geq=lum='${expr}',scale=${w}:${h}:flags=bilinear[${id}mm]`,
+  ];
+  if (picture.hasAlpha) {
+    out.push(
+      `[${id}ma]split[${id}mc][${id}md]`,
+      `[${id}md]alphaextract[${id}mx]`,
+      `[${id}mx][${id}mm]blend=all_mode=multiply[${id}mq]`,
+      `[${id}mc][${id}mq]alphamerge,format=yuva420p[${to}]`,
+    );
+  } else {
+    out.push(`[${id}ma][${id}mm]alphamerge,format=yuva420p[${to}]`);
+  }
+  return out;
+}
+
 function lookFilters(clip: Clip, shortSidePx: number): string {
   const look = clip.look;
   const recipe = colorRecipe(look);

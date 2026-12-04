@@ -11,6 +11,7 @@ import {
   AddClip,
   SetClipCrop,
   SetClipKeys,
+  SetClipMask,
   SetClipLook,
   SetClipSound,
   SetClipTransform,
@@ -94,6 +95,15 @@ describe.skipIf(!ffmpegWorks)('export with real FFmpeg', () => {
         { t: 0, pose: { scale: 1 } },
         { t: 3, pose: { scale: 1.2, x: -0.05 }, ease: 'linear' },
       ]),
+      // P9 mask on a plain picture: wipes in from the left over the first second.
+      new SetClipMask(main.clipId, {
+        kind: 'edge',
+        angle: 270,
+        keys: [
+          { t: 0, at: 1 },
+          { t: 1, at: 0, ease: 'out' },
+        ],
+      }),
       new SetClipKeys(logo.clipId, [
         { t: 0, pose: { x: 0.1, opacity: 0 } },
         { t: 1, pose: { x: 0, opacity: 1, scale: 1.2 }, ease: 'outBack' },
@@ -173,6 +183,15 @@ describe.skipIf(!ffmpegWorks)('export with real FFmpeg', () => {
       music,
       new SetClipLook(pic.clipId, { radius: 0.1, opacity: 0.9, brightness: 1.1, contrast: 1.2, warmth: 0.3 }),
       new SetClipCrop(pic.clipId, { left: 0.1, top: 0.05 }),
+      // P9 mask on a picture that already has alpha (rounded, see-through): it multiplies.
+      new SetClipMask(pic.clipId, {
+        kind: 'rect',
+        left: 0.1,
+        top: 0.1,
+        width: 0.8,
+        height: 0.7,
+        feather: 0.05,
+      }),
       new SetClipSound(pic.clipId, { denoise: true }),
       new SetClipSound(music.clipId, { fadeInSec: 0.5, fadeOutSec: 1, duck: true }),
     ])

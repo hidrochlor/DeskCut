@@ -1,3 +1,4 @@
+import type { ClipMask, MaskKey } from '../motion/mask';
 /**
  * Edits an AI app suggests (P5). Each change is one checkbox in Review and holds one or more
  * edit operations. All times refer to the timeline as it was when the AI looked at it.
@@ -79,6 +80,15 @@ export type EditOp =
         opacity?: number;
         ease?: 'linear' | 'in' | 'out' | 'inOut' | 'outBack' | 'inBack';
       }>;
+    }
+  /**
+   * P9: a clip's mask (null removes it). `frames` animate it: `time` is timeline seconds (a mask
+   * has its own `at`: where its line sits).
+   */
+  | {
+      op: 'set_mask';
+      clip: string;
+      mask: (Omit<ClipMask, 'keys'> & { frames?: Array<Omit<MaskKey, 't'> & { time: number }> }) | null;
     }
   /** Auto captions: DeskCut turns the AI's `add_captions` into this, using the transcript. */
   | { op: 'set_captions'; from: string; phrases: Array<{ start: number; end: number; text: string }> };
