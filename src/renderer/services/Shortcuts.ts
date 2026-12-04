@@ -3,7 +3,7 @@ import type { AppContext } from '../state/AppContext';
 const FRAME_SEC = 1 / 30;
 
 export interface Shortcut {
-  /** Shown in tooltips and the bottom bar, e.g. "Ctrl+Z". */
+  /** Shown in tooltips, e.g. "Ctrl+Z". */
   keys: string;
   description: string;
   matches(event: KeyboardEvent): boolean;

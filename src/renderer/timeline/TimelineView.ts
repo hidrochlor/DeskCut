@@ -277,7 +277,7 @@ export class TimelineView extends Component {
         h('div', {
           class: 'dc-tl__removed',
           style: { left: `${r.from * zoom}px`, width: `${Math.max(2, (r.to - r.from) * zoom)}px` },
-          attrs: { title: `Would be removed: ${formatTime(r.from)}–${formatTime(r.to)}` },
+          attrs: { title: `Removed ${formatTime(r.from)}–${formatTime(r.to)}` },
         }),
       );
     }
@@ -360,22 +360,27 @@ export class TimelineView extends Component {
   }
 
   /**
-   * Transitions on a clip: a band over each stretch where one plays (the clip's half at a cut,
-   * all of it at an edge), named on hover. Click to jump there and open Transitions.
+   * Transitions on a clip: a shaded ramp over each stretch where one plays (the clip's half at
+   * a cut, all of it at an edge) with a badge at the cut, named on hover. Click to jump there
+   * and open Transitions.
    */
   private transitionBands(el: HTMLElement, clip: Clip, windows: readonly MotionWindow[], zoom: number): void {
     for (const w of windows) {
       const width = (w.endSec - w.startSec) * zoom;
       if (width < 2) continue;
       el.append(
-        h('span', {
-          class: cx('dc-tl__trn', `dc-tl__trn--${w.phase}`),
-          style: { left: `${(w.startSec - clip.startSec) * zoom}px`, width: `${width}px` },
-          dataset: { trnClip: clip.id, trnAt: String(w.phase === 'in' ? w.startSec : w.endSec) },
-          attrs: {
-            title: `${w.spec.name} · ${w.phase === 'in' ? 'arrives' : 'leaves'} over ${(w.endSec - w.startSec).toFixed(1)} s · click to edit`,
+        h(
+          'span',
+          {
+            class: cx('dc-tl__trn', `dc-tl__trn--${w.phase}`),
+            style: { left: `${(w.startSec - clip.startSec) * zoom}px`, width: `${width}px` },
+            dataset: { trnClip: clip.id, trnAt: String(w.phase === 'in' ? w.startSec : w.endSec) },
+            attrs: {
+              title: `${w.spec.name} ${w.phase} · ${(w.endSec - w.startSec).toFixed(1)} s`,
+            },
           },
-        }),
+          h('span', { class: 'dc-tl__trn-badge' }, icon('transition', 9)),
+        ),
       );
     }
   }

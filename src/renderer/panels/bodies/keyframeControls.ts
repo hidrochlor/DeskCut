@@ -16,7 +16,7 @@ const EASE_LABELS: Record<Ease, string> = {
 /**
  * Keyframes section of the Transitions panel (pictures and text): how many there are, how the
  * moves between them ease, and clearing them. Adding and shaping keys happens on the timeline
- * (K or the ◆+ tool) and by dragging on the frame.
+ * (K or the ◆+ tool), by dragging on the frame, and with Rotate / Blur (KeyPoseFields).
  */
 export function keyframeSection(ctx: AppContext, clip: Clip, locked: boolean): HTMLElement {
   const keys = clip.keys ?? [];

@@ -437,30 +437,47 @@
   color: var(--dc-color-yellow);
 }
 
-/* Transitions on a clip: a strip along the top over the stretch where one plays */
+/* Transitions on a clip: a shaded ramp over the stretch where one plays, a badge at the cut */
 .dc-tl__trn {
   position: absolute;
   top: 0;
-  height: 6px;
+  bottom: 0;
   z-index: 2;
   cursor: pointer;
 }
 
 .dc-tl__trn--in {
-  border-top-left-radius: var(--dc-radius-sm);
-  background: linear-gradient(90deg, var(--dc-color-accent), color-mix(in srgb, var(--dc-color-accent) 25%, transparent));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--dc-color-frame) 70%, transparent), transparent);
 }
 
 .dc-tl__trn--out {
-  border-top-right-radius: var(--dc-radius-sm);
-  background: linear-gradient(90deg, color-mix(in srgb, var(--dc-color-accent) 25%, transparent), var(--dc-color-accent));
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--dc-color-frame) 70%, transparent));
 }
 
-.dc-tl__trn:hover {
-  height: 9px;
+.dc-tl__trn-badge {
+  position: absolute;
+  top: 2px;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--dc-color-accent);
+  color: var(--dc-color-on-accent);
+  box-shadow: 0 0 0 1px var(--dc-color-frame);
+}
+
+.dc-tl__trn--in .dc-tl__trn-badge {
+  left: 8px;
+}
+
+.dc-tl__trn--out .dc-tl__trn-badge {
+  right: 8px;
+}
+
+.dc-tl__trn:hover .dc-tl__trn-badge {
   background: var(--dc-color-accent-text);
 }
-
 .dc-tl__trim {
   z-index: 3;
 }

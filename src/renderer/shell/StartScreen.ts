@@ -8,6 +8,7 @@ import { shallowEqual } from '../core/Store';
 import { relativeDay, shortFolder } from '../format';
 import type { AppContext } from '../state/AppContext';
 import './StartScreen.css';
+import { WorkflowStrip } from './WorkflowStrip';
 
 /** "What are you making?" choices. The type only sets what the AI looks for first; every tool stays available. */
 const KINDS: ReadonlyArray<{ type: ProjectType; label: string; hint: string }> = [
@@ -64,6 +65,8 @@ export class StartScreen extends Component {
   /** The Recent project being renamed or asked about deleting (its folder). */
   private renaming: string | null = null;
   private deleting: string | null = null;
+  /** How to get the best cut (advice, below the cards). */
+  private readonly flowSlot = h('div');
 
   constructor(private readonly ctx: AppContext) {
     super();
@@ -182,6 +185,7 @@ export class StartScreen extends Component {
           this.recentList,
         ),
       ),
+      this.flowSlot,
       // Same spot as the settings button in the editor's left bar.
       h(
         'button',
@@ -196,6 +200,7 @@ export class StartScreen extends Component {
   }
 
   protected override onMount(): void {
+    this.child(new WorkflowStrip(), this.flowSlot);
     this.drawKinds();
     this.own(
       this.ctx.store.select(

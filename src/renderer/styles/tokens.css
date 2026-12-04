@@ -8,7 +8,7 @@
   --dc-color-frame: #0f0f12; /* top bar + left bar (main/index.ts mirrors this) */
   --dc-color-sunken: #111114; /* timeline lanes, inputs */
   --dc-color-canvas: #131316; /* work area behind the frame */
-  --dc-color-chrome: #17171b; /* timeline + bottom bar */
+  --dc-color-chrome: #17171b; /* timeline */
   --dc-color-raised: #18181c; /* side sections inside panels */
   --dc-color-panel: #1b1b20; /* floating panels */
   --dc-color-panel-2: #222228; /* chips and secondary buttons */

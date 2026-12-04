@@ -154,7 +154,7 @@ export class RecipeList extends Component {
         p.kind === 'time'
           ? h(
               'span',
-              { class: 'dc-recipes__unit', attrs: { title: 'Defaults to the playhead' } },
+              { class: 'dc-recipes__unit', attrs: { title: 'Playhead by default' } },
               formatTime(Number(input.value) || 0),
             )
           : null,

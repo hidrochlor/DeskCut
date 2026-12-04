@@ -1,0 +1,113 @@
+/* "How to get the best cut" on the start screen. */
+.dc-flow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--dc-space-2);
+  padding: 0 var(--dc-space-6) var(--dc-space-4);
+}
+
+.dc-flow__label {
+  font-family: var(--dc-font-mono);
+  font-size: var(--dc-text-xs);
+  letter-spacing: 0.08em;
+  color: var(--dc-color-text-faint);
+}
+
+.dc-flow__stages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: center;
+  gap: var(--dc-space-2);
+  max-width: 940px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dc-flow__stage {
+  position: relative;
+  flex: 1 1 190px;
+  max-width: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--dc-color-border);
+  border-radius: 12px;
+  background: var(--dc-color-panel);
+}
+
+.dc-flow__icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.dc-flow__icon--accent {
+  color: var(--dc-color-accent-text);
+  background: color-mix(in srgb, var(--dc-color-accent) 18%, transparent);
+}
+
+.dc-flow__icon--green {
+  color: var(--dc-color-green);
+  background: color-mix(in srgb, var(--dc-color-green) 14%, transparent);
+}
+
+.dc-flow__icon--red {
+  color: var(--dc-color-red);
+  background: color-mix(in srgb, var(--dc-color-red) 14%, transparent);
+}
+
+.dc-flow__icon--yellow {
+  color: var(--dc-color-yellow);
+  background: color-mix(in srgb, var(--dc-color-yellow) 14%, transparent);
+}
+
+.dc-flow__step {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  font-family: var(--dc-font-mono);
+  font-size: var(--dc-text-xs);
+  color: var(--dc-color-text-faint);
+}
+
+.dc-flow__title {
+  margin: 2px 0 0;
+  font-size: var(--dc-text-md);
+  font-weight: 600;
+  color: var(--dc-color-text);
+}
+
+.dc-flow__text {
+  margin: 0;
+  font-size: var(--dc-text-xs);
+  line-height: 1.45;
+  color: var(--dc-color-text-muted);
+}
+
+.dc-flow__arrow {
+  align-self: center;
+  color: var(--dc-color-text-faint);
+}
+
+.dc-flow__note {
+  max-width: 760px;
+  margin: 0;
+  text-align: center;
+  font-size: var(--dc-text-sm);
+  line-height: 1.5;
+  color: var(--dc-color-text-faint);
+}
+
+/* Narrow windows: the stages wrap, so the arrows would point nowhere. */
+@media (max-width: 900px) {
+  .dc-flow__arrow {
+    display: none;
+  }
+}

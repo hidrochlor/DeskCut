@@ -63,7 +63,7 @@ export class LayersPanel extends Component {
     this.body.append(
       h(
         'div',
-        { class: 'dc-layers__label', attrs: { title: 'Picture: the top row shows over the ones below' } },
+        { class: 'dc-layers__label', attrs: { title: 'Top rows show over lower ones' } },
         'PICTURE · TOP ROW SHOWS OVER THE ONES BELOW',
       ),
       this.section(pictures, version, names),

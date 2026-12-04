@@ -53,7 +53,7 @@ export class TextPanel extends Component {
             'button',
             {
               class: cx('dc-textp__add-btn', i === 0 && 'dc-text__add'),
-              attrs: { type: 'button', title: `Add a ${KIND_LABEL[kind].toLowerCase()} at the playhead` },
+              attrs: { type: 'button', title: `Add ${KIND_LABEL[kind].toLowerCase()} at playhead` },
               on: { click: () => this.ctx.style.addTextAtPlayhead(kind, { edit: false }) },
             },
             label,
@@ -109,7 +109,7 @@ export class TextPanel extends Component {
               selected.has(clip.id) && 'dc-textp__item--on',
               row.hidden && 'dc-textp__item--hidden',
             ),
-            attrs: { tabindex: 0, title: `${KIND_LABEL[kind]} on ${row.name} · double-click to edit` },
+            attrs: { tabindex: 0, title: `${KIND_LABEL[kind]} · double-click to edit` },
             dataset: { clip: clip.id },
             on: {
               click: () => this.pick(clip),

@@ -123,7 +123,7 @@ ${item.path}`;
       {
         class: 'dc-media__row',
         dataset: { media: item.id, status: missing ? 'missing' : status.state },
-        attrs: { draggable: 'true', title: 'Drag onto the timeline, or double-click to add it at the end' },
+        attrs: { draggable: 'true', title: 'Drag to the timeline · double-click to add' },
         on: {
           dblclick: () => this.ctx.edit.addMedia(item.id),
           dragstart: (e) => {
@@ -144,7 +144,7 @@ ${item.path}`;
             'button',
             {
               class: 'dc-media__status dc-media__status--bad dc-media__find',
-              attrs: { type: 'button', title: `Not found at ${item.path}. Click to point to it.` },
+              attrs: { type: 'button', title: `Missing · click to locate` },
               on: { click: () => void this.ctx.session.locate(item.id) },
             },
             'Missing · find',

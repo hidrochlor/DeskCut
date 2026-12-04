@@ -157,9 +157,11 @@ Each phase ends with something you can open and use. Don't start the next phase 
 
 **Not yet:** noise clean-up is heard in the export only (the preview plays the original); shadows and borders; speed changes.
 
-**Still to do in P8:** image edit mode, speed and pitch, logo / intro / outro, start screen polish, an in-app chat with your own API key (any provider).
+**Start screen:** ✅ "How to get the best cut" under the cards: Script → Raw footage → First cut → Polish, one line of advice each (advice only; the timeline is where each step is reviewed).
 
-### P9 — Keyframes, masks & recipes
+**Still to do in P8:** image edit mode, speed and pitch, logo / intro / outro (see HTML overlays below), an in-app chat with your own API key (any provider).
+
+### P9 — Keyframes, masks & recipes ✅
 
 Goal: your AI can build effects like a reveal or "the mountain's name rises from behind the clouds" by combining a few blocks, and a combination you like is saved as a named recipe and used again, the same way its custom transitions are.
 
@@ -168,31 +170,40 @@ Goal: your AI can build effects like a reveal or "the mountain's name rises from
 | Block     | Shape (sketch)                                                                                                    | Notes                                                                                       |
 | --------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | Layers    | rows, top over bottom                                                                                             | have it                                                                                     |
-| Pose      | `x, y, scale, opacity` (+ `rotation, blur` once both renderers do them)                                           | have it (`shared/motion/MotionSpec.ts`), reused as-is                                       |
+| Pose      | `x, y, scale, opacity, rotation, blur` (`wipe` not yet)                                                           | `shared/motion/MotionSpec.ts`, reused as-is                                                 |
 | Keyframes | `clip.keys?: { t: number /* s into the clip */, pose: Partial<Pose>, ease: Ease }[]`                              | over the whole clip, not just in/out; pictures and text; validated and clamped like motions |
 | Mask      | `clip.mask?: { kind: 'rect' \| 'edge', box or angle + offset, feather: number, invert?: boolean }`, keyframe-able | `edge` = everything on one side of a line (the horizon trick); grows out of `wipe`          |
 | Duplicate | edit: copy a clip onto a new row above, same timing                                                               | so the AI can put text between a shot and its own masked copy                               |
 
 **Recipes:**
 
-- A recipe is a named, saved combination: `{ id, name, description, params: [{ name, kind: 'text' | 'time' | 'number' }], edits: EditOp[] }` with placeholders for the params (e.g. the title text, the horizon height).
+- A recipe is a named, saved combination: `{ id, name, description, params: [{ name, kind: 'text' | 'time' | 'number' | 'clip', default? }], steps: EditOp[] }` with placeholders for the params (e.g. the title text, the horizon height).
 - Saved like custom motions: per project, with a "keep for all projects" option (stored next to the brand kit).
 - `deskcut://recipes` lists built-in and saved recipes with a worked JSON example each. Built-ins to start: **Reveal**, **Title from behind the horizon**, **Ken Burns**, **Lower third slide-in**.
-- AI: `save_recipe` (after a combination the user liked; asks in Review) and `apply_recipe` (fills the params, arrives as one proposal like any other edit). The `unsupported` answer lists which block was missing.
-- Humans: a Recipes list in the Text / Transitions area (apply at playhead, rename, delete). No recipe editor; the AI writes them.
+- AI: `save_recipe` (after a combination the user liked; saved straight away with a message, since it doesn't change the timeline, and easy to remove) and `apply_recipe` (fills the params, arrives as one proposal like any other edit). The `unsupported` answer lists which block was missing.
+- Humans: a Recipes list in the Transitions panel (fill in the blanks, apply as one undo step, rename, keep for all projects, remove). No recipe editor; the AI writes them.
 
 **Steps:**
 
 1. ✅ Keyframes: `clip.keys`, evaluator shared with motions, preview posing, FFmpeg export (time-based `overlay`/`scale` expressions, piecewise per ease). Diamonds on the selected clip in the timeline; "add keyframe here" takes the current pose (dragging in the frame already sets it); one ease dropdown. No curve editor.
 2. ✅ Masks: `rect` and `edge`, feathered, keyframe-able. Preview with a CSS mask; export with `geq`/`alphamerge` (check speed on the i5-7200U; if slow, pre-render the mask as a small video).
 3. ✅ Duplicate-to-row edit, then recipes: format, validator, storage, `deskcut://recipes`, `save_recipe` / `apply_recipe`, the four built-ins as worked examples.
-4. ✅ Rotation and blur: keyframe channels drawn the same by the preview (CSS rotate/blur) and the export (`rotate`, `gblur` + `sendcmd`); text turns about itself. Rotate/Blur fields in Transitions → Keyframes; transitions shown as strips on timeline clips.
+4. ✅ Rotation and blur: keyframe channels drawn the same by the preview (CSS rotate/blur) and the export (`rotate`, `gblur` + `sendcmd`); text turns about itself. Rotate/Blur fields in Transitions → Keyframes; each transition shows on its clip as a shaded ramp with a badge.
 
-Every addition comes with a preview recipe and an FFmpeg recipe in `capabilities.ts`, passes the Validator and arrives through Review (CLAUDE.md rules). Schema bump with a migration for `keys` / `mask` (optional fields, so old files open unchanged).
+Every addition comes with a preview recipe and an FFmpeg recipe in `capabilities.ts`, passes the Validator and arrives through Review (CLAUDE.md rules). No schema bump: `keys`, `mask` and `recipes` are optional fields, so old files open unchanged.
 
 **Not doing in P9:** curve/graph editor, AI cut-outs (segmenting a person or sky), 3D, particles, trackers. Revisit only if `requestedFeatures` keeps asking.
 
 **Done when:** in your AI app you say "make the mountain's name rise from behind the clouds at 0:12"; the proposal shows the masked copy, the text and its keyframes; after applying, the preview and the export match; you say "save that as a recipe" and next time "use the horizon title for 'Lake Nakuru' at 1:05" works in one step.
+
+## Later (candidates, not scheduled)
+
+Ideas worth keeping, checked against the principle "building blocks, not features". None starts before the current phase is done.
+
+- **HTML overlay clips (candidate P10).** For custom graphics only (logo stings, intros, outros, designed titles): your AI writes a small HTML/CSS animation, kept as a clip like any other (trim, move, keyframes, mask, Review). The preview shows it in a sandboxed frame (no scripts, no network); the export steps the animation frame by frame in Electron's Chromium and hands the frames to FFmpeg, like text pictures today. Edits stay in DeskCut's own edit language. Costs to plan: sandboxing, stepping CSS animations exactly, speed on the i5-7200U.
+- **Optional cloud transcription (your own key).** whisper.cpp stays the default (local, free, offline). A cloud service could be offered for more accuracy and speaker labels, off by default and clearly marked as uploading sound.
+
+**Not taking:** videos-as-code as the main way of editing, cloud rendering, template marketplaces, anything that hides the timeline.
 
 ## Gaps to plan for
 
@@ -202,7 +213,7 @@ Every addition comes with a preview recipe and an FFmpeg recipe in `capabilities
 
 - **The model can't hear audio over MCP.** Solved in P6b with a local transcript (whisper.cpp, MIT licence). On the i5-7200U, "Fast" (base) is the default; expect roughly 1–2 minutes per 10 minutes of speech.
 - **Laptop power.** Two video rows at once is heavy; proxies are required, not optional. Preview at proxy quality, export from originals.
-- **Preview vs export mismatch.** Two renderers can drift. Keep transitions/effects defined once (shared recipes) and add a "render this 5 s exactly" check.
+- **Preview vs export mismatch.** Two renderers can drift. Keep transitions/effects defined once (one pose function, `poseOf`; masks in `shared/motion/mask.ts`) and add a "render this 5 s exactly" check.
 - **Long videos and frames.** Never send all frames to the model. Send sound levels and scene changes first; the model asks for frames around interesting spots.
 
 ## Decisions
@@ -210,3 +221,5 @@ Every addition comes with a preview recipe and an FFmpeg recipe in `capabilities
 1. **TypeScript** (strict). The same types describe the edit list, the validator and the MCP tools.
 2. **UI: class-based components + one shared state store + design tokens.** No UI framework. See `docs/CONVENTIONS.md`.
 3. **Repo:** `hidrochlor/DeskCut`, one commit per step.
+4. **Speech-to-text is local** (whisper.cpp): sound never leaves the computer, it's free and works offline. A cloud service may only ever be an opt-in extra (see Later).
+5. **Building blocks, not features.** New effects are combinations of layers, poses, keyframes, masks and copies, saved as recipes, before anything new is built.

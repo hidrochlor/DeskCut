@@ -20,7 +20,7 @@ import type { AppState } from './AppState';
 
 /**
  * Everyday edits that need a little thinking before they become a command
- * (which row, which clips). Shared by shortcuts, the bottom bar and the panels.
+ * (which row, which clips). Shared by shortcuts, the timeline tools and the panels.
  */
 export class EditOps {
   constructor(

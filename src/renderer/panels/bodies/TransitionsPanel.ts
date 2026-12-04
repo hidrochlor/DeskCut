@@ -20,7 +20,8 @@ type Side = 'start' | 'end';
 /**
  * Transitions: how the selected clip arrives (start) or leaves (end). A transition sits on a
  * cut: it moves the clip before it out and the clip after it in, sharing one length.
- * Below them, the clip's keyframes (pictures and text): motion lives in one place.
+ * Below them, the clip's keyframes with Rotate / Blur at the playhead (pictures and text), then
+ * Recipes. Motion lives in one place; the timeline shows each transition as a shaded ramp.
  */
 export class TransitionsPanel extends Component {
   private body!: HTMLElement;

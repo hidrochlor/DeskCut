@@ -13,6 +13,7 @@ import '@fontsource/space-grotesk/700.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import { startShortcuts } from './services/Shortcuts';
+import { Tooltips } from './services/Tooltips';
 import { Shell } from './shell/Shell';
 import { createAppContext } from './state/AppContext';
 
@@ -29,6 +30,7 @@ ctx.ai.start();
 ctx.text.follow(ctx.store, ctx.style);
 ctx.speech.start();
 startShortcuts(ctx);
+new Tooltips().start();
 new Shell(ctx).mount(root);
 void ctx.session.showStartScreen();
 

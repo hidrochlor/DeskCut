@@ -607,7 +607,7 @@ export class ClipPanel extends Component {
                   attrs: {
                     type: 'button',
                     disabled: locked,
-                    title: 'The picture appears from the kept side over the first second, up to the line',
+                    title: 'Reveals from the kept side',
                   },
                   on: {
                     click: () => {

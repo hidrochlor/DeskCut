@@ -92,7 +92,7 @@ export class KeyPoseFields extends Component {
       const entry = this.inputs.get(f.channel);
       if (!entry) continue;
       entry.input.disabled = this.locked || !inside;
-      entry.input.title = inside ? 'Sets a keyframe at the playhead' : 'Move the playhead onto the clip';
+      entry.input.title = inside ? 'Keys at the playhead' : 'Playhead is off the clip';
       if (document.activeElement !== entry.input)
         entry.input.value = String(Math.round(pose[f.channel] * f.per));
       entry.value.textContent = f.show(pose[f.channel]);

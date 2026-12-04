@@ -63,6 +63,7 @@ const PATHS = {
   alignBottom:
     '<path d="M3 20h18"/><rect x="6" y="4" width="4" height="12" rx="1"/><rect x="14" y="9" width="4" height="7" rx="1"/>',
   fit: '<path d="M4 12h16M4 12l3-3M4 12l3 3M20 12l-3-3M20 12l-3 3"/>',
+  transition: '<path d="M4 5v14l8-7zM20 5v14l-8-7z"/>',
   keyframe: '<path d="m12 4 8 8-8 8-8-8z"/><path d="M12 9v6M9 12h6"/>',
   music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
   dockLeft:

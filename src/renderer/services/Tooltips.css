@@ -1,0 +1,21 @@
+/* The app's one tooltip (see Tooltips.ts). */
+.dc-tip {
+  position: fixed;
+  z-index: 1000;
+  max-width: 240px;
+  padding: 4px 8px;
+  border: 1px solid var(--dc-color-border);
+  border-radius: var(--dc-radius-sm);
+  background: var(--dc-color-panel-2);
+  box-shadow: var(--dc-shadow-panel);
+  color: var(--dc-color-text);
+  font-family: var(--dc-font-body);
+  font-size: var(--dc-text-xs);
+  line-height: 1.4;
+  pointer-events: none;
+  white-space: normal;
+}
+
+.dc-tip[hidden] {
+  display: none;
+}

@@ -15,7 +15,7 @@ import { ANIMATED_CHANNELS, EASES, LIMITS, REST, type Channel, type Ease, type P
 export interface ClipKey {
   /** Seconds from the start of the clip. */
   t: number;
-  /** Only the channels this key sets (x, y, scale, opacity; see ANIMATED_CHANNELS). */
+  /** Only the channels this key sets (x, y, scale, opacity, rotation, blur; see ANIMATED_CHANNELS). */
   pose: Partial<Pose>;
   /** How the move into this key eases. Default "inOut". */
   ease?: Ease;

@@ -28,6 +28,7 @@ How a call travels: AI app → `deskcut-mcp` (stdin/stdout, MCP JSON-RPC) → HT
 | `deskcut://brand-kit`    | global kit: colours, fonts, text styles, editing rules                                   |
 | `deskcut://style`        | this video's style = brand kit + overrides, with which items differ                      |
 | `deskcut://capabilities` | every transition, layout, text style and effect the editor supports, with allowed values |
+| `deskcut://recipes`      | every recipe (project, all projects, built in) with its params and steps (P9)            |
 | `deskcut://transcript`   | not a resource: use the `get_transcript` tool (P6b)                                      |
 
 ## Tools
@@ -51,7 +52,7 @@ Each change is one checkbox: `{ "title": "Remove 4 slow stretches", "requested"?
 `{ "op": "set_clip", "clip": "clip_…", "layout": "corner" }`, `split`, `trim_clip`, `move_clip`, `delete_clip`, `add_clip`, `add_row`, `set_row`, `set_shape`,
 `{ "op": "add_text", "text": "Ep. 12", "start": 0, "length"?: 3, "kind"?: "title" | "caption" | "callout", "row"?: "…" }` (makes a text row if there is none), `{ "op": "set_text", "clip": "…", "text"?: "…", "kind"?: "…" }`,
 `{ "op": "add_captions", "row"?: "Sound 1" }` (P6b: DeskCut replaces it with the exact lines from the transcript, `set_captions`, so Review shows what will be added).
-Transitions, speed and effects come back as "not supported yet" (logged in `requestedFeatures`).
+Speed changes and effects not in this list come back as "not supported yet" (logged in `requestedFeatures`).
 
 Style (P6, built):
 
@@ -71,6 +72,12 @@ Transitions, sound and look (P8):
 - edits: `add_transition {row, at, type | motion, duration?}`, `set_sound {clip, volume?, fadeIn?, fadeOut?, duck?, denoise?}`, `set_look {clip, look?, crop?}` (picture rows only; no crop on Short strips, use `set_focus` there)
 - get_timeline shows each clip's fades, ducking, noise clean-up, look and trimmed edges; `deskcut://capabilities` lists the ranges
 
+Keyframes, masks and recipes (P9):
+
+- edits: `set_keyframes {clip, frames [{at, x?, y?, scale?, opacity?, rotation?, blur?, ease?}]}` (picture and text clips; `at` is timeline seconds; rotation in degrees clockwise, blur 0..0.1 of the frame height), `set_mask {clip, mask | null, frames?}` (edge or box, feathered, animatable), `duplicate_clip {clip, above?, id?}` (a copy on a new row above, so text can sit between a shot and its masked copy). `add_clip` / `add_text` / `duplicate_clip` take an `id` so later ops in the same change can use the new clip.
+- `apply_recipe(recipe, args)` → fills a recipe's blanks and proposes it as one change in Review.
+- `save_recipe(recipe, scope: project | all)` → saves a combination the user liked (only when asked). The app saves it straight away and says so; the user can rename or remove it in Transitions → Recipes.
+
 Export:
 
 - `export(version, preset)` — asks for confirmation in the app first
@@ -81,7 +88,7 @@ Example: "use fade in left at 8:12" when there is no transition called that.
 
 1. **The model sees the menu.** `deskcut://capabilities` and the tool's allowed values list every transition. The model knows "fade in left" isn't one.
 2. **Closest match.** The model picks the nearest option (soft wipe from the left) and sends it with `"requested": "fade in left"`. Review shows **"≈ closest match · not built in"** on that edit.
-3. **Build it (P8).** The model writes a custom transition recipe (FFmpeg `xfade` custom formula + CSS preview). The app renders a 1-second test; Review shows the "Your AI built a transition" card with Preview / Use instead / Save to brand kit.
+3. **Build it (P8/P9).** The model writes a motion (`check_motion` tries it) for a transition, or combines keyframes, masks and copies, which it can save as a recipe. Both renderers draw the same numbers, so the preview matches the export.
 4. **Honest no.** If nothing is close (e.g. 3D page curl), the tool returns `unsupported` with the supported list. The model says so and suggests alternatives. The request is saved to `requestedFeatures` (your roadmap).
 
 ## Validator rules (shared code, runs in the app)

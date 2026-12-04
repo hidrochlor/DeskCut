@@ -71,7 +71,7 @@ export function linkTag(own: boolean, what: string, onReset: () => void): HTMLEl
   );
 }
 
-/** A row of pill buttons, one pressed. */
+/** A segmented control: a row of buttons, one pressed. */
 export function chips<T extends string>(
   label: string,
   options: ReadonlyArray<[T, string]>,

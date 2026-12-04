@@ -47,6 +47,8 @@ deskcut/
       speech/transcript.ts   whisper JSON → words, words → caption lines, lines on the timeline per clip
       style/                 brandKit (kit, this video's changes, cleaning untrusted kits), textImage (names a drawn text picture)
       ai/edits.ts            the AI's edit language → commands, and the shared checker
+      motion/                MotionSpec (poses, channels, eases), builtins, motionWindows (where transitions play), keyframes (clip keys), mask (edge / box masks)
+      recipes/               recipe format with {{blanks}} (recipe.ts) and the built-ins (builtins.ts)
       Validator.ts           checks every edit, user or AI
     main/
       index.ts               starts services, window, IPC
@@ -61,7 +63,7 @@ deskcut/
       ipc/registerIpc.ts     every request the UI can make, inputs checked
       export/                ExportService (runs FFmpeg, progress, cancel, Quick Sync check), exportPlan (edit list → FFmpeg command)
       bridge/                BridgeServer (127.0.0.1 + key), AiTools (MCP tools on the open project), AiLink (status, activity), aiApps (AI app setup), audioLevels, sceneChanges, frames
-      text/TextCache.ts      drawn text pictures (PNG) from the UI, for export and the AI's frames
+      text/TextCache.ts      drawn text pictures (PNG) from the UI, plus where the text sits (<key>.box.json), for export and the AI's frames
       speech/                SpeechEngine (one-time download of whisper.cpp + model, fingerprints checked), SpeechService (sound → words, cached per file)
       ProposalService.ts     (P5)
     preload/
@@ -71,7 +73,7 @@ deskcut/
       core/                  Component base class, Store, h() DOM helper, icons
       state/                 AppState shape, initial state, named actions
       styles/                tokens.css (design tokens), base.css
-      shell/                 Shell, TopBar, Rail, Canvas, BottomBar, Toast
+      shell/                 Shell, TopBar, Rail, Canvas, Workspace (docks, Sash), StartScreen, WorkflowStrip (start-screen advice), Toast
       panels/                FloatingPanel, PanelManager, panel registry, one file per panel body
       preview/PreviewEngine.ts   plays the timeline in the frame; follows the playhead
       timeline/              TimelineView (ruler, rows, clips, drag/trim/drop), waveforms
@@ -79,6 +81,7 @@ deskcut/
       state/EditOps.ts       everyday edits that pick rows/clips before running a Command
       state/VersionOps.ts    new Short / copy / rename / delete, shape buttons, follow the action, bring in changes
       state/StyleOps.ts      brand kit + this video's style: set, reset, save to kit, kit drafts, add text
+      state/RecipeOps.ts     recipes: list (project, all projects, built in), apply as one undo step, save, rename, remove
       text/drawText.ts       draws a title / caption / callout on a transparent canvas
       services/TextImages.ts draws text once per look, keeps it for the preview, hands it to main
       services/SpeechBridge.ts Auto captions: download, write down each file of a row, SetCaptions
@@ -96,6 +99,7 @@ Project
   style?: { ...only what this video changed from the brand kit }   // v6
   proposals: [Proposal]             // waiting in Review
   requestedFeatures: [{ text, at }] // things the AI was asked for but can't do
+  recipes?: [Recipe]                // P9: saved with this project (all-project ones live in settings.json)
 
 Version
   id, name, aspect ("16:9" | "9:16" | "1:1")
@@ -117,6 +121,12 @@ Clip
   volume, fadeInSec?, fadeOutSec?, duck?, denoise?                       // P8a
   speed                             // later
   text, textKind ("title" | "caption" | "callout")   // text only; *stars* highlight words
+  keys?: [{ t, pose: { x?, y?, scale?, opacity?, rotation?, blur? }, ease? }]   // P9, t = seconds into the clip
+  mask?: { kind: "edge" | "rect", angle / box, at, feather, invert?, keys? }   // P9
+
+Recipe (P9)
+  id, name, description, params: [{ name, kind: "text" | "time" | "number" | "clip", default? }]
+  steps: [edit ops with {{blanks}}], source? ("builtin" | "user" | "ai")
 
 Transition
   id, rowId, at (s), type, direction, duration, motion?   // motion = { name, in?, out? } (P8)
@@ -133,7 +143,7 @@ The project folder: `project.json`, `proxies/`, `waveforms/`, `frames/` (cache).
 
 Every change is a `Command` with `label` and `apply(version, context) → version`. `apply` is pure: it returns a new version and never changes the old one. If the edit can't happen it throws a `CommandError` with a sentence for the user ("Video 1 is locked. Unlock it first.").
 
-`AddClip`, `MoveClip`, `TrimClip`, `SplitClips`, `DeleteClips`, `SetClipTransform`, `SetClipVolume`, `AddRow`, `RemoveRow`, `RenameRow`, `SetRowFlag`, `MoveRow`, `SetAspect`, and `CommandBundle` (several commands as one step; all apply or none).
+`AddClip`, `AddText`, `MoveClip`, `TrimClip`, `SplitClips`, `DeleteClips`, `DuplicateClip`, `SetClipTransform`, `SetClipVolume`, `SetClipKeys`, `SetClipMask`, `AddRow`, `RemoveRow`, `RenameRow`, `SetRowFlag`, `MoveRow`, `SetAspect`, and `CommandBundle` (several commands as one step; all apply or none).
 
 Undo stores the versions before and after each step (`shared/commands/history.ts`). Unchanged rows and clips are shared between snapshots, so this costs little memory, and undo can never get out of step the way hand-written `revert` code can. Media is not part of undo.
 
@@ -165,7 +175,8 @@ Text is drawn in the UI, where the fonts are loaded, never by FFmpeg. `TextImage
 
 Both read the same Version. Anything that changes how a clip looks or sounds is defined once as numbers in `shared/`, and both renderers read those numbers:
 
-- Transitions: motion specs (`shared/motion/`) → `poseBox` in the preview, `motionFilters` in the export.
+- Transitions and keyframes: motion specs and clip keys (`shared/motion/`) → one pose per moment (`poseOf` in `frameAt`) → CSS position, size, opacity, `rotate()` and `blur()` in the preview; `motionFilters` in the export (overlay/scale expressions, `blend` for opacity, `rotate`, `gblur` driven by `sendcmd`). Pictures turn about the part that shows; text turns about the text.
+- Masks: `maskAt` → a CSS mask gradient in the preview, a `geq` alpha image + `alphamerge` in the export.
 - Colour fix: `colorRecipe` (3×3 matrix + contrast) → SVG `feColorMatrix` / `feComponentTransfer` in the preview, `colorchannelmixer` / `lutrgb` in the export.
 - Rounded corners: CSS `clip-path: inset(... round)` in the preview, a `geq` alpha mask in the export.
 - Fades and ducking: `fadeGain` and `duckEnvelope` (`shared/sound/sound.ts`) → element volume in the preview, `afade` and a `volume` expression in the export.
