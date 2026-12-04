@@ -436,3 +436,31 @@
 .dc-tl__tool--on {
   color: var(--dc-color-yellow);
 }
+
+/* Transitions on a clip: a strip along the top over the stretch where one plays */
+.dc-tl__trn {
+  position: absolute;
+  top: 0;
+  height: 6px;
+  z-index: 2;
+  cursor: pointer;
+}
+
+.dc-tl__trn--in {
+  border-top-left-radius: var(--dc-radius-sm);
+  background: linear-gradient(90deg, var(--dc-color-accent), color-mix(in srgb, var(--dc-color-accent) 25%, transparent));
+}
+
+.dc-tl__trn--out {
+  border-top-right-radius: var(--dc-radius-sm);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--dc-color-accent) 25%, transparent), var(--dc-color-accent));
+}
+
+.dc-tl__trn:hover {
+  height: 9px;
+  background: var(--dc-color-accent-text);
+}
+
+.dc-tl__trim {
+  z-index: 3;
+}

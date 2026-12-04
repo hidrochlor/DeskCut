@@ -51,7 +51,7 @@ export const CHANNELS = Object.keys(REST) as Channel[];
  * Channels both the preview and the export can do today. The others are part of the format but
  * are refused when reading a spec, so the two renderers never disagree.
  */
-export const ANIMATED_CHANNELS: readonly Channel[] = ['x', 'y', 'scale', 'opacity'];
+export const ANIMATED_CHANNELS: readonly Channel[] = ['x', 'y', 'scale', 'opacity', 'rotation', 'blur'];
 
 export const EASES = ['linear', 'in', 'out', 'inOut', 'outBack', 'inBack'] as const;
 export type Ease = (typeof EASES)[number];

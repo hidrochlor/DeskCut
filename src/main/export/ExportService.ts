@@ -14,6 +14,7 @@ import {
   runProcess,
 } from '../ffmpeg/runProcess';
 import { safeFolderName } from '../projects/projectFiles';
+import { TextCache } from '../text/TextCache';
 import { buildExportPlan, ExportError, type VideoEncoder } from './exportPlan';
 
 export interface ExportServiceDeps {
@@ -151,6 +152,10 @@ export class ExportService {
       output: temp,
       exists: existsSync,
       textImage: (clip) => this.deps.textImage?.(clip, project, request.aspect) ?? null,
+      textBox: (clip) => {
+        const png = this.deps.textImage?.(clip, project, request.aspect);
+        return png ? TextCache.boxNextTo(png) : null;
+      },
       duck: this.duckFor(project, request.versionId),
     });
     const now = this.deps.now ?? Date.now;

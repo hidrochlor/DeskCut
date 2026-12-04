@@ -50,9 +50,9 @@ describe('parseMotionSpec', () => {
     expect(issues.length).toBe(5);
   });
   it('refuses channels the renderers cannot both do yet', () => {
-    const { spec, issues } = parseMotionSpec({ name: 'b', in: { from: { blur: 0.05, x: 1 }, to: {} } });
+    const { spec, issues } = parseMotionSpec({ name: 'b', in: { from: { wipe: 0.5, x: 1 }, to: {} } });
     expect(spec?.in?.from).toEqual({ x: 1 });
-    expect(issues[0]).toMatch(/blur is not available yet/);
+    expect(issues[0]).toMatch(/wipe is not available yet/);
   });
   it('rejects junk without throwing', () => {
     for (const junk of [null, 5, 'x', [], {}, { name: 'a' }, { name: 'a', in: { from: {}, to: {} } }])

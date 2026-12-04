@@ -278,11 +278,20 @@ export class PreviewEngine extends Component {
     const { pose } = layer;
     const mx = dx + pose.x;
     const my = dy + pose.y;
-    const moves = mx !== 0 || my !== 0 || pose.scale !== 1;
-    el.style.transform = moves ? `translate(${pct(mx)}, ${pct(my)}) scale(${pose.scale})` : '';
-    el.style.opacity = pose.opacity === 1 ? '' : String(pose.opacity);
-    applyMask(el, layer.clip.mask, state.editor.playheadSec - layer.clip.startSec, null, null);
     const drawn = this.ctx.text.box(layer.clip, this.ctx.style.style(state), state.project, aspect);
+    const moves = mx !== 0 || my !== 0 || pose.scale !== 1 || pose.rotation !== 0;
+    // Text turns about the text itself (the export does the same with the saved box).
+    const d = drawn
+      ? { x: drawn.left + drawn.width / 2 - 0.5, y: drawn.top + drawn.height / 2 - 0.5 }
+      : { x: 0, y: 0 };
+    const turn =
+      pose.rotation !== 0
+        ? ` translate(${pct(d.x)}, ${pct(d.y)}) rotate(${pose.rotation}deg) translate(${pct(-d.x)}, ${pct(-d.y)})`
+        : '';
+    el.style.transform = moves ? `translate(${pct(mx)}, ${pct(my)}) scale(${pose.scale})${turn}` : '';
+    el.style.opacity = pose.opacity === 1 ? '' : String(pose.opacity);
+    el.style.filter = pose.blur > 0 ? `blur(${pose.blur * this.el.clientHeight}px)` : '';
+    applyMask(el, layer.clip.mask, state.editor.playheadSec - layer.clip.startSec, null, null);
     if (!drawn) return false;
     const box = {
       left: 0.5 + (drawn.left - 0.5) * pose.scale,
@@ -306,6 +315,7 @@ export class PreviewEngine extends Component {
       width: pct(box.width),
       height: pct(box.height),
       zIndex: String(layer.depth + 1),
+      transform: pose.rotation !== 0 ? `rotate(${pose.rotation}deg)` : '',
     });
     hit.classList.toggle('dc-preview__text-hit--on', state.editor.selectedClipIds.includes(layer.clip.id));
     return true;
@@ -347,7 +357,22 @@ export class PreviewEngine extends Component {
     const radius = placed.cut === 'strip' ? 0 : (look?.radius ?? 0);
     el.style.clipPath =
       visible || radius > 0 ? insetOf(box, visible ?? box, radius, aspectValue(aspect)) : '';
-    el.style.filter = this.colorFilter(layer.clip);
+    const blur = placed.cut === 'strip' ? 0 : layer.pose.blur;
+    el.style.filter = [this.colorFilter(layer.clip), blur > 0 ? `blur(${blur * this.el.clientHeight}px)` : '']
+      .filter(Boolean)
+      .join(' ');
+    // Turned about the centre of the part that shows, as the export turns the cropped picture.
+    const rotation = placed.cut === 'strip' ? 0 : layer.pose.rotation;
+    if (rotation !== 0) {
+      const shown = visible ?? box;
+      const ox = box.width > 0 ? ((shown.left + shown.width / 2 - box.left) / box.width) * 100 : 50;
+      const oy = box.height > 0 ? ((shown.top + shown.height / 2 - box.top) / box.height) * 100 : 50;
+      el.style.transformOrigin = `${ox}% ${oy}%`;
+      el.style.transform = `rotate(${rotation}deg)`;
+    } else {
+      el.style.transform = '';
+      el.style.transformOrigin = '';
+    }
     applyMask(
       el,
       placed.cut === 'strip' ? undefined : layer.clip.mask,

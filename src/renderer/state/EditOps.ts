@@ -1,6 +1,6 @@
 import { AddClip, DeleteClips, SetClipKeys, SplitClips } from '@shared/commands/clipCommands';
 import { fullPose, keyAt, keyPoseAt, withKey, type ClipKey } from '@shared/motion/keyframes';
-import type { Ease } from '@shared/motion/MotionSpec';
+import { LIMITS, type Channel, type Ease } from '@shared/motion/MotionSpec';
 import type { Clip } from '@shared/types/project';
 import { CommandBundle, type Command } from '@shared/commands/Command';
 import { AddRow } from '@shared/commands/rowCommands';
@@ -141,6 +141,26 @@ export class EditOps {
     if (!found?.clip.keys?.length) return false;
     const keys = found.clip.keys.map((k) => ({ ...k, ease }));
     return this.actions.execute(new SetClipKeys(clipId, keys, 'Change keyframe easing'));
+  }
+
+  /**
+   * Sets one channel (rotation, blur…) at the playhead: into the key there, or a new key with
+   * just that channel. `mergeKey` makes a drag one undo step.
+   */
+  setKeyChannel(channel: Channel, value: number, mergeKey?: string): boolean {
+    const target = this.keyframeTarget();
+    if (!target) return false;
+    const [lo, hi] = LIMITS[channel];
+    const v = Math.round(Math.min(Math.max(value, lo), hi) * 10000) / 10000;
+    const keys = withKey(target.clip.keys, target.t, { [channel]: v });
+    return this.actions.execute(
+      new SetClipKeys(
+        target.clip.id,
+        keys,
+        channel === 'rotation' ? 'Rotate' : channel === 'blur' ? 'Blur' : 'Keyframe',
+      ),
+      mergeKey ? { mergeKey } : {},
+    );
   }
 
   clearKeyframes(clipId: string): boolean {

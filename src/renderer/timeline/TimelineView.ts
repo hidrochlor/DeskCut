@@ -18,6 +18,7 @@ import { shallowEqual } from '../core/Store';
 import type { AppContext } from '../state/AppContext';
 import { isPanelShown, type AppState } from '../state/AppState';
 import { removedRanges } from '@shared/ai/edits';
+import { windowsOf, type MotionWindow } from '@shared/motion/motionWindows';
 import { REVIEW_PANEL_ID } from '../state/actions';
 import { MEDIA_DRAG_TYPE } from './dragTypes';
 import { TimelineTools } from './TimelineTools';
@@ -197,6 +198,7 @@ export class TimelineView extends Component {
       for (const clip of row.clips) {
         const item = clip.mediaId ? media.get(clip.mediaId) : undefined;
         const el = this.clipEl(clip, row, item, zoom, selectedClipIds.includes(clip.id));
+        if (row.kind === 'video') this.transitionBands(el, clip, windowsOf(version, row, clip), zoom);
         if (clip.mediaId && state.session.missing.includes(clip.mediaId)) {
           el.classList.add('dc-tl__clip--missing');
           el.title = `File missing: ${item?.path ?? ''}`;
@@ -357,6 +359,27 @@ export class TimelineView extends Component {
     return el;
   }
 
+  /**
+   * Transitions on a clip: a band over each stretch where one plays (the clip's half at a cut,
+   * all of it at an edge), named on hover. Click to jump there and open Transitions.
+   */
+  private transitionBands(el: HTMLElement, clip: Clip, windows: readonly MotionWindow[], zoom: number): void {
+    for (const w of windows) {
+      const width = (w.endSec - w.startSec) * zoom;
+      if (width < 2) continue;
+      el.append(
+        h('span', {
+          class: cx('dc-tl__trn', `dc-tl__trn--${w.phase}`),
+          style: { left: `${(w.startSec - clip.startSec) * zoom}px`, width: `${width}px` },
+          dataset: { trnClip: clip.id, trnAt: String(w.phase === 'in' ? w.startSec : w.endSec) },
+          attrs: {
+            title: `${w.spec.name} · ${w.phase === 'in' ? 'arrives' : 'leaves'} over ${(w.endSec - w.startSec).toFixed(1)} s · click to edit`,
+          },
+        }),
+      );
+    }
+  }
+
   private movePlayhead(t: number): void {
     const { zoom, playing } = this.ctx.store.get().editor;
     const x = t * zoom;
@@ -395,6 +418,15 @@ export class TimelineView extends Component {
         this.ctx.actions.selectClips([found.clip.id]);
         this.ctx.playback.seek(found.clip.startSec + Number(keyEl.dataset['keyT']));
       }
+      event.preventDefault();
+      return;
+    }
+    // A transition band: select its clip, jump to its cut and show Transitions.
+    const trnEl = target.closest<HTMLElement>('[data-trn-clip]');
+    if (trnEl?.dataset['trnClip'] && !(event.shiftKey || event.ctrlKey || event.metaKey)) {
+      this.ctx.actions.selectClips([trnEl.dataset['trnClip']]);
+      this.ctx.playback.seek(Number(trnEl.dataset['trnAt']));
+      this.ctx.actions.openPanel('transitions');
       event.preventDefault();
       return;
     }

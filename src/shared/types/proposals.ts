@@ -70,7 +70,8 @@ export type EditOp =
     }
   /**
    * P9: a clip's keyframes, replacing any it had (an empty list removes them). `at` is timeline
-   * seconds; x / y move it (fractions of the frame), scale sizes it, opacity fades it.
+   * seconds; x / y move it (fractions of the frame), scale sizes it, opacity fades it, rotation
+   * turns it (degrees clockwise), blur softens it (fraction of the frame height).
    */
   | {
       op: 'set_keyframes';
@@ -81,6 +82,8 @@ export type EditOp =
         y?: number;
         scale?: number;
         opacity?: number;
+        rotation?: number;
+        blur?: number;
         ease?: 'linear' | 'in' | 'out' | 'inOut' | 'outBack' | 'inBack';
       }>;
     }

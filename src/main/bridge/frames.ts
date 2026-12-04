@@ -4,6 +4,7 @@ import { clipEnd } from '@shared/timeline/timeline';
 import type { Clip, Project, Version } from '@shared/types/project';
 import { buildExportPlan, outputSize } from '../export/exportPlan';
 import { runProcess } from '../ffmpeg/runProcess';
+import { TextCache } from '../text/TextCache';
 
 export const MAX_FRAMES = 12;
 /** Longest side of a frame sent to the AI: enough to see what's happening, small enough to be cheap. */
@@ -85,6 +86,10 @@ export async function renderFrame(
       preferProxy: true,
       size: { width: even(full.width), height: even(full.height) },
       textImage: (clip) => textImage?.(clip) ?? null,
+      textBox: (clip) => {
+        const png = textImage?.(clip);
+        return png ? TextCache.boxNextTo(png) : null;
+      },
     },
   );
   try {

@@ -132,10 +132,10 @@ export function registerIpc({ media, settings, watcher, projects, exporter, text
     return settings.update({ recipes: parseRecipes(recipes) });
   });
 
-  ipcMain.handle(IpcChannel.textStore, (_event, key: unknown, png: unknown): string => {
+  ipcMain.handle(IpcChannel.textStore, (_event, key: unknown, png: unknown, box: unknown): string => {
     if (typeof key !== 'string' || !(png instanceof Uint8Array))
       throw new Error('Expected a key and PNG bytes.');
-    return text.store(key, png);
+    return text.store(key, png, box);
   });
 
   ipcMain.handle(IpcChannel.projectCreate, (_event, name: unknown, type: unknown): OpenedProject => {

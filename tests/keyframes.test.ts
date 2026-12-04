@@ -63,7 +63,7 @@ describe('keyframe maths', () => {
         { t: 5, pose: { x: 9 } },
         { t: -1, pose: { scale: 1 } },
         { t: 5.001, pose: { y: 0.1 } },
-        { t: 2, pose: { rotation: 30 } },
+        { t: 2, pose: { wipe: 0.5 } },
         { t: 'soon', pose: { x: 1 } },
       ],
       4,
@@ -71,7 +71,7 @@ describe('keyframe maths', () => {
     );
     expect(keys.map((k) => k.t)).toEqual([0, 4]);
     expect(keys[1]!.pose).toEqual({ x: 2, y: 0.1 });
-    expect(notes.some((n) => n.includes('rotation'))).toBe(true);
+    expect(notes.some((n) => n.includes('wipe'))).toBe(true);
     expect(notes.some((n) => n.includes('kept within'))).toBe(true);
   });
 
@@ -185,14 +185,14 @@ describe('set_keyframes from the AI', () => {
             clip: add.clipId,
             frames: [
               { at: 2, scale: 1 },
-              { at: 8, scale: 1.2, x: -0.05, ease: 'linear', rotation: 10 },
+              { at: 8, scale: 1.2, x: -0.05, ease: 'linear', wipe: 0.5 },
             ],
           },
         ],
       },
     ]);
     expect(read.invalid).toEqual([]);
-    expect(read.notes.some((n) => n.reason.includes('rotation'))).toBe(true);
+    expect(read.notes.some((n) => n.reason.includes('wipe'))).toBe(true);
     const out = applyChanges(p, activeVersion(p), read.changes);
     expect(findClip(out, add.clipId)!.clip.keys).toEqual([
       { t: 0, pose: { scale: 1 } },

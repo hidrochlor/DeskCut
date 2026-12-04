@@ -140,7 +140,7 @@ export class TextImages {
       this.trim();
     }
     if (this.api?.text && !this.stored.has(key)) {
-      await this.api.text.store(key, new Uint8Array(await blob.arrayBuffer()));
+      await this.api.text.store(key, new Uint8Array(await blob.arrayBuffer()), painted.box ?? undefined);
       this.stored.add(key);
     }
     return this.urls.get(key) ?? null;

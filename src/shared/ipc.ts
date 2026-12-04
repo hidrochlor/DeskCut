@@ -275,7 +275,11 @@ export interface DeskCutApi {
   };
   text: {
     /** Keeps a drawn text clip (PNG) so export and the AI's frames can use it. Resolves to its file. */
-    store(key: string, png: Uint8Array): Promise<string>;
+    store(
+      key: string,
+      png: Uint8Array,
+      box?: { left: number; top: number; width: number; height: number },
+    ): Promise<string>;
   };
   export: {
     capabilities(): Promise<ExportCapabilities>;

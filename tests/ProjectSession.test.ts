@@ -746,7 +746,11 @@ describe('Text, Style and the brand kit', () => {
     await vi.waitFor(() =>
       expect(q('.dc-preview__text')?.style.transform).toBe('translate(10%, -10%) scale(1)'),
     );
-    expect(fake.api.text.store).toHaveBeenCalledWith(expect.stringMatching(/^txt-/), expect.any(Uint8Array));
+    expect(fake.api.text.store).toHaveBeenCalledWith(
+      expect.stringMatching(/^txt-/),
+      expect.any(Uint8Array),
+      expect.objectContaining({ width: expect.any(Number) }),
+    );
     const state = ctx.store.get();
     await ctx.text.ensure(state.project, activeVersion(state.project), ctx.style.style(state), '9:16');
     expect(painted).toHaveLength(2);

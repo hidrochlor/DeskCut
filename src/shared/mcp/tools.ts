@@ -241,6 +241,8 @@ const opSchema = {
           },
           scale: { type: 'number', minimum: 0, maximum: 4, description: '1 = its normal size.' },
           opacity: { type: 'number', minimum: 0, maximum: 1 },
+          rotation: { type: 'number', minimum: -360, maximum: 360, description: 'Degrees, clockwise.' },
+          blur: { type: 'number', minimum: 0, maximum: 0.1, description: 'Fraction of the frame height.' },
           ease: { type: 'string', enum: ['linear', 'in', 'out', 'inOut', 'outBack', 'inBack'] },
         },
         required: ['at'],
@@ -305,7 +307,7 @@ const EDIT_HELP =
   'set_sound {clip, volume?, fadeIn?, fadeOut?, duck?, denoise?}: fades in seconds; duck lowers music while someone talks; denoise cleans up hiss and hum. ' +
   'set_look {clip, look?, crop?}: rounded corners, see-through, colour fix, trimmed edges (pictures only). ' +
   'set_mask {clip, mask {kind edge|rect, …} | null} hides part of a picture or text (wipes, reveals, a box); see capabilities.masks. To tuck text behind part of a shot, copy the shot to a row above the text and mask the copy (e.g. keep below the horizon). ' +
-  'set_keyframes {clip, frames [{at, x?, y?, scale?, opacity?, ease?}]} animates a picture or text over the clip (Ken Burns, slide a title in, fade a logo); x/y are offsets from where it normally sits (fractions of the frame), scale 1 = normal; ease is how it arrives at that frame. Transitions still play on top. ' +
+  'set_keyframes {clip, frames [{at, x?, y?, scale?, opacity?, rotation?, blur?, ease?}]} animates a picture or text over the clip (Ken Burns, slide a title in, fade a logo, tilt, blur into focus); x/y are offsets from where it normally sits (fractions of the frame), scale 1 = normal; rotation is degrees clockwise, blur 0..0.1 of the frame height; ease is how it arrives at that frame. Transitions still play on top. ' +
   'Speed changes and other effects are not available yet: say so instead of faking them. ' +
   'Follow the editing rules from get_brand_kit.';
 
@@ -377,7 +379,7 @@ export const MOTION_TOOLS: readonly ToolDefinition[] = [
       'Dry run for a transition or animation you made up: DeskCut reads your motion, says what it kept or changed, and shows where the picture is at 0, 25, 50, 75 and 100% of each phase. ' +
       'Nothing changes in the project. When it looks right, send it as "motion" in an add_transition edit. ' +
       'Format: {name, in?: {dur, ease, from, to}, out?: {...}}. "out" plays on the clip before the cut, "in" on the clip after. ' +
-      'from/to are poses with x, y (fractions of the frame, 1 = a whole frame), scale (1 = normal), opacity (0..1); anything left out stays at rest. ' +
+      'from/to are poses with x, y (fractions of the frame, 1 = a whole frame), scale (1 = normal), opacity (0..1), rotation (degrees clockwise), blur (0..0.1 of the frame height); anything left out stays at rest. ' +
       'ease: linear, in, out, inOut, outBack, inBack. No code or expressions.',
     inputSchema: {
       type: 'object',

@@ -12,6 +12,7 @@ import type { AppState } from '../../state/AppState';
 import './TransitionsPanel.css';
 import { scrubField } from './scrubField';
 import { keyframeSection } from './keyframeControls';
+import { KeyPoseFields } from './KeyPoseFields';
 import { RecipeList } from './RecipeList';
 
 type Side = 'start' | 'end';
@@ -33,8 +34,13 @@ export class TransitionsPanel extends Component {
   private lengthInput: HTMLInputElement | null = null;
   private lengthValue: HTMLElement | null = null;
   /** Keyframes of the selected picture or text clip, redrawn when they change. */
-  private readonly keysBox = h('div', { class: 'dc-trn__keys' });
+  private readonly keysSection = h('div');
+  /** Rotate and Blur at the playhead; kept (not rebuilt) while the same clip stays selected. */
+  private readonly poseSlot = h('div');
+  private readonly keysBox = h('div', { class: 'dc-trn__keys' }, this.keysSection, this.poseSlot);
   private keysFor = '';
+  private pose: KeyPoseFields | null = null;
+  private poseFor = '';
 
   constructor(private readonly ctx: AppContext) {
     super();
@@ -50,6 +56,7 @@ export class TransitionsPanel extends Component {
 
   protected override onMount(): void {
     this.child(new RecipeList(this.ctx), this.recipesSlot);
+    this.own(() => this.pose?.destroy());
     this.update(this.ctx.store.get());
     let last: unknown[] = [];
     this.own(
@@ -89,8 +96,17 @@ export class TransitionsPanel extends Component {
 
   /** The Keyframes section for pictures and text (sound clips have none). */
   private drawKeys(sel: { clip: Clip; row: Row } | null): void {
+    const poseSignature = sel && sel.row.kind !== 'sound' ? `${sel.clip.id}|${sel.row.locked}` : '';
+    if (poseSignature !== this.poseFor) {
+      this.poseFor = poseSignature;
+      this.pose?.destroy();
+      this.pose =
+        sel && poseSignature
+          ? new KeyPoseFields(this.ctx, sel.clip.id, sel.row.locked).mount(this.poseSlot)
+          : null;
+    }
     if (!sel || sel.row.kind === 'sound') {
-      this.keysBox.replaceChildren();
+      this.keysSection.replaceChildren();
       this.keysFor = '';
       return;
     }
@@ -98,7 +114,7 @@ export class TransitionsPanel extends Component {
     const signature = `${sel.clip.id}|${sel.row.locked}|${keys.length}|${keys.at(-1)?.ease ?? ''}`;
     if (signature === this.keysFor) return;
     this.keysFor = signature;
-    this.keysBox.replaceChildren(keyframeSection(this.ctx, sel.clip, sel.row.locked));
+    this.keysSection.replaceChildren(keyframeSection(this.ctx, sel.clip, sel.row.locked));
   }
 
   private note(text: string): HTMLElement {

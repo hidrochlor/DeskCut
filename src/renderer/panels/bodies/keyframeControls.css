@@ -40,3 +40,12 @@
 .dc-keys__clear {
   flex: 0 0 auto;
 }
+
+/* Rotate and Blur at the playhead, under the keyframes */
+.dc-keys__pose {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: -6px;
+  padding: 0 var(--dc-space-4) 14px;
+}

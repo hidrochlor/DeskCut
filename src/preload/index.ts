@@ -75,7 +75,7 @@ const api: DeskCutApi = {
     },
   },
   text: {
-    store: (key, png) => ipcRenderer.invoke(IpcChannel.textStore, key, png) as Promise<string>,
+    store: (key, png, box) => ipcRenderer.invoke(IpcChannel.textStore, key, png, box) as Promise<string>,
   },
   export: {
     capabilities: () => ipcRenderer.invoke(IpcChannel.exportCapabilities) as Promise<ExportCapabilities>,

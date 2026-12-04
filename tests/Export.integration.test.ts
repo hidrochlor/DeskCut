@@ -92,8 +92,8 @@ describe.skipIf(!ffmpegWorks)('export with real FFmpeg', () => {
       new AddClip(v.rows.find((r) => r.name === 'Sound 1')!.id, 's', 1),
       // P9 keyframes: a slow zoom on the main picture, and the logo pops in and fades.
       new SetClipKeys(main.clipId, [
-        { t: 0, pose: { scale: 1 } },
-        { t: 3, pose: { scale: 1.2, x: -0.05 }, ease: 'linear' },
+        { t: 0, pose: { scale: 1, blur: 0.02 } },
+        { t: 3, pose: { scale: 1.2, x: -0.05, blur: 0, rotation: 6 }, ease: 'linear' },
       ]),
       // P9 mask on a plain picture: wipes in from the left over the first second.
       new SetClipMask(main.clipId, {
@@ -105,7 +105,7 @@ describe.skipIf(!ffmpegWorks)('export with real FFmpeg', () => {
         ],
       }),
       new SetClipKeys(logo.clipId, [
-        { t: 0, pose: { x: 0.1, opacity: 0 } },
+        { t: 0, pose: { x: 0.1, opacity: 0, rotation: 15, blur: 0.005 } },
         { t: 1, pose: { x: 0, opacity: 1, scale: 1.2 }, ease: 'outBack' },
       ]),
     ];

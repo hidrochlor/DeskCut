@@ -39,6 +39,11 @@ export interface MotionClip {
   windows: readonly MotionWindow[];
   /** P9: the clip's keyframes (times from the clip start). With keys the whole clip is animated. */
   keys?: readonly ClipKey[];
+  /**
+   * Where the picture turns about, in pixels from its rest centre (text turns about the text,
+   * not the middle of the frame). Default: its centre.
+   */
+  pivot?: { x: number; y: number };
 }
 
 interface Segment {
@@ -122,16 +127,54 @@ export function motionFilters(clip: MotionClip): { filters: string[]; current: s
     const constant = (channel: Channel): boolean =>
       samples.every((s) => s.pose[channel] === samples[0]!.pose[channel]);
 
-    const size = constant('scale')
-      ? `scale=${Math.max(2, Math.round((clip.rest.w * samples[0]!.pose.scale) / 2) * 2)}:${Math.max(2, Math.round((clip.rest.h * samples[0]!.pose.scale) / 2) * 2)}`
-      : `scale=w='max(2,trunc(${clip.rest.w}*(${curve('scale')})/2)*2)':h='max(2,trunc(${clip.rest.h}*(${curve('scale')})/2)*2)':eval=frame`;
-    filters.push(`[${part}]${cut},${size}[${part}t]`);
+    const still = (channel: Channel, rest: number): boolean =>
+      constant(channel) && samples[0]!.pose[channel] === rest;
+    const turns = !still('rotation', 0);
+    const blurs = !still('blur', 0);
 
-    // Centre of the picture at rest, plus how far the transition has moved it.
+    // Blur first, at rest size: the radius is a share of the frame height after sizing, so it
+    // is divided by the size here (CSS blur on the preview is measured the same way).
+    const chain: string[] = [cut];
+    if (blurs) {
+      const sigma = (p: Pose): number => (p.blur * H) / Math.max(0.05, p.scale);
+      const target = `gblur@${clip.id}b${i}`;
+      if (samples.every((s) => sigma(s.pose) === sigma(samples[0]!.pose))) {
+        chain.push(`${target}=sigma=${num(sigma(samples[0]!.pose), 2)}`);
+      } else {
+        const commands = samples.map((s) => `${num(s.t)} ${target} sigma ${num(sigma(s.pose), 2)}`);
+        chain.push(`sendcmd=c='${commands.join(';')}'`, `${target}=sigma=${num(sigma(samples[0]!.pose), 2)}`);
+      }
+    }
+    // Then turned about its centre, on a square big enough for any angle (so it never clips).
+    let base = { w: clip.rest.w, h: clip.rest.h };
+    const angle = `(${curve('rotation')})*PI/180`;
+    if (turns) {
+      const d = Math.max(2, Math.ceil(Math.hypot(clip.rest.w, clip.rest.h) / 2) * 2);
+      chain.push(`format=rgba,rotate=a='${angle}':ow=${d}:oh=${d}:c=none`);
+      base = { w: d, h: d };
+    }
+    chain.push(
+      constant('scale')
+        ? `scale=${Math.max(2, Math.round((base.w * samples[0]!.pose.scale) / 2) * 2)}:${Math.max(2, Math.round((base.h * samples[0]!.pose.scale) / 2) * 2)}`
+        : `scale=w='max(2,trunc(${base.w}*(${curve('scale')})/2)*2)':h='max(2,trunc(${base.h}*(${curve('scale')})/2)*2)':eval=frame`,
+    );
+    filters.push(`[${part}]${chain.join(',')}[${part}t]`);
+
+    // Centre of the picture at rest, plus how far the transition has moved it. Turning about a
+    // pivot other than the centre (text turns about the text) also shifts it: s·(d − R·d).
     const cx = clip.rest.x + clip.rest.w / 2;
     const cy = clip.rest.y + clip.rest.h / 2;
-    const place = `x='${num(cx)}+(${curve('x')})*${W}-overlay_w/2':y='${num(cy)}+(${curve('y')})*${H}-overlay_h/2'`;
-
+    let shiftX = '';
+    let shiftY = '';
+    const pivot = clip.pivot;
+    if (turns && pivot && (pivot.x !== 0 || pivot.y !== 0)) {
+      const s = `(${curve('scale')})`;
+      const dx = num(pivot.x);
+      const dy = num(pivot.y);
+      shiftX = `+${s}*(${dx}-(${dx}*cos(${angle})-(${dy})*sin(${angle})))`;
+      shiftY = `+${s}*(${dy}-(${dx}*sin(${angle})+(${dy})*cos(${angle})))`;
+    }
+    const place = `x='${num(cx)}+(${curve('x')})*${W}${shiftX}-overlay_w/2':y='${num(cy)}+(${curve('y')})*${H}${shiftY}-overlay_h/2'`;
     if (constant('opacity') && samples[0]!.pose.opacity === 1) {
       filters.push(`[${current}][${part}t]overlay=${place}:eof_action=pass:${enable}[${next}]`);
     } else {

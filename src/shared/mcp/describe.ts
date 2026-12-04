@@ -212,9 +212,9 @@ export function describeCapabilities(): Record<string, unknown> {
       denoise: 'cleans steady hiss and hum; for mic and camera sound',
     },
     keyframes: {
-      edit: "set_keyframes {clip, frames [{at, x?, y?, scale?, opacity?, ease?}]} in propose_edits (picture and text clips; replaces the clip's keyframes, [] removes them)",
+      edit: "set_keyframes {clip, frames [{at, x?, y?, scale?, opacity?, rotation?, blur?, ease?}]} in propose_edits (picture and text clips; replaces the clip's keyframes, [] removes them)",
       channels:
-        'x, y: offset from where the clip normally sits, as fractions of the frame (-2..2). scale: 0..4, 1 = normal size. opacity: 0..1. Rotation and blur are not available yet.',
+        'x, y: offset from where the clip normally sits, as fractions of the frame (-2..2). scale: 0..4, 1 = normal size. opacity: 0..1. rotation: degrees clockwise (-360..360), around the picture’s centre (text: around the text). blur: 0..0.1 of the frame height (0.01 = soft, 0.04 = very blurred).',
       timing:
         'at = timeline seconds inside the clip. Before the first frame the clip holds that pose; after the last, it holds the last. Each channel animates between the frames that set it.',
       ease: 'how the clip arrives at a frame: linear, in, out, inOut (default), outBack (overshoot), inBack',
@@ -259,7 +259,9 @@ export function describeCapabilities(): Record<string, unknown> {
           y: 'vertical move as a fraction of the frame height, -2..2 (1 = one whole frame down)',
           scale: '0..4, 1 = normal size, grows or shrinks around the middle',
           opacity: '0..1',
-          notYet: 'rotation, blur and wipe are not available yet',
+          rotation: 'degrees clockwise, -360..360, around the middle',
+          blur: '0..0.1 of the frame height (0 = sharp)',
+          notYet: 'wipe is not available yet',
         },
         ease: EASES,
         note: 'Pose channels left out stay at rest. "in" ends at rest and "out" starts at rest, so usually set only "from" for in and only "to" for out.',

@@ -3,7 +3,7 @@ import { hasKeys } from '@shared/motion/keyframes';
 import { maskGeq, type ClipMask } from '@shared/motion/mask';
 import { windowsOf } from '@shared/motion/motionWindows';
 import { resolutionFor } from '@shared/project/resolution';
-import { placement } from '@shared/timeline/geometry';
+import { placement, type Box } from '@shared/timeline/geometry';
 import { colorRecipe, ffmpegColor, roundedAlpha } from '@shared/look/look';
 import { clipEnvelope, type GainKey } from '@shared/sound/sound';
 import type { FocusKey } from '@shared/types/project';
@@ -34,6 +34,8 @@ export interface ExportPlanOptions {
   size?: { width: number; height: number };
   /** The drawn picture (PNG, frame-sized) of a text clip, or null if it isn't drawn yet. */
   textImage?: (clip: Clip) => string | null;
+  /** Where the text sits in that picture (fractions of the frame), so it turns about itself. */
+  textBox?: (clip: Clip) => Box | null;
   /** P8 "lower it when someone talks": the version's ducking curve (see shared/sound). */
   duck?: readonly GainKey[];
 }
@@ -156,6 +158,7 @@ export function buildExportPlan(project: Project, options: ExportPlanOptions): E
             endSec: clipEnd(clip),
             windows: [],
             keys: clip.keys,
+            pivot: textPivot(options.textBox?.(clip) ?? null, W, H),
           });
           filters.push(...moved.filters);
           current = moved.current;
@@ -465,4 +468,10 @@ export function focusExpression(
 ): string {
   if (keys.length === 0) return String(cropX(inSec));
   return linearExpression(keys.map((k) => ({ t: Math.max(0, k.s - inSec), v: cropX(k.s) })));
+}
+
+/** Text turns about its own centre: pixels from the frame's centre (no box: the frame's centre). */
+function textPivot(box: Box | null, W: number, H: number): { x: number; y: number } | undefined {
+  if (!box) return undefined;
+  return { x: (box.left + box.width / 2 - 0.5) * W, y: (box.top + box.height / 2 - 0.5) * H };
 }

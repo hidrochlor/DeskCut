@@ -186,7 +186,7 @@ Goal: your AI can build effects like a reveal or "the mountain's name rises from
 1. ✅ Keyframes: `clip.keys`, evaluator shared with motions, preview posing, FFmpeg export (time-based `overlay`/`scale` expressions, piecewise per ease). Diamonds on the selected clip in the timeline; "add keyframe here" takes the current pose (dragging in the frame already sets it); one ease dropdown. No curve editor.
 2. ✅ Masks: `rect` and `edge`, feathered, keyframe-able. Preview with a CSS mask; export with `geq`/`alphamerge` (check speed on the i5-7200U; if slow, pre-render the mask as a small video).
 3. ✅ Duplicate-to-row edit, then recipes: format, validator, storage, `deskcut://recipes`, `save_recipe` / `apply_recipe`, the four built-ins as worked examples.
-4. Rotation and blur once both the preview and the export draw them the same.
+4. ✅ Rotation and blur: keyframe channels drawn the same by the preview (CSS rotate/blur) and the export (`rotate`, `gblur` + `sendcmd`); text turns about itself. Rotate/Blur fields in Transitions → Keyframes; transitions shown as strips on timeline clips.
 
 Every addition comes with a preview recipe and an FFmpeg recipe in `capabilities.ts`, passes the Validator and arrives through Review (CLAUDE.md rules). Schema bump with a migration for `keys` / `mask` (optional fields, so old files open unchanged).
 

@@ -128,13 +128,13 @@ describe('check_motion', () => {
   };
 
   it('shows where the picture is along each phase, and what it changed', async () => {
-    const { error, body } = await out({ ...MORPH, in: { ...MORPH.in, from: { x: 0.6, blur: 0.5 } } });
+    const { error, body } = await out({ ...MORPH, in: { ...MORPH.in, from: { x: 0.6, wipe: 0.5 } } });
     expect(error).toBe(false);
     const keyframes = body['keyframes'] as Record<string, Array<{ progress: number; x: number }>>;
     expect(keyframes['in']).toHaveLength(5);
     expect(keyframes['in']![0]!.x).toBeCloseTo(0.6);
     expect(keyframes['in']![4]!.x).toBeCloseTo(0);
-    expect(JSON.stringify(body['notes'])).toMatch(/blur is not available yet/);
+    expect(JSON.stringify(body['notes'])).toMatch(/wipe is not available yet/);
   });
 
   it('says why an unusable motion is unusable', async () => {
