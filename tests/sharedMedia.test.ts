@@ -73,6 +73,14 @@ describe('mediaStatus', () => {
     expect(mediaStatus(video).label).toBe('Queued');
   });
 
+  it('says a playable video can be edited while its copy is still being made', () => {
+    const phone: MediaItem = { ...video, info: { ...video.info!, videoCodec: 'h264' } };
+    expect(mediaStatus(phone).label).toBe('Editable · waiting');
+    expect(
+      mediaStatus(phone, { proxy: { mediaId: 'm1', step: 'proxy', state: 'running', progress: 0.07 } }).label,
+    ).toBe('Editable · optimising 7%');
+  });
+
   it('is ready when every output exists, and failed when a step failed', () => {
     expect(mediaStatus({ ...video, thumbnailPath: 't', waveformPath: 'w', proxyPath: 'p' }).state).toBe(
       'ready',

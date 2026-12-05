@@ -11,6 +11,9 @@ export interface MediaStatusView {
   label: string;
 }
 
+/** Video formats the preview can play without an editing copy. */
+const PLAYABLE = new Set(['h264', 'vp8', 'vp9', 'av1']);
+
 /** Which generated files a media item needs before it counts as ready to edit. */
 export function requiredSteps(item: MediaItem): PrepareStep[] {
   const steps: PrepareStep[] = [];
@@ -46,10 +49,11 @@ export function mediaStatus(item: MediaItem, jobs: MediaJobs = {}): MediaStatusV
   const job = lead ? jobs[lead] : undefined;
   const running = job?.state === 'running';
   const progress = running ? job.progress : 0;
-  const label = !running
-    ? 'Queued'
-    : lead === 'proxy'
-      ? `Preparing ${Math.round(progress * 100)}%`
-      : 'Preparing';
+  const percent = `${Math.round(progress * 100)}%`;
+  let label = !running ? 'Queued' : lead === 'proxy' ? `Preparing ${percent}` : 'Preparing';
+  // The preview can play these originals, so say that editing needn't wait for the copy.
+  if (lead === 'proxy' && item.kind === 'video' && PLAYABLE.has(item.info?.videoCodec ?? '')) {
+    label = running ? `Editable · optimising ${percent}` : 'Editable · waiting';
+  }
   return { state: 'preparing', progress, label };
 }
