@@ -39,7 +39,8 @@ import {
 const SKIPPED_KEPT = 5;
 const AI_ACTIVITY_KEPT = 30;
 export const CLIP_PANEL_ID = 'clip';
-const MIN_ZOOM = 2;
+/** Pixels per second. Low enough that Fit can show many hours at once. */
+const MIN_ZOOM = 0.02;
 const MAX_ZOOM = 400;
 
 /** The AI panel's id; opening it marks AI activity as seen. */

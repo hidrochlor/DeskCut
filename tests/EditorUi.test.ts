@@ -177,6 +177,11 @@ describe('editing on the timeline', () => {
     expect(ctx.store.get().editor.zoom).toBe(40);
   });
 
+  it('Fit can zoom out far enough for hour-long timelines', () => {
+    ctx.actions.setZoom(1000 / 3600);
+    expect(ctx.store.get().editor.zoom).toBeCloseTo(1000 / 3600);
+  });
+
   it('S splits the clip under the playhead; the Split button follows the playhead', () => {
     ctx.edit.addMedia('m-video');
     const split = q<HTMLButtonElement>('[aria-label="Split at playhead (S)"]')!;

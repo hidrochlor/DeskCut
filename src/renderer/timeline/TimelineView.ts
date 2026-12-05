@@ -31,7 +31,7 @@ const DRAG_THRESHOLD_PX = 3;
 /** Empty time shown after the last clip, so there is room to drop and drag. */
 const TAIL_SEC = 30;
 /** Ruler steps, in seconds; the smallest one that leaves ~70px between labels is used. */
-const TICK_STEPS = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800];
+const TICK_STEPS = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600, 7200];
 const MIN_TICK_PX = 70;
 
 type Drag =
