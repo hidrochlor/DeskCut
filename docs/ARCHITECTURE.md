@@ -190,3 +190,4 @@ Noise clean-up (`afftdn`) is export-only for now. Something without both version
 - FFmpeg jobs in main, one at a time, with progress events.
 - Waveforms and transcripts are computed once after import and cached.
 - Export with `h264_qsv` (Intel Quick Sync), fall back to `libx264 -preset veryfast`.
+- Editing copies are decoded, resized and encoded on Quick Sync for upright H.264/HEVC files, with the same fallback.

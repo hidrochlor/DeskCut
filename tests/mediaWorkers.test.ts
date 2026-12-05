@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { JobQueue } from '../src/main/jobs/JobQueue';
 import { StableFileWaiter, type FileStat } from '../src/main/folders/StableFileWaiter';
-import { photoCopyArgs, proxyArgs, proxyFps, proxySize } from '../src/main/media/ffmpegArgs';
+import { canTryQuickSync, photoCopyArgs, proxyArgs, proxyFps, proxySize } from '../src/main/media/ffmpegArgs';
 import { PeakAccumulator } from '../src/main/media/PeakAccumulator';
 
 describe('editing copy settings', () => {
@@ -44,6 +44,35 @@ describe('editing copy settings', () => {
     expect(args).toContain('C:\\My Videos\\clip 1.mp4');
     expect(args).toContain('scale=960:540:flags=bicubic,fps=60');
     expect(args.at(-1)).toBe('out.mp4');
+  });
+});
+
+describe('editing copy on the video chip', () => {
+  const info = {
+    durationSec: 10,
+    hasVideo: true,
+    hasAudio: true,
+    variableFrameRate: true,
+    rotation: 0 as const,
+    width: 2340,
+    height: 1080,
+    fps: 31.23,
+    videoCodec: 'h264',
+  };
+
+  it('is tried only for upright H.264 and HEVC files', () => {
+    expect(canTryQuickSync(info)).toBe(true);
+    expect(canTryQuickSync({ ...info, videoCodec: 'hevc' })).toBe(true);
+    expect(canTryQuickSync({ ...info, videoCodec: 'vp9' })).toBe(false);
+    expect(canTryQuickSync({ ...info, rotation: 90 })).toBe(false);
+  });
+
+  it('evens out frame timing the same way, then resizes and encodes on the chip', () => {
+    const args = proxyArgs('in.mp4', 'out.mp4', info, 'quicksync');
+    expect(args.indexOf('-hwaccel')).toBeLessThan(args.indexOf('-i'));
+    expect(args).toContain('fps=31,vpp_qsv=w=1170:h=540:format=nv12');
+    expect(args).toContain('h264_qsv');
+    expect(args).not.toContain('libx264');
   });
 });
 

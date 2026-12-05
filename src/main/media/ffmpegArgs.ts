@@ -24,13 +24,29 @@ export function proxyFps(info: Pick<MediaInfo, 'fps'>): number {
   return Math.min(PROXY_MAX_FPS, Math.max(1, Math.round(fps)));
 }
 
-export function proxyArgs(input: string, output: string, info: MediaInfo): string[] {
+/**
+ * Whether to try the video chip (Intel Quick Sync) first. Rotated files stay on the processor:
+ * FFmpeg can't turn pictures that live on the chip. The caller falls back if the chip refuses.
+ */
+export function canTryQuickSync(info: Pick<MediaInfo, 'rotation' | 'videoCodec'>): boolean {
+  return info.rotation === 0 && (info.videoCodec === 'h264' || info.videoCodec === 'hevc');
+}
+
+export function proxyArgs(
+  input: string,
+  output: string,
+  info: MediaInfo,
+  encoder: 'quicksync' | 'software' = 'software',
+): string[] {
+  const hardware = encoder === 'quicksync';
   const { width, height } = proxySize(info);
   const fps = proxyFps(info);
   return [
     '-hide_banner',
     '-nostdin',
     '-y',
+    // Keep decoded pictures on the video chip, so they are resized and encoded there too.
+    ...(hardware ? ['-hwaccel', 'qsv', '-hwaccel_output_format', 'qsv'] : []),
     '-i',
     input,
     '-map',
@@ -39,15 +55,13 @@ export function proxyArgs(input: string, output: string, info: MediaInfo): strin
     '0:a:0?',
     // fps=… evens out uneven frame timing, so sound and picture stay in sync while editing.
     '-vf',
-    `scale=${width}:${height}:flags=bicubic,fps=${fps}`,
-    '-c:v',
-    'libx264',
-    '-preset',
-    'veryfast',
-    '-crf',
-    '26',
-    '-pix_fmt',
-    'yuv420p',
+    hardware
+      ? `fps=${fps},vpp_qsv=w=${width}:h=${height}:format=nv12`
+      : `scale=${width}:${height}:flags=bicubic,fps=${fps}`,
+    ...(hardware
+      ? // Quality 30 gives about the same file size as the software setting below.
+        ['-c:v', 'h264_qsv', '-preset', 'veryfast', '-global_quality', '30']
+      : ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26', '-pix_fmt', 'yuv420p']),
     // A keyframe every half second keeps scrubbing responsive.
     '-g',
     String(Math.max(1, Math.round(fps / 2))),

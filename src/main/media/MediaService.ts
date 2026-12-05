@@ -24,7 +24,14 @@ import {
   runProcess,
 } from '../ffmpeg/runProcess';
 import type { JobQueue } from '../jobs/JobQueue';
-import { photoCopyArgs, proxyArgs, thumbnailArgs, WAVEFORM_SAMPLE_RATE, waveformArgs } from './ffmpegArgs';
+import {
+  canTryQuickSync,
+  photoCopyArgs,
+  proxyArgs,
+  thumbnailArgs,
+  WAVEFORM_SAMPLE_RATE,
+  waveformArgs,
+} from './ffmpegArgs';
 import { MediaCache } from './MediaCache';
 import { PeakAccumulator } from './PeakAccumulator';
 import { probeFile } from './probe';
@@ -278,11 +285,25 @@ export class MediaService {
         }
         const final = cache.proxyPath(fingerprint);
         const temp = final.replace(/\.mp4$/, '.tmp.mp4');
-        const parser = new FfmpegProgressParser(info.durationSec, progress);
-        await runProcess(ffmpeg.ffmpeg, proxyArgs(item.path, temp, info), {
-          signal,
-          onStdout: (c) => parser.push(c),
-        });
+        const encode = (encoder: 'quicksync' | 'software'): Promise<unknown> => {
+          const parser = new FfmpegProgressParser(info.durationSec, progress);
+          return runProcess(ffmpeg.ffmpeg, proxyArgs(item.path, temp, info, encoder), {
+            signal,
+            onStdout: (c) => parser.push(c),
+          });
+        };
+        if (canTryQuickSync(info)) {
+          try {
+            await encode('quicksync');
+          } catch (error) {
+            if (signal.aborted || error instanceof CancelledError || error instanceof ProgramMissingError)
+              throw error;
+            // No video chip, an old driver, or a format it can't read: the processor always works.
+            await encode('software');
+          }
+        } else {
+          await encode('software');
+        }
         await rename(temp, final);
         return final;
       }
