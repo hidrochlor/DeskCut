@@ -339,7 +339,9 @@ export class DuplicateClip implements Command {
     const above = this.aboveRowId ?? row.id;
     const index = version.rows.findIndex((r) => r.id === above);
     if (index < 0) throw new CommandError('That row no longer exists.');
+    // A copy isn't part of the recipe that made the original (a recipe run tags its own copies).
     const copy: Clip = { ...clip, id: this.clipId };
+    delete copy.recipe;
     const newRow = {
       ...createRow(row.kind, nextRowName(version, row.kind)),
       id: this.rowId,
@@ -589,34 +591,5 @@ export class SetClipText implements Command {
       if (!text.trim()) throw new CommandError('The text is empty. Delete the clip instead.');
       return { ...clip, text, textKind: this.patch.kind ?? clip.textKind ?? 'title' };
     });
-  }
-}
-
-/**
- * Runs a recipe's edits (one command, usually ApplyChanges) and marks every clip they made or
- * changed with the recipe's name, so the timeline can show where a recipe was used. Clips are
- * immutable, so "changed" is simply "not the same object as before".
- */
-export class ApplyRecipe implements Command {
-  readonly label: string;
-
-  constructor(
-    private readonly name: string,
-    private readonly edits: Command,
-  ) {
-    this.label = name;
-  }
-
-  apply(version: Version, context: CommandContext): Version {
-    const before = new Set(version.rows.flatMap((r) => r.clips));
-    const after = this.edits.apply(version, context);
-    return {
-      ...after,
-      rows: after.rows.map((row) =>
-        row.clips.some((c) => !before.has(c))
-          ? { ...row, clips: row.clips.map((c) => (before.has(c) ? c : { ...c, recipe: this.name })) }
-          : row,
-      ),
-    };
   }
 }

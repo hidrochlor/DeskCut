@@ -139,8 +139,8 @@ export interface Clip {
   keys?: ClipKey[];
   /** Hides part of the picture (edge or box, feathered, animatable); see shared/motion/mask.ts. */
   mask?: ClipMask;
-  /** P9: the recipe that made or last shaped this clip (its name), shown as a badge on the timeline. */
-  recipe?: string;
+  /** P9: the recipe run that made or last shaped this clip; shown as a badge, and lets it be removed. */
+  recipe?: ClipRecipe;
 }
 
 export interface ClipLook {
@@ -177,6 +177,21 @@ export interface Row {
   captionsFrom?: string;
   /** P7: in a version made from another, the row it was copied from. */
   from?: string;
+}
+
+/**
+ * Which recipe run touched a clip. `made`: the run created the clip (removing deletes it).
+ * Otherwise `before` holds the fields the run changed, as they were, and `unset` the ones it
+ * added, so removing puts back exactly those and nothing you changed since.
+ */
+export interface ClipRecipe {
+  name: string;
+  run: string;
+  made?: boolean;
+  /** The run also made the row this clip sits on (removing then deletes the row too). */
+  newRow?: boolean;
+  before?: Partial<Record<keyof Clip, unknown>>;
+  unset?: string[];
 }
 
 export interface Transition {

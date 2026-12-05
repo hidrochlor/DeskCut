@@ -133,7 +133,7 @@ export class AiPanel extends Component implements HeaderBar {
     }
     if (proposals.length === 0 && !state.ai.kitDraft) {
       // A prompt to try; it goes away as soon as the first edit arrives.
-      feed.append(this.tryPrompt('Can you see my current project?'));
+      feed.append(this.tryPrompts(['Can you see my current project?', 'Read deskcut://recipes and show me']));
     }
     for (const p of proposals) feed.append(this.proposal(p));
     return feed;
@@ -292,7 +292,16 @@ export class AiPanel extends Component implements HeaderBar {
     );
   }
 
-  /** An example prompt with a copy button, to paste into your AI app. */
+  /** Example prompts, each with a copy button, to paste into your AI app. */
+  private tryPrompts(texts: readonly string[]): HTMLElement {
+    return h(
+      'div',
+      { class: 'dc-ai__hint' },
+      h('span', { class: 'dc-ai__hint-title' }, 'Try asking your AI'),
+      ...texts.map((t) => this.tryPrompt(t)),
+    );
+  }
+
   private tryPrompt(text: string): HTMLElement {
     const label = h('span', { class: 'dc-ai__try-label' }, 'Copy');
     const button = h(
@@ -318,12 +327,7 @@ export class AiPanel extends Component implements HeaderBar {
       icon('copy', 12),
       label,
     );
-    return h(
-      'div',
-      { class: 'dc-ai__hint' },
-      h('span', { class: 'dc-ai__hint-title' }, 'Try asking your AI'),
-      h('div', { class: 'dc-ai__try' }, h('span', { class: 'dc-ai__try-text' }, text), button),
-    );
+    return h('div', { class: 'dc-ai__try' }, h('span', { class: 'dc-ai__try-text' }, text), button);
   }
 }
 

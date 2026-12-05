@@ -1,7 +1,8 @@
 import { activeVersion } from '@shared/project/createProject';
 import { formatTime } from '@shared/project/resolution';
-import type { RecipeArgs, RecipeParam } from '@shared/recipes/recipe';
-import { findClip } from '@shared/timeline/timeline';
+import type { Recipe, RecipeArgs, RecipeParam } from '@shared/recipes/recipe';
+import type { Clip } from '@shared/types/project';
+import { clipEnd, findClip } from '@shared/timeline/timeline';
 import { Component } from '../../core/Component';
 import { cx, h } from '../../core/dom';
 import { icon } from '../../core/icons';
@@ -65,7 +66,44 @@ export class RecipeList extends Component {
   private draw(): void {
     const listed = this.ctx.recipes.list();
     if (this.open && !listed.some((l) => l.recipe.id === this.open)) this.open = null;
-    this.list.replaceChildren(...listed.map((l) => this.item(l)));
+    const applied = this.applied();
+    this.list.replaceChildren(...(applied ? [applied] : []), ...listed.map((l) => this.item(l)));
+  }
+
+  /** The selected clip came from a recipe: say which, and offer to take that recipe off. */
+  private applied(): HTMLElement | null {
+    const state = this.ctx.store.get();
+    const ids = state.editor.selectedClipIds;
+    const tag = ids.length === 1 ? findClip(activeVersion(state.project), ids[0]!)?.clip.recipe : undefined;
+    if (!tag) return null;
+    return h(
+      'div',
+      { class: 'dc-recipes__applied' },
+      icon('recipe', 13),
+      h(
+        'span',
+        { class: 'dc-recipes__applied-text' },
+        tag.made ? 'Made by ' : 'Shaped by ',
+        h('strong', {}, tag.name),
+      ),
+      h(
+        'button',
+        {
+          class: 'dc-recipes__remove',
+          attrs: {
+            type: 'button',
+            title: 'Takes this recipe off everywhere it was used in one go. Undo brings it back.',
+          },
+          on: {
+            click: () => {
+              const problem = this.ctx.recipes.removeFrom(ids[0]!);
+              if (problem) this.ctx.actions.notify(problem);
+            },
+          },
+        },
+        'Remove',
+      ),
+    );
   }
 
   private item(listed: ListedRecipe): HTMLElement {
@@ -158,6 +196,7 @@ export class RecipeList extends Component {
               formatTime(Number(input.value) || 0),
             )
           : null,
+        p.kind === 'time' ? this.whenChips(recipe, p, key, selected?.clip ?? null) : null,
       );
     });
 
@@ -213,6 +252,61 @@ export class RecipeList extends Component {
               () => void this.ctx.recipes.remove(recipe.id, scope),
             )
           : null,
+      ),
+    );
+  }
+
+  /**
+   * Start of clip / Playhead / End of clip for a time blank. "End" leaves room for the recipe's
+   * length (its `length` blank, when it has one), so the effect finishes as the clip does.
+   */
+  private whenChips(
+    recipe: Recipe,
+    p: RecipeParam,
+    key: (p: RecipeParam) => string,
+    clip: Clip | null,
+  ): HTMLElement {
+    const lengthParam = recipe.params.find((q) => q.name === 'length' && q.kind === 'number');
+    const lengthNow = (): number => {
+      if (!lengthParam) return 0;
+      const raw = this.typed.get(key(lengthParam)) ?? lengthParam.default?.toString() ?? '0';
+      return Math.max(0, Number(raw) || 0);
+    };
+    const round = (t: number): string => String(Math.round(t * 100) / 100);
+    const choices: Array<[string, () => number | null]> = [
+      ['Start', () => (clip ? clip.startSec : null)],
+      ['Playhead', () => this.ctx.store.get().editor.playheadSec],
+      ['End', () => (clip ? Math.max(clip.startSec, clipEnd(clip) - lengthNow()) : null)],
+    ];
+    return h(
+      'div',
+      { class: 'dc-recipes__when', attrs: { role: 'group', 'aria-label': `${p.label ?? p.name}: where` } },
+      ...choices.map(([label, at]) =>
+        h(
+          'button',
+          {
+            class: 'dc-recipes__when-btn',
+            attrs: {
+              type: 'button',
+              disabled: label !== 'Playhead' && !clip,
+              title:
+                label === 'Playhead'
+                  ? 'At the playhead'
+                  : clip
+                    ? `${label} of the selected clip`
+                    : 'Select a clip first',
+            },
+            on: {
+              click: () => {
+                const t = at();
+                if (t === null) return;
+                this.typed.set(key(p), round(t));
+                this.draw();
+              },
+            },
+          },
+          label,
+        ),
       ),
     );
   }

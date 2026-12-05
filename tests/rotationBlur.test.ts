@@ -46,7 +46,9 @@ describe('rotation and blur keyframes (P9 step 4)', () => {
     const plain = motionFilters({ ...base, keys: [{ t: 0, pose: { scale: 1.1 } }] }).filters.join(';');
     expect(plain).not.toContain('rotate=');
     expect(plain).not.toContain('gblur');
-    const fixed = motionFilters({ ...base, keys: [{ t: 0, pose: { blur: 0.01, scale: 2 } }] }).filters.join(';');
+    const fixed = motionFilters({ ...base, keys: [{ t: 0, pose: { blur: 0.01, scale: 2 } }] }).filters.join(
+      ';',
+    );
     // The blur is applied before sizing, so it's divided by the size: 0.01 × 1080 / 2.
     expect(fixed).toContain('gblur@m1b0=sigma=5.4');
     expect(fixed).not.toContain('sendcmd');
@@ -71,7 +73,15 @@ describe('rotation and blur keyframes (P9 step 4)', () => {
       'iff',
       'lt',
       `return ${x.replace(/if\(/g, 'iff(')};`,
-    )(0, 3, Math.cos, Math.sin, Math.PI, (c: boolean, a: number, b: number) => (c ? a : b), (a: number, b: number) => a < b);
+    )(
+      0,
+      3,
+      Math.cos,
+      Math.sin,
+      Math.PI,
+      (c: boolean, a: number, b: number) => (c ? a : b),
+      (a: number, b: number) => a < b,
+    );
     expect(value).toBeCloseTo(960 + 300, 3);
   });
 });

@@ -1,5 +1,5 @@
 import { applyChanges, ApplyChanges, checkChanges } from '@shared/ai/edits';
-import { ApplyRecipe } from '@shared/commands/clipCommands';
+import { ApplyRecipe } from '@shared/commands/recipeCommands';
 import { createId } from '@shared/id';
 import { DEFAULT_AI_PERMISSIONS, type Version } from '@shared/types/project';
 import type { Proposal, ProposedChange } from '@shared/types/proposals';

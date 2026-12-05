@@ -1,6 +1,7 @@
 import { ApplyChanges, checkChanges, readChanges } from '@shared/ai/edits';
 import type { DeskCutApi } from '@shared/ipc';
-import { ApplyRecipe } from '@shared/commands/clipCommands';
+import { ApplyRecipe, RemoveRecipe } from '@shared/commands/recipeCommands';
+import { findClip } from '@shared/timeline/timeline';
 import { activeVersion } from '@shared/project/createProject';
 import { BUILTIN_RECIPES } from '@shared/recipes/builtins';
 import { expandRecipe, parseRecipe, RecipeError, type Recipe, type RecipeArgs } from '@shared/recipes/recipe';
@@ -70,6 +71,17 @@ export class RecipeOps {
     } catch (error) {
       return error instanceof RecipeError || error instanceof Error ? error.message : String(error);
     }
+  }
+
+  /**
+   * Takes off the recipe run that touched this clip: clips it made go, fields it changed come
+   * back. One undo step. Returns null when it worked, or a sentence saying why not.
+   */
+  removeFrom(clipId: string): string | null {
+    const found = findClip(activeVersion(this.store.get().project), clipId);
+    const tag = found?.clip.recipe;
+    if (!tag) return 'This clip wasn’t made by a recipe.';
+    return this.actions.execute(new RemoveRecipe(tag.run, tag.name)) ? null : 'It couldn’t be removed here.';
   }
 
   /** Saves (or replaces, same id) a recipe for this project or for all projects. */

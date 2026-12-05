@@ -332,7 +332,7 @@ export class TimelineView extends Component {
             {
               class: 'dc-tl__recipe',
               dataset: { recipeClip: clip.id },
-              attrs: { title: `Recipe: ${clip.recipe}` },
+              attrs: { title: `Recipe: ${clip.recipe.name}` },
             },
             icon('recipe', 10),
           )

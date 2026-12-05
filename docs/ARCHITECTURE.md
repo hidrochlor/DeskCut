@@ -123,6 +123,7 @@ Clip
   text, textKind ("title" | "caption" | "callout")   // text only; *stars* highlight words
   keys?: [{ t, pose: { x?, y?, scale?, opacity?, rotation?, blur? }, ease? }]   // P9, t = seconds into the clip
   mask?: { kind: "edge" | "rect", angle / box, at, feather, invert?, keys? }   // P9
+  recipe?: { name, run, made?, newRow?, before?, unset? }   // P9: the recipe run that made or changed it
 
 Recipe (P9)
   id, name, description, params: [{ name, kind: "text" | "time" | "number" | "clip", default? }]
@@ -143,7 +144,7 @@ The project folder: `project.json`, `proxies/`, `waveforms/`, `frames/` (cache).
 
 Every change is a `Command` with `label` and `apply(version, context) → version`. `apply` is pure: it returns a new version and never changes the old one. If the edit can't happen it throws a `CommandError` with a sentence for the user ("Video 1 is locked. Unlock it first.").
 
-`AddClip`, `AddText`, `MoveClip`, `TrimClip`, `SplitClips`, `DeleteClips`, `DuplicateClip`, `SetClipTransform`, `SetClipVolume`, `SetClipKeys`, `SetClipMask`, `AddRow`, `RemoveRow`, `RenameRow`, `SetRowFlag`, `MoveRow`, `SetAspect`, and `CommandBundle` (several commands as one step; all apply or none).
+`AddClip`, `AddText`, `MoveClip`, `TrimClip`, `SplitClips`, `DeleteClips`, `DuplicateClip`, `ApplyRecipe` / `RemoveRecipe` (`recipeCommands.ts`: a recipe run tags the clips it made or changed, so it can be taken off later), `SetClipTransform`, `SetClipVolume`, `SetClipKeys`, `SetClipMask`, `AddRow`, `RemoveRow`, `RenameRow`, `SetRowFlag`, `MoveRow`, `SetAspect`, and `CommandBundle` (several commands as one step; all apply or none).
 
 Undo stores the versions before and after each step (`shared/commands/history.ts`). Unchanged rows and clips are shared between snapshots, so this costs little memory, and undo can never get out of step the way hand-written `revert` code can. Media is not part of undo.
 
