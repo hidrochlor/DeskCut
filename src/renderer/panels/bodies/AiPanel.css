@@ -370,3 +370,13 @@
 .dc-ai__edits[hidden] {
   display: none;
 }
+
+/* Review inside the AI panel */
+.dc-ai__reviewing {
+  margin: calc(-1 * var(--dc-space-3)) calc(-1 * var(--dc-space-4)) calc(-1 * var(--dc-space-4));
+}
+
+.dc-ai__reviewing[hidden],
+.dc-ai__strip[hidden] {
+  display: none;
+}

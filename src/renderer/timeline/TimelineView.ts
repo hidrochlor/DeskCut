@@ -10,10 +10,9 @@ import { clear, cx, elementAt, h } from '../core/dom';
 import { icon, type IconName } from '../core/icons';
 import { shallowEqual } from '../core/Store';
 import type { AppContext } from '../state/AppContext';
-import { isPanelShown, type AppState } from '../state/AppState';
+import { isPanelShown, type AppState, isReviewShown } from '../state/AppState';
 import { removedRanges } from '@shared/ai/edits';
 import { windowsOf, type MotionWindow } from '@shared/motion/motionWindows';
-import { REVIEW_PANEL_ID } from '../state/actions';
 import { HISTORY_PANEL_ID } from '../panels/bodies/HistoryPanel';
 import { MEDIA_DRAG_TYPE } from './dragTypes';
 import { TimelineTools } from './TimelineTools';
@@ -136,7 +135,7 @@ export class TimelineView extends Component {
           s.editor.zoom,
           s.editor.selectedClipIds,
           s.session.missing,
-          isPanelShown(s.ui, REVIEW_PANEL_ID),
+          isReviewShown(s),
           s.review,
           s.project.proposals,
           s.editor.mark,
@@ -334,7 +333,7 @@ export class TimelineView extends Component {
   private drawRemoved(state: Readonly<AppState>, zoom: number): void {
     for (const el of Array.from(this.content.querySelectorAll('.dc-tl__removed'))) el.remove();
     const reviewing =
-      isPanelShown(state.ui, REVIEW_PANEL_ID) &&
+      isReviewShown(state) &&
       state.review.original === null &&
       this.ctx.review.proposal(state)?.status === 'pending';
     const ranges = reviewing

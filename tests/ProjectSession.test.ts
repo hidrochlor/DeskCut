@@ -553,7 +553,8 @@ describe('In-app chat (P10)', () => {
     expect(q('.dc-chat__card-title')?.textContent).toBe('Cut 2 silences');
     expect(q('.dc-chat__cost')?.textContent).toBe('Your key · this chat ≈ $0.04');
     q<HTMLButtonElement>('.dc-chat__review')!.click();
-    expect(q('.dc-panel')?.dataset['panel']).toBe('review');
+    expect(q('.dc-panel')?.dataset['panel']).toBe('ai');
+    expect(q('.dc-ai__reviewing')?.hidden).toBe(false);
     expect(q('.dc-review__meta, .dc-review')?.textContent).toContain('FROM THE CHAT');
   });
 
@@ -631,7 +632,8 @@ describe('Review (AI proposals)', () => {
 
   it('opens Review with every change ticked and shows what would be removed', () => {
     fake.ai.send({ type: 'proposal', proposal: proposal() });
-    expect(q('.dc-panel')?.dataset['panel']).toBe('review');
+    expect(q('.dc-panel')?.dataset['panel']).toBe('ai');
+    expect(q('.dc-ai__reviewing')?.hidden).toBe(false);
     expect(all('.dc-review__item-title').map((t) => t.textContent)).toEqual([
       'Remove 2 slow stretches',
       'Camera in the corner',
@@ -658,7 +660,7 @@ describe('Review (AI proposals)', () => {
     expect(versionDuration(activeVersion(state.project))).toBe(7);
     expect(state.history.past.at(-1)?.label).toBe('AI: Tighter cut');
     expect(state.project.proposals?.[0]?.status).toBe('applied');
-    expect(q('.dc-panel')).toBeNull();
+    expect(q('.dc-ai__reviewing')?.hidden).toBe(true);
     ctx.actions.undo();
     expect(versionDuration(activeVersion(ctx.store.get().project))).toBe(10);
   });
@@ -718,7 +720,8 @@ describe('Review (AI proposals)', () => {
       .find((t) => t.textContent?.startsWith('Edits'))!
       .click();
     q<HTMLButtonElement>('.dc-ai__review')!.click();
-    expect(q('.dc-panel')?.dataset['panel']).toBe('review');
+    expect(q('.dc-panel')?.dataset['panel']).toBe('ai');
+    expect(q('.dc-ai__reviewing')?.hidden).toBe(false);
   });
 });
 

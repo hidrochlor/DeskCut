@@ -49,6 +49,8 @@ export class BoardView extends Component {
   private pointerHeld = false;
   /** A field is saving: wait until focus has moved on before rebuilding. */
   private saving = false;
+  /** Something was typed and not saved yet: rebuilding would lose it. */
+  private dirty = false;
 
   constructor(private readonly ctx: AppContext) {
     super();
@@ -63,6 +65,7 @@ export class BoardView extends Component {
     // Typing: don't rebuild under the cursor; catch up when the field is left.
     this.body.addEventListener('focusout', () => this.flushSoon());
     this.body.addEventListener('pointerdown', () => (this.pointerHeld = true));
+    this.body.addEventListener('input', () => (this.dirty = true));
     return this.body;
   }
 
@@ -75,6 +78,8 @@ export class BoardView extends Component {
     };
     this.listen(window, 'pointerup', release);
     this.listen(window, 'pointercancel', release);
+    // Released outside the window (or the window lost focus mid-click): don't stay stuck.
+    this.listen(window, 'blur', release);
     // The "Edit parts" dropdown closes on a click anywhere else.
     this.listen(window, 'pointerdown', (e) => {
       const menu = this.body.querySelector('details');
@@ -102,14 +107,31 @@ export class BoardView extends Component {
     this.pending = false;
     this.shown = sources;
     const partsOpen = this.body.querySelector('details')?.open ?? false;
+    const focus = this.focusedKey();
     this.body.replaceChildren(...this.content(state));
     const parts = this.body.querySelector('details');
     if (parts) parts.open = partsOpen;
+    // A cursor that was resting in a field (nothing typed) stays in the same field.
+    if (focus) this.body.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
   }
 
+  /** A selector for the focused board field, to put the cursor back after a rebuild. */
+  private focusedKey(): string | null {
+    const el = document.activeElement;
+    if (!(el instanceof HTMLElement) || !this.body.contains(el)) return null;
+    const field = el.dataset['field'];
+    if (field) return `[data-field="${field}"]`;
+    const label = el.getAttribute('aria-label');
+    return label ? `[aria-label="${CSS.escape(label)}"]` : null;
+  }
+
+  /** Typing something not saved yet: the only time a change from your AI waits. */
   private isTyping(): boolean {
     const el = document.activeElement;
-    return (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && this.body.contains(el);
+    const inField =
+      (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && this.body.contains(el);
+    if (!inField) this.dirty = false;
+    return inField && this.dirty;
   }
 
   /** After the current event is over (focus moved, click delivered), shows what's waiting. */
@@ -122,6 +144,7 @@ export class BoardView extends Component {
 
   /** A save from a field's change event, which fires before focus reaches the next control. */
   private commit(save: () => void): void {
+    this.dirty = false;
     this.saving = true;
     save();
     this.saving = false;

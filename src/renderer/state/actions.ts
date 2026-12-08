@@ -201,6 +201,19 @@ export class Actions {
     });
   }
 
+  /**
+   * Review is done: board steps "waiting for review" move on once no AI edit is waiting any
+   * more (done when applied, back to next when discarded), so the board doesn't lag behind.
+   */
+  settleBoardSteps(outcome: 'applied' | 'discarded'): void {
+    const project = this.store.get().project;
+    const steps = project.board?.steps;
+    if (!steps?.some((s) => s.state === 'review')) return;
+    if ((project.proposals ?? []).some((p) => p.status === 'pending')) return;
+    const state = outcome === 'applied' ? ('done' as const) : ('next' as const);
+    this.editBoard({ steps: steps.map((s) => (s.state === 'review' ? { ...s, state } : s)) });
+  }
+
   /** The AI filled in or changed the board: save it, keep the old one for undo, show the dot. */
   receiveAiBoard(raw: ProjectBoard): void {
     this.store.update('project/board-ai', (s) => {

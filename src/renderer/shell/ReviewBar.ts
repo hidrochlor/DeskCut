@@ -4,9 +4,8 @@ import { Component } from '../core/Component';
 import { h } from '../core/dom';
 import { icon } from '../core/icons';
 import { shallowEqual } from '../core/Store';
-import { REVIEW_PANEL_ID } from '../state/actions';
 import type { AppContext } from '../state/AppContext';
-import { isPanelShown, type AppState } from '../state/AppState';
+import { type AppState, isReviewShown } from '../state/AppState';
 
 /** Floating bar over the frame while reviewing AI edits: the length change, Play preview, Apply. */
 export class ReviewBar extends Component {
@@ -55,7 +54,7 @@ export class ReviewBar extends Component {
     this.own(
       this.ctx.store.select(
         (s) => ({
-          shown: isPanelShown(s.ui, REVIEW_PANEL_ID),
+          shown: isReviewShown(s),
           review: s.review,
           proposals: s.project.proposals,
           versions: s.project.versions,
@@ -69,7 +68,7 @@ export class ReviewBar extends Component {
   private show(state: Readonly<AppState>): void {
     const review = this.ctx.review;
     const p = review.proposal(state);
-    const visible = isPanelShown(state.ui, REVIEW_PANEL_ID) && p?.status === 'pending';
+    const visible = isReviewShown(state) && p?.status === 'pending';
     this.el.hidden = !visible;
     if (!visible) return;
     const n = state.review.selected.length;

@@ -4,10 +4,10 @@ import { createId } from '@shared/id';
 import { DEFAULT_AI_PERMISSIONS, type Version } from '@shared/types/project';
 import type { Proposal, ProposedChange } from '@shared/types/proposals';
 import type { Store } from '../core/Store';
-import { REVIEW_PANEL_ID, type Actions } from './actions';
+import { AI_PANEL_ID, REVIEW_PANEL_ID, type Actions } from './actions';
 import { VERSION_PANEL_ID } from './VersionOps';
 import { makeVersion } from '@shared/versions/versions';
-import type { AppState } from './AppState';
+import { isPanelShown, type AppState } from './AppState';
 
 /**
  * Reviewing what the AI proposed (screen 6): pick changes, preview them, apply them as one
@@ -30,7 +30,8 @@ export class ReviewOps {
       return;
     }
     // Show it right away unless the user is busy in another panel; the ✦ dot tells them otherwise.
-    if (state.ui.openPanel === null || state.ui.openPanel === REVIEW_PANEL_ID) this.open(proposal.id);
+    const open = state.ui.openPanel;
+    if (open === null || open === AI_PANEL_ID || open === REVIEW_PANEL_ID) this.open(proposal.id);
   }
 
   proposal(state: Readonly<AppState> = this.store.get()): Proposal | null {
@@ -48,7 +49,14 @@ export class ReviewOps {
     if (!p) return;
     this.stopPreview();
     this.actions.setReview({ proposalId: id, selected: p.changes.map((c) => c.id) });
-    if (showPanel) this.actions.openPanel(REVIEW_PANEL_ID);
+    // Review shows inside the AI panel, in place of Chat / Edits.
+    if (showPanel && !isPanelShown(this.store.get().ui, AI_PANEL_ID)) this.actions.openPanel(AI_PANEL_ID);
+  }
+
+  /** Back from Review: the proposal keeps waiting, the AI panel shows Chat / Edits again. */
+  close(): void {
+    this.stopPreview();
+    this.actions.setReview({ proposalId: null, selected: [] });
   }
 
   toggle(changeId: string): void {
@@ -156,6 +164,7 @@ export class ReviewOps {
       this.actions.openPanel(VERSION_PANEL_ID);
       this.actions.setProposalStatus(p.id, 'applied');
       this.actions.setReview({ proposalId: null, selected: [] });
+      this.actions.settleBoardSteps('applied');
       this.actions.notify(`Made “${result.version.name}”. The ${base.name} is unchanged. Ctrl+Z undoes it.`);
       return true;
     }
@@ -184,7 +193,7 @@ export class ReviewOps {
     if (!ok) return false;
     this.actions.setProposalStatus(p.id, 'applied');
     this.actions.setReview({ proposalId: null, selected: [] });
-    this.actions.closePanel();
+    this.actions.settleBoardSteps('applied');
     this.actions.notify(
       `Applied ${changes.length} AI edit${changes.length === 1 ? '' : 's'}${asNewVersion ? ' as a new version' : ''}. Ctrl+Z undoes it.`,
     );
@@ -197,7 +206,7 @@ export class ReviewOps {
     this.stopPreview();
     this.actions.setProposalStatus(p.id, 'discarded');
     this.actions.setReview({ proposalId: null, selected: [] });
-    this.actions.closePanel();
+    this.actions.settleBoardSteps('discarded');
   }
 
   private refreshPreview(): void {

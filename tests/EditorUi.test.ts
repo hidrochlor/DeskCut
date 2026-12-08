@@ -552,3 +552,37 @@ describe('Space plays and pauses', () => {
     box.remove();
   });
 });
+
+describe('Review inside the AI panel', () => {
+  it('Back returns to the tab you came from; finishing review moves board steps on', () => {
+    ctx.actions.editBoard({ steps: [{ title: 'Cut silences', state: 'review' }] });
+    ctx.review.receive({
+      id: 'p1',
+      versionId: ctx.store.get().project.activeVersionId,
+      summary: 'Trim',
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+      changes: [{ id: 'c1', title: 'Nothing much', ops: [] }],
+      unsupported: [],
+    } as never);
+    expect(ctx.store.get().ui.openPanel).toBe('ai');
+    expect(q('.dc-ai__reviewing')?.hidden).toBe(false);
+    expect(q('.dc-panel[data-panel="review"]')).toBeNull();
+    q<HTMLButtonElement>('.dc-review__back')!.click();
+    expect(ctx.store.get().ui.openPanel).toBe('ai');
+    expect(q('.dc-ai__reviewing')?.hidden).toBe(true);
+    expect(q('.dc-ai__tab--on')?.textContent).toBe('Chat');
+
+    ctx.review.open('p1');
+    ctx.review.discard();
+    expect(ctx.store.get().project.board?.steps?.[0]?.state).toBe('next');
+  });
+
+  it('an AI change to the board shows even with the cursor resting in a field', () => {
+    ctx.actions.showBoard(true);
+    q<HTMLTextAreaElement>('.dc-board__goal')!.focus();
+    ctx.actions.receiveAiBoard({ goal: 'From the AI' });
+    expect(q<HTMLTextAreaElement>('.dc-board__goal')!.value).toBe('From the AI');
+    expect(document.activeElement).toBe(q('.dc-board__goal'));
+  });
+});

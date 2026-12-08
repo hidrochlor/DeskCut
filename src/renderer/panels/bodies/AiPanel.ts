@@ -11,6 +11,7 @@ import { describeOp } from './describeOp';
 import type { HeaderBar } from '../types';
 import { ChatView } from '../../chat/ChatView';
 import { openSettingsAt } from './SettingsPanel';
+import { ReviewPanel } from './ReviewPanel';
 import './AiPanel.css';
 
 type Tab = 'chat' | 'edits';
@@ -31,6 +32,9 @@ export class AiPanel extends Component implements HeaderBar {
   private strip!: HTMLElement;
   private chatHost!: HTMLElement;
   private editsHost!: HTMLElement;
+  /** Review takes the place of Chat / Edits while a proposal is open; Back returns to the tab. */
+  private reviewHost!: HTMLElement;
+  private review: ReviewPanel | null = null;
   private tab: Tab = 'chat';
   /** Ids of rows the user opened; kept across redraws. */
   private readonly open = new Set<string>();
@@ -44,7 +48,8 @@ export class AiPanel extends Component implements HeaderBar {
     // The chat stays mounted, so its message box keeps what you typed across redraws.
     this.chatHost = h('div', { class: 'dc-ai__chat' });
     this.editsHost = h('div', { class: 'dc-ai__edits' });
-    this.body = h('div', { class: 'dc-ai' }, this.strip, this.chatHost, this.editsHost);
+    this.reviewHost = h('div', { class: 'dc-ai__reviewing', attrs: { hidden: true } });
+    this.body = h('div', { class: 'dc-ai' }, this.strip, this.chatHost, this.editsHost, this.reviewHost);
     this.bar = h('div', { class: 'dc-ai__bar' });
     return this.body;
   }
@@ -64,6 +69,7 @@ export class AiPanel extends Component implements HeaderBar {
           board: s.project.board,
           boardOn: Boolean(s.editor.board),
           boardNew: Boolean(s.editor.boardNew),
+          reviewing: s.review.proposalId,
         }),
         () => this.draw(this.ctx.store.get()),
         shallowEqual,
@@ -72,13 +78,47 @@ export class AiPanel extends Component implements HeaderBar {
   }
 
   private draw(state: Readonly<AppState>): void {
+    const reviewing = this.ctx.review.proposal(state) !== null;
     clear(this.bar);
-    this.bar.append(...this.tabBar(state));
+    this.bar.append(...(reviewing ? this.reviewBar() : this.tabBar(state)));
     this.strip.replaceChildren(this.boardStrip(state));
-    this.chatHost.hidden = this.tab !== 'chat';
-    this.editsHost.hidden = this.tab !== 'edits';
+    this.strip.hidden = reviewing;
+    this.chatHost.hidden = reviewing || this.tab !== 'chat';
+    this.editsHost.hidden = reviewing || this.tab !== 'edits';
+    this.reviewHost.hidden = !reviewing;
+    if (reviewing && !this.review) this.review = new ReviewPanel(this.ctx).mount(this.reviewHost);
+    if (!reviewing && this.review) {
+      this.review.destroy();
+      this.review = null;
+    }
     clear(this.editsHost);
-    if (this.tab === 'edits') this.editsHost.append(this.edits(state));
+    if (this.tab === 'edits' && !reviewing) this.editsHost.append(this.edits(state));
+  }
+
+  override destroy(): void {
+    this.review?.destroy();
+    this.review = null;
+    super.destroy();
+  }
+
+  /** While reviewing: Back (to the tab you came from) and the title. */
+  private reviewBar(): HTMLElement[] {
+    return [
+      h(
+        'div',
+        { class: 'dc-review__bar' },
+        h(
+          'button',
+          {
+            class: 'dc-review__back',
+            attrs: { type: 'button', 'aria-label': 'Back', title: 'Back (the edits keep waiting)' },
+            on: { click: () => this.ctx.review.close() },
+          },
+          icon('arrowDown', 16),
+        ),
+        h('span', { class: 'dc-panel__title' }, 'Review'),
+      ),
+    ];
   }
 
   /* Board strip (P10): always at the top, so the board never gets lost in the feed. */

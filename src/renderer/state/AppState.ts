@@ -201,6 +201,16 @@ export function dockOf(ui: Readonly<UiState>, id: PanelId): DockSide | null {
 }
 
 /** True when the panel is on screen, floating or docked. */
+/**
+ * Review is on screen: a proposal is open and the AI panel (where Review shows) or the old
+ * standalone Review panel is showing.
+ */
+export function isReviewShown(state: Pick<AppState, 'ui' | 'review'>): boolean {
+  return (
+    state.review.proposalId !== null && (isPanelShown(state.ui, 'ai') || isPanelShown(state.ui, 'review'))
+  );
+}
+
 export function isPanelShown(ui: Readonly<UiState>, id: PanelId): boolean {
   return ui.openPanel === id || dockOf(ui, id) !== null;
 }
