@@ -51,6 +51,7 @@
 
 /* Under its button; top and right are set from the button's place. */
 .dc-panel--popover {
+  width: max-content;
   top: var(--dc-space-6);
   right: var(--dc-space-2);
 }
@@ -247,4 +248,10 @@
 
 .dc-center__panels[data-dock-hint='right']::before {
   right: var(--dc-space-1);
+}
+
+/* A pop-up is as wide as what's in it, so its body can't be a size container. */
+.dc-panel--popover .dc-panel__body {
+  container-type: normal;
+  scrollbar-gutter: auto;
 }

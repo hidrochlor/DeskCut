@@ -135,7 +135,7 @@ export function registerPanels(registry: PanelRegistry): void {
     title: 'MCP',
     tone: 'accent',
     placement: 'popover',
-    width: 260,
+    frameless: true,
     createBody: (ctx) => new McpStatusPanel(ctx),
   });
   registry.register({

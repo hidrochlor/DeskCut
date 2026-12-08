@@ -31,29 +31,25 @@ export class McpStatusPanel extends Component {
     );
   }
 
+  /** One line: the dot, the state, the app's name, and the way to Settings. */
   private draw({ status, clientName }: AiState): void {
-    const [title, hint] =
-      status === 'connected'
-        ? ['Connected', clientName ?? 'Your AI app can see this project.']
-        : status === 'waiting'
-          ? ['Not connected', 'Waiting for your AI app.']
-          : ['Not connected', 'The AI connection is off.'];
+    const connected = status === 'connected';
     this.body.replaceChildren(
+      h('span', { class: cx('dc-mcp__dot', `dc-mcp__dot--${status}`) }),
       h(
-        'div',
+        'span',
         { class: 'dc-mcp__status', attrs: { role: 'status' } },
-        h('span', { class: cx('dc-mcp__dot', `dc-mcp__dot--${status}`) }),
-        title,
+        connected ? 'Connected' : 'Not connected',
       ),
-      h('span', { class: 'dc-mcp__hint' }, hint),
+      ...(connected && clientName ? [h('span', { class: 'dc-mcp__app' }, clientName)] : []),
       h(
         'button',
         {
           class: 'dc-mcp__link',
-          attrs: { type: 'button' },
+          attrs: { type: 'button', title: 'Connection settings' },
           on: { click: () => openSettingsAt(this.ctx, 'ai', 'mcp') },
         },
-        'Connection settings',
+        'Settings',
       ),
     );
   }
