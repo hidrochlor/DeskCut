@@ -163,6 +163,14 @@
   color: var(--dc-color-yellow);
 }
 
+.dc-layers__btn--delete {
+  color: var(--dc-color-text-faint);
+}
+
+.dc-layers__btn--delete:hover:not(:disabled) {
+  color: var(--dc-color-red);
+}
+
 .dc-layers__add {
   /* As many buttons per line as fit; they move to a new line instead of breaking their text. */
   display: grid;

@@ -122,6 +122,28 @@ export class TextPanel extends Component {
           h('span', { class: cx('dc-textp__kind', `dc-textp__kind--${kind}`) }, icon('text', 12)),
           h('span', { class: 'dc-textp__words' }, words),
           h('span', { class: 'dc-textp__time' }, formatTime(clip.startSec)),
+          h(
+            'button',
+            {
+              class: 'dc-textp__delete',
+              attrs: {
+                type: 'button',
+                'aria-label': `Delete ${words}`,
+                title: row.locked ? `${row.name} is locked` : 'Delete this text',
+                disabled: row.locked,
+              },
+              on: {
+                click: (e) => {
+                  // Not also a click or Enter on the item itself.
+                  e.stopPropagation();
+                  this.ctx.edit.deleteClip(clip.id);
+                },
+                dblclick: (e) => e.stopPropagation(),
+                keydown: (e) => e.stopPropagation(),
+              },
+            },
+            icon('trash', 13),
+          ),
         );
       }),
     );

@@ -12,7 +12,7 @@ import { fullPose, keyAt, keyPoseAt, withKey, type ClipKey } from '@shared/motio
 import { LIMITS, type Channel, type Ease } from '@shared/motion/MotionSpec';
 import type { Clip } from '@shared/types/project';
 import { CommandBundle, type Command } from '@shared/commands/Command';
-import { AddRow } from '@shared/commands/rowCommands';
+import { AddRow, RemoveRow } from '@shared/commands/rowCommands';
 import { activeVersion } from '@shared/project/createProject';
 import {
   clipAt,
@@ -94,6 +94,19 @@ export class EditOps {
     const ids = this.store.get().editor.selectedClipIds;
     if (ids.length === 0) return false;
     return this.actions.execute(new DeleteClips(ids));
+  }
+
+  /** The bin buttons on rows (Layers, timeline). Says how to get it back. */
+  deleteRow(rowId: string): boolean {
+    const row = activeVersion(this.store.get().project).rows.find((r) => r.id === rowId);
+    if (!row || !this.actions.execute(new RemoveRow(rowId))) return false;
+    this.actions.notify(`Deleted ${row.name}. Ctrl+Z brings it back.`);
+    return true;
+  }
+
+  /** The bin button on a text item. */
+  deleteClip(clipId: string): boolean {
+    return this.actions.execute(new DeleteClips([clipId]));
   }
 
   /** True if splitting at the playhead would do something (for enabling the Split button). */

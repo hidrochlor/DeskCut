@@ -595,3 +595,30 @@
   color: var(--dc-color-frame);
   cursor: pointer;
 }
+
+/* Delete a row: shows when the pointer is on its label. */
+.dc-tl__label-delete {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: var(--dc-radius-sm);
+  background: var(--dc-color-panel-2);
+  color: var(--dc-color-text-muted);
+  opacity: 0;
+  transform: translateY(-50%);
+}
+
+.dc-tl__label:hover .dc-tl__label-delete,
+.dc-tl__label-delete:focus-visible {
+  opacity: 1;
+}
+
+.dc-tl__label-delete:hover {
+  color: var(--dc-color-red);
+}

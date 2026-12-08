@@ -485,3 +485,28 @@ describe('Board (edit.md)', () => {
     expect(ctx.store.get().project.board?.keep).toEqual([{ at: 7, note: 'win', by: 'you' }]);
   });
 });
+
+describe('Deleting rows and text', () => {
+  it('has a bin on each Layers row, timeline label and text item', () => {
+    const rows = (): string[] => activeVersion(ctx.store.get().project).rows.map((r) => r.name);
+    ctx.actions.openPanel('layers');
+    const before = rows().length;
+    all('.dc-layers__add-btn')[1]!.click();
+    all('.dc-layers__add-btn')[2]!.click();
+    expect(rows()).toHaveLength(before + 2);
+    const added = rows();
+    q<HTMLButtonElement>('.dc-layers__btn--delete:not(:disabled)')!.click();
+    expect(rows()).toHaveLength(added.length - 1);
+    q<HTMLButtonElement>('.dc-tl__label-delete')!.click();
+    expect(rows()).toHaveLength(added.length - 2);
+    ctx.actions.undo();
+    ctx.actions.undo();
+    expect(rows()).toEqual(added);
+
+    ctx.style.addTextAtPlayhead('title', { edit: false });
+    ctx.actions.openPanel('text');
+    expect(all('.dc-textp__item')).toHaveLength(1);
+    q<HTMLButtonElement>('.dc-textp__delete')!.click();
+    expect(all('.dc-textp__item')).toHaveLength(0);
+  });
+});

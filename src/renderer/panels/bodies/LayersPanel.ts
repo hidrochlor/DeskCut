@@ -19,7 +19,7 @@ interface RowDrag {
 /**
  * Every timeline row of the active version (screen 12). Picture rows higher in the list
  * show over the ones below. Drag the handle to reorder, eye/speaker to hide or mute, lock to protect.
- * Double-click a name to rename; right-click a row to rename or delete it.
+ * Double-click a name to rename; the bin (or right-click) deletes a row.
  */
 export class LayersPanel extends Component {
   private body!: HTMLElement;
@@ -170,8 +170,28 @@ export class LayersPanel extends Component {
         },
         icon('lock', 14),
       ),
+      this.deleteButton(row, version),
     );
     return li;
+  }
+
+  private deleteButton(row: Row, version: Version): HTMLButtonElement {
+    const lastVideo = row.kind === 'video' && version.rows.filter((r) => r.kind === 'video').length === 1;
+    const label = `Delete ${row.name}`;
+    return h(
+      'button',
+      {
+        class: 'dc-layers__btn dc-layers__btn--delete',
+        attrs: {
+          type: 'button',
+          'aria-label': label,
+          title: row.locked ? 'Unlock it to delete' : lastVideo ? 'The last video row stays' : label,
+          disabled: row.locked || lastVideo,
+        },
+        on: { click: () => void this.ctx.edit.deleteRow(row.id) },
+      },
+      icon('trash', 14),
+    );
   }
 
   private addButton(kind: RowKind, label: string): HTMLButtonElement {

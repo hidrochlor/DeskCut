@@ -180,7 +180,8 @@ export class TimelineView extends Component {
     const firstVideo = version.rows.find((r) => r.kind === 'video');
     const main = mainRow(version);
     for (const row of version.rows) {
-      this.labels.append(this.label(row, row === main));
+      const lastVideo = row.kind === 'video' && version.rows.filter((r) => r.kind === 'video').length === 1;
+      this.labels.append(this.label(row, row === main, !row.locked && !lastVideo));
       const lane = h('div', {
         class: cx(
           'dc-tl__lane',
@@ -361,7 +362,7 @@ export class TimelineView extends Component {
   }
 
   /** Row label: the row's type icon and its number ("Video 2" → film icon, 2); full name on hover. */
-  private label(row: Row, isMain = false): HTMLElement {
+  private label(row: Row, isMain: boolean, deletable: boolean): HTMLElement {
     const number = /(\d+)\s*$/.exec(row.name)?.[1] ?? '';
     const state = [isMain ? 'Main, the story' : '', row.hidden ? 'hidden' : '', row.locked ? 'locked' : '']
       .filter(Boolean)
@@ -381,6 +382,17 @@ export class TimelineView extends Component {
       icon(ROW_ICONS[row.kind], 14),
       h('span', { class: 'dc-tl__label-num' }, number),
       row.locked ? h('span', { class: 'dc-tl__label-lock' }, icon('lock', 9, 2.4)) : null,
+      deletable
+        ? h(
+            'button',
+            {
+              class: 'dc-tl__label-delete',
+              attrs: { type: 'button', 'aria-label': `Delete ${row.name}`, title: `Delete ${row.name}` },
+              on: { click: () => void this.ctx.edit.deleteRow(row.id) },
+            },
+            icon('trash', 11),
+          )
+        : null,
     );
   }
 
