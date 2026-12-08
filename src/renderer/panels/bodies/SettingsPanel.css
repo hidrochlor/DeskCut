@@ -1,12 +1,13 @@
 /* Screen 10 · Settings. Values follow the design canvas (scene "settings"). */
 .dc-settings {
   display: flex;
-  flex-wrap: wrap;
-  min-height: 460px;
+  /* One size for every section, so the dialog never jumps; long sections scroll inside. */
+  height: min(620px, calc(100vh - 80px));
 }
 
 .dc-settings__nav {
   flex: 0 0 220px;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -71,17 +72,20 @@
 }
 
 .dc-settings__main {
-  flex: 999 1 560px;
+  flex: 1 1 0;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
 .dc-settings__head {
+  flex: none;
+  height: 60px;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  padding: 16px 12px 14px 22px;
+  padding: 0 12px 0 22px;
   border-bottom: 1px solid var(--dc-color-border);
 }
 
@@ -89,18 +93,22 @@
   font-family: var(--dc-font-display);
   font-size: 26px;
   font-weight: 600;
-}
-
-.dc-settings__sub {
-  margin-top: var(--dc-space-1);
-  font-family: var(--dc-font-mono);
-  font-size: var(--dc-text-sm);
-  color: var(--dc-color-text-muted);
+  align-self: stretch;
+  display: flex;
+  align-items: center;
 }
 
 .dc-settings__content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
+}
+
+/* Sections keep their own height and let the content scroll. */
+.dc-settings__content > * {
+  flex-shrink: 0;
 }
 
 .dc-settings__grid {
@@ -463,14 +471,15 @@
 
 /* Settings → Connections: MCP / API key */
 .dc-settings__tabs {
+  align-self: stretch;
   display: flex;
   gap: var(--dc-space-1);
-  padding: var(--dc-space-2) 22px 0;
-  border-bottom: 1px solid var(--dc-color-border);
+  font-family: var(--dc-font-body);
+  font-weight: 400;
 }
 
 .dc-settings__tab {
-  height: 34px;
+  margin-bottom: -1px;
   padding: 0 12px;
   border: none;
   border-bottom: 2px solid transparent;

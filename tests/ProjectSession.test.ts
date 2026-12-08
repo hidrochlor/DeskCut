@@ -439,6 +439,12 @@ describe('AI connection', () => {
 
   it('Connect screen: add to an app, copy, switches, status', async () => {
     q<HTMLButtonElement>('.dc-topbar__plug')!.click();
+    expect(q('.dc-mcp__status')?.textContent).toBe('Not connected');
+    expect(q('.dc-settings')).toBeNull();
+    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(q('.dc-mcp')).toBeNull();
+    q<HTMLButtonElement>('.dc-topbar__plug')!.click();
+    q<HTMLButtonElement>('.dc-mcp__link')!.click();
     await vi.waitFor(() => expect(q('.dc-connect__key')?.textContent).toBe('dk-AAAA-BBBB-CCCC-DDDD'));
     expect(q('.dc-connect__status-text')?.textContent).toContain('Waiting for your AI to connect');
 
@@ -570,7 +576,7 @@ describe('In-app chat (P10)', () => {
     expect(q('.dc-chat__empty-title')?.textContent).toBe('Chat with your AI right here');
     expect(q<HTMLTextAreaElement>('.dc-chat__input')!.disabled).toBe(true);
     q<HTMLButtonElement>('.dc-chat__cta')!.click();
-    expect(q('.dc-settings__title')?.textContent).toBe('Connections');
+    expect(q('.dc-settings__tab[aria-selected="true"]')?.textContent).toBe('API key');
     const input = q<HTMLInputElement>('.dc-settings__key-input')!;
     expect(input.type).toBe('password');
     input.value = 'bad';

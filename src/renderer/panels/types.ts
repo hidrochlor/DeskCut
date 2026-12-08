@@ -8,9 +8,10 @@ import type { DockSide, PanelId } from '../state/AppState';
  *  side                  full-height card on the right
  *  near                  next to the thing that was clicked (falls back to top-left without an anchor)
  *  dialog                centred, dims the whole app
- * Every placement but dialog can also be docked beside the canvas (see isDockable).
+ *  popover               small pop-up under the button that opened it; a click elsewhere closes it
+ * Every placement but dialog and popover can also be docked beside the canvas (see isDockable).
  */
-export type PanelPlacement = 'top-left' | 'top-right' | 'side' | 'near' | 'dialog';
+export type PanelPlacement = 'top-left' | 'top-right' | 'side' | 'near' | 'dialog' | 'popover';
 
 /** Colour of the dot next to the panel title; maps to a token in tokens.css. */
 export type PanelTone = 'accent' | 'yellow' | 'green' | 'muted';
@@ -41,9 +42,9 @@ export interface PanelDefinition {
   createBody(ctx: AppContext): Component;
 }
 
-/** Every panel except dialogs can be docked beside the canvas. */
+/** Every panel except dialogs and pop-ups can be docked beside the canvas. */
 export function isDockable(def: PanelDefinition): boolean {
-  return def.placement !== 'dialog';
+  return def.placement !== 'dialog' && def.placement !== 'popover';
 }
 
 /** The side a panel docks to from its dock button: left-hand panels go left, the rest right. */

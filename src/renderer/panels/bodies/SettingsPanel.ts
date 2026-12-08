@@ -92,7 +92,6 @@ export class SettingsPanel extends Component {
   private section: SectionId;
   private nav!: HTMLElement;
   private title!: HTMLElement;
-  private sub!: HTMLElement;
   private content!: HTMLElement;
 
   constructor(private readonly ctx: AppContext) {
@@ -117,7 +116,6 @@ export class SettingsPanel extends Component {
   protected render(): HTMLElement {
     this.nav = h('nav', { class: 'dc-settings__nav', attrs: { 'aria-label': 'Settings sections' } });
     this.title = h('div', { class: 'dc-settings__title' });
-    this.sub = h('div', { class: 'dc-settings__sub' });
     this.content = h('div', { class: 'dc-settings__content' });
     const close = (): void => this.ctx.actions.closePanel();
     return h(
@@ -130,7 +128,7 @@ export class SettingsPanel extends Component {
         h(
           'div',
           { class: 'dc-settings__head' },
-          h('div', {}, this.title, this.sub),
+          this.title,
           h(
             'button',
             {
@@ -182,6 +180,7 @@ export class SettingsPanel extends Component {
   private go(id: SectionId): void {
     this.section = id;
     this.draw(this.ctx.store.get());
+    this.content.scrollTop = 0;
   }
 
   private draw(state: Readonly<AppState>): void {
@@ -197,8 +196,8 @@ export class SettingsPanel extends Component {
     const inEditor = state.session.screen === 'editor';
     if (!inEditor && this.section === 'project') this.section = 'import';
     this.drawNav(inEditor);
-    this.title.textContent = TITLES[this.section];
-    this.sub.textContent = this.section === 'project' ? 'ONLY THIS VIDEO' : 'ALL PROJECTS';
+    // Connections has its tabs where other sections have their title.
+    this.title.replaceChildren(this.section === 'ai' ? this.connectionTabs() : TITLES[this.section]);
     clear(this.content);
     if (this.section === 'project') this.content.append(...this.projectSection(state));
     else if (this.section === 'import') this.content.append(...this.importSection(state));
@@ -735,8 +734,8 @@ export class SettingsPanel extends Component {
 
   /* Connections: an AI app over MCP, or your own API key for the in-app chat. */
 
-  private aiSection(state: Readonly<AppState>): HTMLElement[] {
-    const tabs = h(
+  private connectionTabs(): HTMLElement {
+    return h(
       'div',
       { class: 'dc-settings__tabs', attrs: { role: 'tablist', 'aria-label': 'Connections' } },
       ...CONNECTION_TABS.map(([id, label]) =>
@@ -749,6 +748,7 @@ export class SettingsPanel extends Component {
               click: () => {
                 this.tab = id;
                 this.draw(this.ctx.store.get());
+                this.content.scrollTop = 0;
               },
             },
           },
@@ -756,14 +756,17 @@ export class SettingsPanel extends Component {
         ),
       ),
     );
+  }
+
+  private aiSection(state: Readonly<AppState>): HTMLElement[] {
     if (this.tab === 'key') {
-      return [tabs, h('div', { class: 'dc-settings__rows' }, this.chatKeyRow(state))];
+      return [h('div', { class: 'dc-settings__rows' }, this.chatKeyRow(state))];
     }
     if (!this.mcpHost) {
       this.mcpHost = h('div', {});
       this.child(new McpConnection(this.ctx), this.mcpHost);
     }
-    return [tabs, this.mcpHost];
+    return [this.mcpHost];
   }
 
   /** P10: the creator's own API key for the chat in the AI panel. */

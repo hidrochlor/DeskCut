@@ -118,9 +118,16 @@ export class FloatingPanel extends Component {
     target?.focus();
   }
 
-  /** For "near" panels: places the card above the anchor, inside the host. */
+  /** "near" panels go above the anchor, pop-ups under it with their right edges lined up. */
   placeNear(anchor: PanelAnchor | null, host: DOMRect): void {
-    if (this.definition.placement !== 'near' || this.dock || !anchor || !this.card) return;
+    if (this.dock || !anchor || !this.card) return;
+    if (this.definition.placement === 'popover') {
+      const right = host.right - (anchor.left + anchor.width);
+      this.card.style.setProperty('top', `${anchor.top + anchor.height - host.top + GAP / 2}px`);
+      this.card.style.setProperty('right', `${Math.max(right, GAP)}px`);
+      return;
+    }
+    if (this.definition.placement !== 'near') return;
     const width = this.card.offsetWidth;
     const centre = anchor.left + anchor.width / 2 - host.left;
     const left = Math.min(Math.max(centre - width / 2, GAP), host.width - width - GAP);

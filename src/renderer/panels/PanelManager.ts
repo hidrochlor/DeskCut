@@ -39,6 +39,10 @@ export class PanelManager {
     window.addEventListener('keydown', onKey);
     this.cleanups.push(() => window.removeEventListener('keydown', onKey));
 
+    const onPress = (event: MouseEvent): void => this.closePopoverOnOutsidePress(event.target);
+    window.addEventListener('mousedown', onPress, true);
+    this.cleanups.push(() => window.removeEventListener('mousedown', onPress, true));
+
     this.cleanups.push(
       this.ctx.store.select(
         (s) => ({ id: s.ui.openPanel, anchor: s.ui.anchor }),
@@ -65,6 +69,14 @@ export class PanelManager {
     this.docked.clear();
   }
 
+  /** A pop-up closes on a press outside it; its own button is left to toggle it. */
+  private closePopoverOnOutsidePress(target: EventTarget | null): void {
+    const id = this.ctx.store.get().ui.openPanel;
+    if (id === null || this.ctx.panels.get(id)?.placement !== 'popover') return;
+    if (target instanceof Element && target.closest(`[data-panel="${id}"], [data-opens="${id}"]`)) return;
+    this.ctx.actions.closePanel();
+  }
+
   private show(id: string | null): void {
     const hadPanel = this.current !== null;
     this.current?.destroy();
@@ -85,7 +97,8 @@ export class PanelManager {
     if (!hadPanel && document.activeElement instanceof HTMLElement) {
       this.returnFocusTo = document.activeElement;
     }
-    const host = definition.placement === 'dialog' ? this.hosts.dialog : this.hosts.floating;
+    const overApp = definition.placement === 'dialog' || definition.placement === 'popover';
+    const host = overApp ? this.hosts.dialog : this.hosts.floating;
     const panel = new FloatingPanel(definition, this.ctx).mount(host);
     panel.placeNear(this.ctx.store.get().ui.anchor, host.getBoundingClientRect());
     panel.focus();

@@ -1,0 +1,54 @@
+/* The pop-up under the top bar's plug icon. */
+.dc-mcp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dc-space-1);
+  padding: var(--dc-space-3);
+}
+
+.dc-mcp__status {
+  display: flex;
+  align-items: center;
+  gap: var(--dc-space-2);
+  font-size: var(--dc-text-base);
+  font-weight: 600;
+}
+
+.dc-mcp__dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: var(--dc-radius-pill);
+}
+
+.dc-mcp__dot--connected {
+  background: var(--dc-color-green);
+}
+
+.dc-mcp__dot--waiting {
+  background: var(--dc-color-yellow);
+}
+
+.dc-mcp__dot--disconnected {
+  background: var(--dc-color-red);
+}
+
+.dc-mcp__hint {
+  font-size: var(--dc-text-sm);
+  color: var(--dc-color-text-muted);
+}
+
+.dc-mcp__link {
+  margin-top: var(--dc-space-2);
+  padding: var(--dc-space-2) 0 0;
+  border: none;
+  border-top: 1px solid var(--dc-color-border);
+  background: none;
+  color: var(--dc-color-accent-text);
+  font-size: var(--dc-text-md);
+  text-align: left;
+}
+
+.dc-mcp__link:hover {
+  text-decoration: underline;
+}

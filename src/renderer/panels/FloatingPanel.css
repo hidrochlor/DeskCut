@@ -49,6 +49,12 @@
   top: auto;
 }
 
+/* Under its button; top and right are set from the button's place. */
+.dc-panel--popover {
+  top: var(--dc-space-6);
+  right: var(--dc-space-2);
+}
+
 .dc-panel__header {
   flex: 0 0 auto;
   display: flex;

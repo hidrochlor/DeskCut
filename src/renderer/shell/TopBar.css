@@ -85,13 +85,12 @@
 }
 
 .dc-topbar__plug {
+  position: relative;
+  width: var(--dc-field-height);
   height: var(--dc-field-height);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 var(--dc-space-2);
-  font-size: var(--dc-text-sm);
-  white-space: nowrap;
+  display: grid;
+  place-items: center;
+  padding: 0;
   border-radius: var(--dc-radius-sm);
   border: none;
   background: transparent;
@@ -104,10 +103,13 @@
 }
 
 .dc-topbar__plug-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
   width: 7px;
   height: 7px;
-  flex: none;
   border-radius: var(--dc-radius-pill);
+  border: 1.5px solid var(--dc-color-chrome);
   background: var(--dc-color-text-faint);
 }
 

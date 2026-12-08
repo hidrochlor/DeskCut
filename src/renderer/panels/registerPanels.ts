@@ -3,6 +3,7 @@ import { AiPanel } from './bodies/AiPanel';
 import { ClipPanel } from './bodies/ClipPanel';
 import { ExportPanel } from './bodies/ExportPanel';
 import { LayersPanel } from './bodies/LayersPanel';
+import { MCP_STATUS_PANEL_ID, McpStatusPanel } from './bodies/McpStatusPanel';
 import { MediaPanel, mediaHeaderActions } from './bodies/MediaPanel';
 import { ReviewPanel } from './bodies/ReviewPanel';
 import { SettingsPanel } from './bodies/SettingsPanel';
@@ -128,6 +129,14 @@ export function registerPanels(registry: PanelRegistry): void {
     width: 820,
     frameless: true,
     createBody: (ctx) => new SettingsPanel(ctx),
+  });
+  registry.register({
+    id: MCP_STATUS_PANEL_ID,
+    title: 'MCP',
+    tone: 'accent',
+    placement: 'popover',
+    width: 260,
+    createBody: (ctx) => new McpStatusPanel(ctx),
   });
   registry.register({
     id: KIT_PANEL_ID,
