@@ -13,6 +13,7 @@ import { TransitionsPanel } from './bodies/TransitionsPanel';
 import { KitPanel } from './bodies/KitPanel';
 import { SOUND_PANEL_ID, SoundPanel } from './bodies/SoundPanel';
 import { VersionPanel } from './bodies/VersionPanel';
+import { HISTORY_PANEL_ID, HistoryPanel } from './bodies/HistoryPanel';
 import { VERSION_PANEL_ID } from '../state/VersionOps';
 import { KIT_PANEL_ID } from '../state/StyleOps';
 import type { PanelRegistry } from './PanelRegistry';
@@ -64,6 +65,14 @@ export function registerPanels(registry: PanelRegistry): void {
     width: 300,
     divider: false,
     createBody: (ctx) => new ClipPanel(ctx),
+  });
+  registry.register({
+    id: HISTORY_PANEL_ID,
+    title: 'History',
+    tone: 'accent',
+    placement: 'top-right',
+    width: 320,
+    createBody: (ctx) => new HistoryPanel(ctx),
   });
   registry.register({
     id: 'transitions',

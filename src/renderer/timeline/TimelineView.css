@@ -461,6 +461,19 @@
   color: var(--dc-color-text);
 }
 
+/* History: where the picked step changed the timeline. */
+.dc-tl__mark {
+  position: absolute;
+  top: 19px;
+  bottom: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  border: 2px solid var(--dc-color-notify);
+  border-radius: 5px;
+  background: var(--dc-color-accent-wash);
+  pointer-events: none;
+}
+
 /* Reviewing AI edits: what would be removed */
 .dc-tl__removed {
   position: absolute;

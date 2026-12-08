@@ -1,6 +1,13 @@
 import type { Recipe } from '@shared/recipes/recipe';
 import { CommandError, type Command } from '@shared/commands/Command';
-import { execute, executeVersions, redo, undo, type ExecuteOptions } from '@shared/commands/history';
+import {
+  execute,
+  executeVersions,
+  redo,
+  undo,
+  type ExecuteOptions,
+  type HistoryMeta,
+} from '@shared/commands/history';
 import type { BrandKit, StyleOverrides } from '@shared/style/brandKit';
 import type { Proposal, ProposalStatus } from '@shared/types/proposals';
 import { SetAspect } from '@shared/commands/rowCommands';
@@ -158,6 +165,16 @@ export class Actions {
       }
       throw error;
     }
+  }
+
+  /** Marks where the step picked in History changed the timeline (null clears it). */
+  setMark(spans: ReadonlyArray<{ from: number; to: number }> | null): void {
+    this.store.update('editor/mark', (s) => {
+      const editor = { ...s.editor };
+      if (spans && spans.length > 0) editor.mark = spans;
+      else delete editor.mark;
+      return { ...s, editor };
+    });
   }
 
   undo(): void {
@@ -439,7 +456,7 @@ export class Actions {
   }
 
   /** "As new version": adds a version (undoable) and switches to it. */
-  addVersion(version: Version, label: string): void {
+  addVersion(version: Version, label: string, meta: HistoryMeta = {}): void {
     this.store.update(`edit/${label}`, (s) => {
       const result = executeVersions(
         s.project,
@@ -447,6 +464,8 @@ export class Actions {
         label,
         [...s.project.versions, version],
         version.id,
+        Date.now(),
+        meta,
       );
       return {
         ...s,

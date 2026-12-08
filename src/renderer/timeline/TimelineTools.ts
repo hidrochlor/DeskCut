@@ -7,6 +7,8 @@ import { h } from '../core/dom';
 import { icon, type IconName } from '../core/icons';
 import type { AppContext } from '../state/AppContext';
 import { anchorOf } from '../shell/anchor';
+import { isPanelShown } from '../state/AppState';
+import { HISTORY_PANEL_ID } from '../panels/bodies/HistoryPanel';
 
 type ToolId =
   | 'split'
@@ -19,6 +21,7 @@ type ToolId =
   | 'recipe'
   | 'undo'
   | 'redo'
+  | 'history'
   | 'fit';
 
 const TOOLS: ReadonlyArray<{ id: ToolId; icon: IconName; label: string } | 'divider'> = [
@@ -33,6 +36,7 @@ const TOOLS: ReadonlyArray<{ id: ToolId; icon: IconName; label: string } | 'divi
   'divider',
   { id: 'undo', icon: 'undo', label: 'Undo' },
   { id: 'redo', icon: 'redo', label: 'Redo' },
+  { id: 'history', icon: 'clock', label: 'History (H)' },
   'divider',
   { id: 'fit', icon: 'fit', label: 'Fit the whole video' },
 ];
@@ -100,6 +104,10 @@ export class TimelineTools extends Component {
           : 'Keyframes: select a picture or text clip and put the playhead on it',
     );
     this.buttons.get('keyframe')?.classList.toggle('dc-tl__tool--on', Boolean(key?.key));
+    this.describe('history', `History: ${past.length} step${past.length === 1 ? '' : 's'} (H)`);
+    this.buttons
+      .get('history')
+      ?.classList.toggle('dc-tl__tool--on', isPanelShown(state.ui, HISTORY_PANEL_ID));
     this.enable('undo', Boolean(lastDone));
     this.enable('redo', Boolean(nextRedo));
     this.describe('undo', lastDone ? `Undo ${lastDone.label.toLowerCase()} (Ctrl+Z)` : 'Nothing to undo');
@@ -130,6 +138,7 @@ export class TimelineTools extends Component {
     if (id === 'undo') actions.undo();
     if (id === 'redo') actions.redo();
     if (id === 'fit') this.onFit();
+    if (id === 'history') actions.togglePanel(HISTORY_PANEL_ID, anchorOf(button));
     if (id === 'keyframe') edit.toggleKeyframe();
     if (id === 'duplicate') edit.duplicateSelected();
     if (id === 'recipe') actions.openPanel('transitions', anchorOf(button));

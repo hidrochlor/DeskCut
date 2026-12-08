@@ -14,6 +14,7 @@ import { isPanelShown, type AppState } from '../state/AppState';
 import { removedRanges } from '@shared/ai/edits';
 import { windowsOf, type MotionWindow } from '@shared/motion/motionWindows';
 import { REVIEW_PANEL_ID } from '../state/actions';
+import { HISTORY_PANEL_ID } from '../panels/bodies/HistoryPanel';
 import { MEDIA_DRAG_TYPE } from './dragTypes';
 import { TimelineTools } from './TimelineTools';
 import { drawPeaks, WaveformCache } from './waveforms';
@@ -138,6 +139,8 @@ export class TimelineView extends Component {
           isPanelShown(s.ui, REVIEW_PANEL_ID),
           s.review,
           s.project.proposals,
+          s.editor.mark,
+          isPanelShown(s.ui, HISTORY_PANEL_ID),
         ],
         () => this.draw(this.ctx.store.get()),
         shallowEqual,
@@ -208,6 +211,7 @@ export class TimelineView extends Component {
       this.lanes.append(lane);
     }
     this.drawRemoved(state, zoom);
+    this.drawMark(state, zoom);
     this.movePlayhead(state.editor.playheadSec);
     this.syncThumb();
   }
@@ -307,6 +311,21 @@ export class TimelineView extends Component {
             width >= 72 ? 'Close gap' : null,
           ),
         ),
+      );
+    }
+  }
+
+  /** Where the step picked in History changed things (while History is open). */
+  private drawMark(state: Readonly<AppState>, zoom: number): void {
+    for (const el of Array.from(this.content.querySelectorAll('.dc-tl__mark'))) el.remove();
+    if (!state.editor.mark || !isPanelShown(state.ui, HISTORY_PANEL_ID)) return;
+    for (const r of state.editor.mark) {
+      this.content.append(
+        h('div', {
+          class: 'dc-tl__mark',
+          style: { left: `${r.from * zoom}px`, width: `${Math.max(3, (r.to - r.from) * zoom)}px` },
+          attrs: { title: `Changed here: ${formatTime(r.from)}–${formatTime(r.to)}` },
+        }),
       );
     }
   }

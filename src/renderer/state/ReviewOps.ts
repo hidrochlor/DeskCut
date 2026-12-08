@@ -152,7 +152,7 @@ export class ReviewOps {
         this.actions.notify(result.error);
         return false;
       }
-      this.actions.addVersion(result.version, label);
+      this.actions.addVersion(result.version, label, { source: 'ai', steps: changes.map((c) => c.title) });
       this.actions.openPanel(VERSION_PANEL_ID);
       this.actions.setProposalStatus(p.id, 'applied');
       this.actions.setReview({ proposalId: null, selected: [] });
@@ -168,6 +168,7 @@ export class ReviewOps {
       this.actions.addVersion(
         { ...result.version, id: createId('ver'), name: uniqueName(state, `${base.name} · AI`) },
         label,
+        { source: 'ai', steps: changes.map((c) => c.title) },
       );
       ok = true;
     } else {
@@ -175,7 +176,10 @@ export class ReviewOps {
       // A recipe from your AI (apply_recipe) marks the clips it makes or changes, like one applied here.
       const recipe = /^Recipe: (.+)$/.exec(p.request ?? '')?.[1];
       const edits = new ApplyChanges(label, state.project, changes);
-      ok = this.actions.execute(recipe ? new ApplyRecipe(recipe, edits) : edits);
+      ok = this.actions.execute(recipe ? new ApplyRecipe(recipe, edits) : edits, {
+        source: 'ai',
+        steps: changes.map((c) => c.title),
+      });
     }
     if (!ok) return false;
     this.actions.setProposalStatus(p.id, 'applied');

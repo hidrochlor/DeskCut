@@ -13,12 +13,25 @@ export const HISTORY_LIMIT = 200;
 /** Edits with the same merge key within this time become one undo step (e.g. dragging a slider). */
 export const MERGE_WINDOW_MS = 1500;
 
+/** Who made a step: shown in the History panel. */
+export type HistorySource = 'you' | 'ai';
+
 export interface HistoryEntry {
   label: string;
   before: Version[];
   after: Version[];
   mergeKey?: string;
   at: number;
+  /** Who made it; missing means you. */
+  source?: HistorySource;
+  /** The single edits inside one step (an applied AI proposal lists its change titles). */
+  steps?: string[];
+}
+
+/** Extra facts about a step, for the History panel. */
+export interface HistoryMeta {
+  source?: HistorySource;
+  steps?: string[];
 }
 
 export interface HistoryState {
@@ -28,7 +41,7 @@ export interface HistoryState {
 
 export const emptyHistory = (): HistoryState => ({ past: [], future: [] });
 
-export interface ExecuteOptions {
+export interface ExecuteOptions extends HistoryMeta {
   mergeKey?: string;
   now?: number;
 }
@@ -64,6 +77,7 @@ export function execute(
         after: versions,
         at: now,
         ...(options.mergeKey !== undefined ? { mergeKey: options.mergeKey } : {}),
+        ...meta(options),
       };
   const past = merge ? [...history.past.slice(0, -1), entry] : [...history.past, entry].slice(-HISTORY_LIMIT);
 
@@ -80,8 +94,9 @@ export function executeVersions(
   versions: Version[],
   activeVersionId: string,
   now = Date.now(),
+  extra: HistoryMeta = {},
 ): ExecuteResult {
-  const entry: HistoryEntry = { label, before: project.versions, after: versions, at: now };
+  const entry: HistoryEntry = { label, before: project.versions, after: versions, at: now, ...meta(extra) };
   return {
     project: { ...project, versions, activeVersionId },
     history: { past: [...history.past, entry].slice(-HISTORY_LIMIT), future: [] },
@@ -103,6 +118,13 @@ export function redo(project: Project, history: HistoryState): ExecuteResult {
   return {
     project: restore(project, entry.after),
     history: { past: [...history.past, entry], future: rest },
+  };
+}
+
+function meta(m: HistoryMeta): HistoryMeta {
+  return {
+    ...(m.source && m.source !== 'you' ? { source: m.source } : {}),
+    ...(m.steps && m.steps.length > 0 ? { steps: [...m.steps] } : {}),
   };
 }
 

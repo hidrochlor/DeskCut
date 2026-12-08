@@ -375,3 +375,31 @@ describe('timeline placement rules', () => {
     expect(q('.dc-tl__gap')).toBeNull();
   });
 });
+
+describe('History panel', () => {
+  it('H opens it: steps newest first, AI steps list their edits, Undo takes the newest off', () => {
+    ctx.edit.addMedia('m-video');
+    ctx.actions.execute(new AddRow('video'), { source: 'ai', steps: ['Make room above', 'Name it'] });
+    key('h');
+    const items = all('.dc-history__item');
+    expect(items).toHaveLength(2);
+    expect(items[0]!.querySelector('.dc-history__who')?.textContent).toBe('AI');
+    expect(all('.dc-history__step').map((s) => s.textContent)).toEqual(['Make room above', 'Name it']);
+    expect(q('.dc-tl__tool[data-tool="history"]')?.classList.contains('dc-tl__tool--on')).toBe(true);
+    q<HTMLButtonElement>('.dc-history__undo')!.click();
+    expect(all('.dc-history__item')).toHaveLength(1);
+  });
+
+  it('clicking a step marks where it changed and moves the playhead there', () => {
+    ctx.edit.addMedia('m-video');
+    ctx.edit.addMedia('m-logo');
+    ctx.actions.togglePanel('history');
+    all('.dc-history__pick')[0]!.click();
+    expect(ctx.store.get().editor.mark).toEqual([{ from: 10, to: 15 }]);
+    expect(ctx.store.get().editor.playheadSec).toBe(10);
+    expect(q('.dc-tl__mark')).toBeTruthy();
+    ctx.actions.togglePanel('history');
+    expect(q('.dc-tl__mark')).toBeNull();
+  });
+});
+

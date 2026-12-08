@@ -1,4 +1,5 @@
 import type { AppContext } from '../state/AppContext';
+import { HISTORY_PANEL_ID } from '../panels/bodies/HistoryPanel';
 
 const FRAME_SEC = 1 / 30;
 
@@ -49,6 +50,12 @@ export const SHORTCUTS: readonly Shortcut[] = [
     description: 'Send the selected clip back (one row down, same time)',
     matches: (e) => ctrl(e) && !e.shiftKey && (e.key === '[' || e.code === 'BracketLeft'),
     run: (c) => void c.edit.restackSelected('back'),
+  },
+  {
+    keys: 'H',
+    description: 'Show or hide History',
+    matches: (e) => e.key.toLowerCase() === 'h' && !ctrl(e) && !e.altKey,
+    run: (c) => c.actions.togglePanel(HISTORY_PANEL_ID),
   },
   {
     keys: 'F',

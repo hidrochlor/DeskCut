@@ -77,6 +77,8 @@ export interface EditorState {
   selectedClipIds: string[];
   /** A short message after an edit that couldn't happen (e.g. the row is locked). */
   notice: string | null;
+  /** Where the step picked in History changed the timeline; drawn while History is open. */
+  mark?: ReadonlyArray<{ from: number; to: number }>;
 }
 
 export const DEFAULT_ZOOM = 40;
