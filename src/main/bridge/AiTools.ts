@@ -85,6 +85,7 @@ const PERMISSION_TEXT: Record<keyof AiPermissions, string> = {
   frames: 'looking at still frames',
   speech: "reading what's said",
   autoApply: 'applying edits',
+  boardFirst: 'editing without a plan on the board',
 };
 
 type Args = Record<string, unknown>;
@@ -507,6 +508,7 @@ export class AiTools {
 
   private applyRecipe(args: Args, client: string | null): ToolResult {
     const { project } = this.open();
+    const step = this.planStep(project, args);
     const version = findVersion(project, str(args['version']));
     const id = str(args['recipe']);
     const found = this.recipesOf(project).find((r) => r.recipe.id === id);
@@ -540,7 +542,9 @@ export class AiTools {
       },
       [{ title: found.recipe.name, ops }],
     );
-    return this.reply(project, version, proposal, 'Proposed');
+    const result = this.reply(project, version, proposal, 'Proposed');
+    if (proposal.changes.length > 0) this.markStep(project, step);
+    return result;
   }
 
   /* Board (P10) */
@@ -617,8 +621,50 @@ export class AiTools {
     };
   }
 
+  /**
+   * Edits follow the plan: the board must have steps (unless the user turned that off), and a
+   * proposal is for one step, by number or the one marked next. Throws with what to do instead.
+   */
+  private planStep(project: Project, args: Args): number | null {
+    if ({ ...DEFAULT_AI_PERMISSIONS, ...project.ai }.boardFirst === false) return null;
+    const steps = cleanBoard(project.board).steps ?? [];
+    if (steps.length === 0)
+      throw new ToolError(
+        'Plan first: this project has no steps on its board. Look at the footage, ask the user what they want, then call set_board with a goal and steps (one step per set of edits). After that, propose edits for one step at a time with "step".',
+      );
+    const asked = num(args['step']);
+    if (asked !== undefined) {
+      const index = Math.round(asked) - 1;
+      if (!steps[index]) throw new ToolError(`"step" must be 1 to ${steps.length}.`);
+      return index;
+    }
+    const next = steps.findIndex((s) => s.state === 'next');
+    const open = next >= 0 ? next : steps.findIndex((s) => s.state === 'later');
+    if (open < 0)
+      throw new ToolError(
+        'Every step on the board is done or waiting for review. Add a step with set_board first, then propose edits for it.',
+      );
+    return open;
+  }
+
+  /** Marks the step a proposal is for as waiting for review, so the board shows where things are. */
+  private markStep(project: Project, index: number | null): void {
+    if (index === null || !this.deps.setBoard) return;
+    const board = cleanBoard(project.board);
+    const steps = (board.steps ?? []).map((s, i) => (i === index ? { ...s, state: 'review' as const } : s));
+    this.deps.setBoard(
+      cleanBoard({
+        ...board,
+        steps,
+        updatedAt: (this.deps.now?.() ?? new Date()).toISOString(),
+        updatedBy: 'ai',
+      }),
+    );
+  }
+
   private proposeEdits(args: Args, client: string | null): ToolResult {
     const { project } = this.open();
+    const step = this.planStep(project, args);
     const version = findVersion(project, str(args['version']));
     const summary = str(args['summary'])?.slice(0, 160) ?? 'Suggested edits';
     const proposal = this.check(
@@ -637,7 +683,9 @@ export class AiTools {
       },
       args['changes'],
     );
-    return this.reply(project, version, proposal, 'Proposed');
+    const result = this.reply(project, version, proposal, 'Proposed');
+    if (proposal.changes.length > 0) this.markStep(project, step);
+    return result;
   }
 
   /**
@@ -646,6 +694,7 @@ export class AiTools {
    */
   private proposeShort(args: Args, client: string | null): ToolResult {
     const { project } = this.open();
+    const step = this.planStep(project, args);
     const version = findVersion(project, str(args['version']));
     const length = versionDuration(version);
     const raw = Array.isArray(args['moments']) ? args['moments'] : [];
@@ -695,7 +744,10 @@ export class AiTools {
         ...(layout ? { layout: layout as 'camera-top' | 'no-camera' | 'split' } : {}),
       },
     };
-    if (changes.length > 0) this.deps.propose(proposal);
+    if (changes.length > 0) {
+      this.deps.propose(proposal);
+      this.markStep(project, step);
+    }
     const total = changes.reduce(
       (n, c) =>
         n + (c.ops[0] as { from: number; to: number }).to - (c.ops[0] as { from: number; to: number }).from,

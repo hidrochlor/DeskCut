@@ -175,7 +175,8 @@ describe('recipes for the AI', () => {
   });
 
   it('apply_recipe proposes the steps as one change; save_recipe hands it to the app', async () => {
-    const { project, clipId } = shot();
+    const { project: shotProject, clipId } = shot();
+    const project = { ...shotProject, board: { steps: [{ title: 'Titles', state: 'next' as const }] } };
     const { t, proposals, saved } = tools(project);
     const out = await t.call('apply_recipe', {
       recipe: 'title-behind-horizon',

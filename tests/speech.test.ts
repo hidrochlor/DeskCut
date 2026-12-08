@@ -375,7 +375,11 @@ describe('the AI and speech', () => {
         return Promise.resolve(transcript);
       },
     } as unknown as SpeechService;
-    const snapshot: AiSnapshot = { project, folder: null, missing: [] };
+    const snapshot: AiSnapshot = {
+      project: { ...project, board: { steps: [{ title: 'Plan', state: 'next' as const }] } },
+      folder: null,
+      missing: [],
+    };
     const t = new AiTools({
       ffmpeg: 'ffmpeg',
       tempDir: tmpdir(),

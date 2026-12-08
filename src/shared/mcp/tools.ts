@@ -407,6 +407,10 @@ export const EDIT_TOOLS: readonly ToolDefinition[] = [
         ...version,
         summary: { type: 'string', description: 'One line, e.g. "Tighter cut: 4 slow stretches removed".' },
         request: { type: 'string', description: 'What the user asked for, in their words.' },
+        step: {
+          type: 'number',
+          description: 'Which board step (1 = first) these edits are for. Defaults to the step marked next.',
+        },
         changes: changesSchema,
       },
       required: ['summary', 'changes'],
@@ -444,6 +448,11 @@ export const EDIT_TOOLS: readonly ToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
+        step: {
+          type: 'number',
+          description: 'Which board step (1 = first) these edits are for. Defaults to the step marked next.',
+        },
+
         ...version,
         summary: { type: 'string', description: 'One line, e.g. "60 s Short: 3 best moments".' },
         request: { type: 'string' },
@@ -483,6 +492,11 @@ export const RECIPE_TOOLS: readonly ToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
+        step: {
+          type: 'number',
+          description: 'Which board step (1 = first) these edits are for. Defaults to the step marked next.',
+        },
+
         ...version,
         recipe: { type: 'string', description: 'Recipe id from deskcut://recipes.' },
         args: {
@@ -586,7 +600,8 @@ export const RESOURCES: readonly ResourceDefinition[] = [
 export const SERVER_INSTRUCTIONS =
   'DeskCut is a video editor. These tools read the project the user has open in DeskCut. ' +
   'Start with get_project, then get_board (what this video is meant to be) and get_timeline. Times are seconds on the timeline. ' +
-  'If the board is empty, look at the footage and ask the user what they want, then fill it in with set_board; keep its steps up to date as you work. ' +
+  'Always plan before you edit: if the board has no steps, look at the footage, ask the user what they want, and fill in the board with set_board (goal, story, must keep, and steps: one step per set of edits). ' +
+  'Then do one step at a time: propose_edits, propose_short or apply_recipe with step = its number. DeskCut marks that step "waiting for review" and refuses edits while the board has no steps. ' +
   'For "where are the slow/quiet parts" use get_audio_levels and get_scene_changes; use get_frames to look at moments; use get_transcript for what is said. ' +
   'To change the project, use propose_edits: the user reviews and applies the changes in DeskCut. ' +
   'Group edits into changes the user can accept one by one, give each a plain title, and fix rejected ones with update_proposal. ' +

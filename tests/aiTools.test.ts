@@ -1,3 +1,4 @@
+import { DEFAULT_AI_PERMISSIONS } from '@shared/types/project';
 // @vitest-environment node
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -234,11 +235,41 @@ describe.skipIf(!ffmpegWorks)('with real FFmpeg', () => {
 describe('proposing edits', () => {
   const p0 = projectWithMedia();
   const v = activeVersion(p0);
-  const project = run(
-    p0,
-    new AddClip(rowId(v, 'Video 1'), 'm-video', 0),
-    new AddClip(rowId(v, 'Sound 1'), 'm-song', 0),
-  );
+  const project = {
+    ...run(p0, new AddClip(rowId(v, 'Video 1'), 'm-video', 0), new AddClip(rowId(v, 'Sound 1'), 'm-song', 0)),
+    board: { steps: [{ title: 'Tighten the cut', state: 'next' as const }] },
+  };
+
+  it('refuses edits until the board has a plan, then marks the step waiting for review', async () => {
+    const boards: unknown[] = [];
+    const make = (p: typeof project | Project): AiTools =>
+      new AiTools({
+        ffmpeg: 'ffmpeg',
+        tempDir: tmpdir(),
+        snapshot: () => ({ project: p, folder: null, missing: [] }),
+        log: () => undefined,
+        propose: () => undefined,
+        setBoard: (b) => boards.push(b),
+      });
+    const edit = { summary: 'x', changes: [{ title: 'Cut', ops: [{ op: 'delete_range', from: 1, to: 2 }] }] };
+    const unplanned = { ...project, board: undefined };
+    const refused = await make(unplanned as Project).call('propose_edits', edit);
+    expect(refused.isError).toBe(true);
+    expect(JSON.stringify(refused.content)).toContain('Plan first');
+
+    const ok = await make(project).call('propose_edits', edit);
+    expect(ok.isError).toBeFalsy();
+    expect(boards.at(-1)).toMatchObject({
+      steps: [{ title: 'Tighten the cut', state: 'review' }],
+      updatedBy: 'ai',
+    });
+
+    const off = await make({
+      ...unplanned,
+      ai: { ...DEFAULT_AI_PERMISSIONS, boardFirst: false },
+    } as Project).call('propose_edits', edit);
+    expect(off.isError).toBeFalsy();
+  });
 
   it('checks the changes, hands the proposal to the app and tells the AI what happened', async () => {
     const proposals: unknown[] = [];

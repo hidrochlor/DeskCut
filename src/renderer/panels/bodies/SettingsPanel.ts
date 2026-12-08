@@ -84,6 +84,7 @@ const AI_SWITCHES: ReadonlyArray<{ key: keyof AiPermissions; label: string }> = 
   { key: 'soundLevels', label: 'Listen to sound levels' },
   { key: 'frames', label: 'Look at still frames when it asks' },
   { key: 'speech', label: "Read what's said (written down on this PC)" },
+  { key: 'boardFirst', label: 'Plan on the board first, then edit one step at a time' },
   { key: 'autoApply', label: 'Apply edits without asking me' },
 ];
 

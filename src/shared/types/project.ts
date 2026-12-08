@@ -239,6 +239,8 @@ export interface AiPermissions {
   speech?: boolean;
   /** Proposals are applied without review (P5). Off by default. */
   autoApply: boolean;
+  /** Edits only follow a plan: the board needs steps, and each proposal is for one step. On by default. */
+  boardFirst?: boolean;
 }
 
 export const DEFAULT_AI_PERMISSIONS: AiPermissions = {
@@ -247,6 +249,7 @@ export const DEFAULT_AI_PERMISSIONS: AiPermissions = {
   frames: true,
   speech: true,
   autoApply: false,
+  boardFirst: true,
 };
 
 export interface Project {

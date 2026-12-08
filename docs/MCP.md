@@ -107,3 +107,9 @@ Example: "use fade in left at 8:12" when there is no transition called that.
 - A proposal can't touch another version unless it says so.
 - Rejected edits come back with a reason the AI can read and fix ("8:12 is inside clip c7, no cut there — add `split` first").
 - Nothing applies without the user, unless "Apply edits without asking me" is on, and even then export and brand-kit changes still ask.
+
+## Plan first (board before edits)
+
+On by default, per project (Settings → This project → "Plan on the board first, then edit one step at a time").
+`propose_edits`, `propose_short` and `apply_recipe` are refused while the board has no steps; the error tells the AI to look at the footage, ask the user, and fill the board with `set_board`.
+Each proposal is for one step: `step` (1 = first), or the step marked next. When the proposal arrives, that step becomes "waiting for review"; applying or discarding it in Review moves it to done or back to next.

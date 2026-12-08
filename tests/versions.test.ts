@@ -236,7 +236,7 @@ describe('following the action', () => {
 
 describe('the AI and versions', () => {
   it('proposes a Short as moments; applying makes the new version, the original stays', async () => {
-    const p = fullCut();
+    const p = { ...fullCut(), board: { steps: [{ title: 'Plan', state: 'next' as const }] } };
     const proposals: Proposal[] = [];
     const snapshot: AiSnapshot = { project: p, folder: null, missing: [] };
     const tools = new AiTools({
