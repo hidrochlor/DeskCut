@@ -219,7 +219,20 @@ Design: canvas page "v3 · As built + chat & board" (A Chat, B Board, C History)
 3. ✅ **Chat in the AI panel.** First provider: Anthropic (more can be added in `PROVIDER_MODELS` and `CHAT_PROVIDERS`). Settings → AI holds the creator's own API key: checked with the provider before saving, encrypted by Windows for this user (Electron `safeStorage`) in `chat-key.json` in the app data folder, never in a project, never sent to the UI (only its last 4 characters); no subscription login in third-party apps. The main process (`ChatService`) keeps the conversation, streams replies over plain HTTPS (no extra library) and runs the same tools as MCP (plus `read_resource`, since the chat model can't read MCP resources), with the client name "DeskCut chat" so Review says FROM THE CHAT. Edits still go through Review. Chat is the first tab, Edits stays; Activity folded into steps (one folded group per reply, and one for an AI app connected over MCP). Fast / Balanced / Best map to Haiku / Sonnet / Opus 5.5; the cost line is an estimate from the token counts the provider reports (prices in `shared/chat/chat.ts`, checked December 2026). The + button tags the selected clips (with ids, row and times for the AI) or the playhead. Cost control: prompt caching on instructions and tools; frames from earlier turns are replaced by a note; at most 24 tool rounds per reply. The conversation lives while the app is open and starts over when another project opens (not saved).
 4. ~~Dictation~~: left out for now (SCREENS.md → Removed / not doing).
 
-**Next in P10:** nothing left; dictation stays out for now. Ideas for later: keep chats with the project, a second provider.
+5. ✅ **Polish after first use (December 2026).**
+   - **Board:** + and × respond at once and new rows get the cursor. Must keep is picture tiles from the footage: click to jump, click the time to type a new one, an arrow moves it to the playhead, and the same spot can't be added twice. References take pictures (drop, paste, choose; shrunk into the project, the AI gets only their notes) as well as notes and links. Look & sound shows the style's colours and caption look. Steps have Review and Start. The goal is a headline with shape and length. "Edit parts" is a small dropdown. An AI change shows even while the cursor rests in a field.
+   - **Plan first (board before edits):** the AI's `propose_edits`, `propose_short` and `apply_recipe` are refused while the board has no steps. Each proposal is for one step (`step`, or the one marked next), which shows "waiting for review". Apply or discard moves it to done or back to next. Per-project switch, on by default (MCP.md → Plan first).
+   - **Review inside the AI panel:** it opens in place of Chat / Edits, and ‹ goes back to the tab you came from. The old Review panel id stays registered for saved layouts.
+   - **Connections:** Settings → Connections with MCP and API key tabs in the header. The plug icon opens a one-line pop-up (MCP connected / not connected · Settings). The Connect dialog is gone. Settings keeps one size on every section, so it never jumps.
+   - **Keys:** Settings → Keyboard shortcuts, grouped (Playback, Editing, History & saving, Views & panels, Mouse & more) with search, read from the list the app runs. Space plays and pauses everywhere except text fields and dialogs, even right after clicking a button.
+   - **Rows and text:** a bin on each Layers row, timeline row label (on hover) and Text item. Ctrl+Z brings it back; the last video row stays.
+   - **Smaller fixes:** full screen keeps the video's shape; the import picker opens where you last imported from; the Start screen's "How to get the best cut" is Import footage → Write the script → First cut → Polish.
+
+**Next in P10:** dictation stays out for now. Ideas for later:
+
+- Keep chats with the project, and a second provider.
+- Detachable sound (expand in place for J/L cuts, detach on request), weighed against always-attached; not started.
+- A clicked control sometimes needing a second click was reported but couldn't be reproduced; it needs the exact steps.
 
 ## Later (candidates, not scheduled)
 

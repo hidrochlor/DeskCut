@@ -83,7 +83,8 @@ deskcut/
       panels/                FloatingPanel, PanelManager, panel registry, one file per panel body
       preview/PreviewEngine.ts   plays the timeline in the frame; follows the playhead
       timeline/              TimelineView (ruler, rows, clips, drag/trim/drop), waveforms
-      services/              Playback (master clock), ProjectSession (autosave, open, create), Shortcuts, MediaBridge, WindowDropHandler
+      services/              Playback (master clock), ProjectSession (autosave, open, create), Shortcuts (one grouped list: runs the keys, fills Settings → Keyboard shortcuts; Space caught first), MediaBridge, WindowDropHandler
+      board/                 BoardView and its cards (MomentsCard with MomentThumbnails, ReferencesCard, LookCard), BoardFields
       state/EditOps.ts       everyday edits that pick rows/clips before running a Command
       state/VersionOps.ts    new Short / copy / rename / delete, shape buttons, follow the action, bring in changes
       state/StyleOps.ts      brand kit + this video's style: set, reset, save to kit, kit drafts, add text
@@ -108,7 +109,7 @@ Project
   proposals: [Proposal]             // waiting in Review
   requestedFeatures: [{ text, at }] // things the AI was asked for but can't do
   recipes?: [Recipe]                // P9: saved with this project (all-project ones live in settings.json)
-  board?: { goal, words, target{min,max}, story[{name,sec}], keep[{at,note,by?}], refs, look, sound,
+  board?: { goal, words, target{min,max}, story[{name,sec}], keep[{at,note,by?}], refs, pictures[{data,note}], look, sound,
             steps[{title,state}], notes, instead{asked: what instead}, updatedAt, updatedBy }   // P10, shared/board/board.ts; written out as edit.md
 
 Version

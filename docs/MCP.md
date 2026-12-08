@@ -8,17 +8,18 @@ MCP is the standard plug between an AI app (the MCP _client_: Claude Desktop or 
 2. "Add to an AI app" lists apps DeskCut can set up itself (Claude Desktop today; it merges into the app's settings and keeps a backup). "Copy setup for other apps" copies the `mcpServers` entry for any MCP-capable app.
 3. The entry starts DeskCut's own executable in Node mode with `out/main/mcp.js`, and passes `DESKCUT_BRIDGE` (where the app writes its address) and `DESKCUT_KEY`.
 4. **One key per PC.** The MCP program sends it with every call; the app refuses calls without it and refuses web pages. The AI only ever sees the project that is open. "New key" invalidates old setups.
-5. The plug icon dot: green = an AI app is connected (it says hello every 20 s), yellow = waiting.
+5. The plug icon dot: green = an AI app is connected (it says hello every 20 s), yellow = waiting. Click it for a one-line pop-up: MCP connected / not connected, the app's name, and a link to Settings.
 
-**In-app chat (P10).** The chat in the AI panel uses these same tools, run by the app itself with the creator's own API key (Settings → AI). It adds one tool, `read_resource(uri)`, because a chat model can't read MCP resources. Its proposals carry the client name "DeskCut chat" (Review shows FROM THE CHAT). The MCP permission switches apply to the chat too.
+**In-app chat (P10).** The chat in the AI panel uses these same tools, run by the app itself with the creator's own API key (Settings → Connections → API key). It adds one tool, `read_resource(uri)`, because a chat model can't read MCP resources. Its proposals carry the client name "DeskCut chat" (Review shows FROM THE CHAT). The MCP permission switches apply to the chat too.
 
 How a call travels: AI app → `deskcut-mcp` (stdin/stdout, MCP JSON-RPC) → HTTP POST to `127.0.0.1:<port>/rpc` → app runs the tool on the open project → result back the same way.
 
-## Permission switches (Connect screen, stored per project)
+## Permission switches (Settings → This project, stored per project)
 
 - Read the timeline and clip names — on
 - Listen to sound levels — on
 - Look at still frames when it asks — on
+- Plan on the board first, then edit one step at a time — **on** (see Plan first)
 - Apply edits without asking me — **off** (proposals only)
 
 ## Resources (read every session)
