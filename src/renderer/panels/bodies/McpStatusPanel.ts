@@ -39,7 +39,7 @@ export class McpStatusPanel extends Component {
       h(
         'span',
         { class: 'dc-mcp__status', attrs: { role: 'status' } },
-        connected ? 'Connected' : 'Not connected',
+        connected ? 'MCP connected' : 'MCP not connected',
       ),
       ...(connected && clientName ? [h('span', { class: 'dc-mcp__app' }, clientName)] : []),
       h(

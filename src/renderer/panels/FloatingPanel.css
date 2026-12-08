@@ -49,7 +49,7 @@
   top: auto;
 }
 
-/* Under its button; top and right are set from the button's place. */
+/* Under its button; top and left are set from the button's place. */
 .dc-panel--popover {
   width: max-content;
   top: var(--dc-space-6);

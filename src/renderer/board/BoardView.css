@@ -574,12 +574,12 @@
   padding: 0;
   border: none;
   background: none;
-  color: var(--dc-color-text-muted);
+  color: var(--dc-color-accent-text);
   font-size: var(--dc-text-sm);
 }
 
 .dc-board__source:hover {
-  color: var(--dc-color-text);
+  text-decoration: underline;
 }
 
 /* Steps: title over its state */

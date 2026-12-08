@@ -439,7 +439,7 @@ describe('AI connection', () => {
 
   it('Connect screen: add to an app, copy, switches, status', async () => {
     q<HTMLButtonElement>('.dc-topbar__plug')!.click();
-    expect(q('.dc-mcp__status')?.textContent).toBe('Not connected');
+    expect(q('.dc-mcp__status')?.textContent).toBe('MCP not connected');
     expect(q('.dc-settings')).toBeNull();
     document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     expect(q('.dc-mcp')).toBeNull();
