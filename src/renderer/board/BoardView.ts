@@ -31,6 +31,10 @@ export class BoardView extends Component {
   private body!: HTMLElement;
   private shownBoard: ProjectBoard | undefined | null = null;
   private pending = false;
+  /** A mouse button is held on the board: rebuilding now would swallow the click. */
+  private pointerHeld = false;
+  /** A field is saving: wait until focus has moved on before rebuilding. */
+  private saving = false;
 
   constructor(private readonly ctx: AppContext) {
     super();
@@ -39,30 +43,58 @@ export class BoardView extends Component {
   protected render(): HTMLElement {
     this.body = h('div', { class: 'dc-board', attrs: { role: 'region', 'aria-label': 'Board (edit.md)' } });
     // Typing: don't rebuild under the cursor; catch up when the field is left.
-    this.body.addEventListener('focusout', () => {
-      queueMicrotask(() => {
-        if (this.pending && !this.body.contains(document.activeElement))
-          this.update(this.ctx.store.get(), true);
-      });
-    });
+    this.body.addEventListener('focusout', () => this.flushSoon());
+    this.body.addEventListener('pointerdown', () => (this.pointerHeld = true));
     return this.body;
   }
 
   protected override onMount(): void {
     this.own(this.ctx.store.subscribe((state) => this.update(state)));
+    const release = (): void => {
+      if (!this.pointerHeld) return;
+      this.pointerHeld = false;
+      this.flushSoon();
+    };
+    this.listen(window, 'pointerup', release);
+    this.listen(window, 'pointercancel', release);
     this.update(this.ctx.store.get(), true);
   }
 
+  /** Rebuilds when the board changed. Only a text field or a half-done click holds it back. */
   private update(state: Readonly<AppState>, force = false): void {
     const board = state.project.board;
     if (!force && board === this.shownBoard) return;
-    if (!force && this.body.contains(document.activeElement)) {
+    if (!force && (this.saving || this.pointerHeld || this.isTyping())) {
       this.pending = true;
       return;
     }
     this.pending = false;
     this.shownBoard = board;
+    const partsOpen = this.body.querySelector('details')?.open ?? false;
     this.body.replaceChildren(...this.content(state));
+    const parts = this.body.querySelector('details');
+    if (parts) parts.open = partsOpen;
+  }
+
+  private isTyping(): boolean {
+    const el = document.activeElement;
+    return (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && this.body.contains(el);
+  }
+
+  /** After the current event is over (focus moved, click delivered), shows what's waiting. */
+  private flushSoon(): void {
+    setTimeout(() => {
+      if (!this.isMounted || !this.pending || this.pointerHeld || this.isTyping()) return;
+      this.update(this.ctx.store.get(), true);
+    });
+  }
+
+  /** A save from a field's change event, which fires before focus reaches the next control. */
+  private commit(save: () => void): void {
+    this.saving = true;
+    save();
+    this.saving = false;
+    this.flushSoon();
   }
 
   private content(state: Readonly<AppState>): HTMLElement[] {
@@ -171,7 +203,7 @@ export class BoardView extends Component {
       h(
         'div',
         { class: 'dc-board__row' },
-        this.input(p.name, 'Part', (v) => this.patchList('story', i, { name: v })),
+        this.input(p.name, 'Part', (v) => this.patchList('story', i, { name: v }), `story-${i}`),
         this.timeInput(p.sec, 'Length', (sec) => this.patchList('story', i, { sec })),
         this.remove(`Remove ${p.name}`, () => this.removeAt('story', i)),
       ),
@@ -202,7 +234,10 @@ export class BoardView extends Component {
         { class: 'dc-board__edit' },
         h('summary', {}, 'Edit parts'),
         ...rows,
-        this.add('+ Part', () => this.append('story', { name: `Part ${parts.length + 1}`, sec: 30 })),
+        this.add('+ Part', () => {
+          this.append('story', { name: `Part ${parts.length + 1}`, sec: 30 });
+          this.focusField(`story-${parts.length}`);
+        }),
       ),
     );
   }
@@ -226,26 +261,15 @@ export class BoardView extends Component {
               class: 'dc-board__chip-x',
               attrs: { type: 'button', 'aria-label': `Remove ${w}` },
               on: {
-                click: () => this.ctx.actions.editBoard({ words: (b.words ?? []).filter((x) => x !== w) }),
+                click: () =>
+                  this.ctx.actions.editBoard({ words: (this.current().words ?? []).filter((x) => x !== w) }),
               },
             },
             '×',
           ),
         ),
       ),
-      h('input', {
-        class: 'dc-board__chip-add',
-        attrs: { type: 'text', placeholder: '+ mood word', 'aria-label': 'Add a mood word', maxlength: 40 },
-        on: {
-          keydown: (e) => {
-            const input = e.target as HTMLInputElement;
-            if (e.key !== 'Enter' || !input.value.trim()) return;
-            e.preventDefault();
-            this.ctx.actions.editBoard({ words: [...(b.words ?? []), input.value.trim()] });
-            input.value = '';
-          },
-        },
-      }),
+      this.wordInput(),
     );
     const t = b.target;
     return this.card(
@@ -257,15 +281,41 @@ export class BoardView extends Component {
         'div',
         { class: 'dc-board__row' },
         h('span', { class: 'dc-board__small' }, 'Length'),
-        this.timeInput(t?.min ?? 0, 'Shortest', (min) =>
-          this.ctx.actions.editBoard({ target: { min, max: Math.max(min, t?.max ?? min) } }),
-        ),
+        this.timeInput(t?.min ?? 0, 'Shortest', (min) => {
+          const max = Math.max(min, this.current().target?.max ?? min);
+          this.ctx.actions.editBoard({ target: { min, max } });
+        }),
         h('span', { class: 'dc-board__small' }, 'to'),
-        this.timeInput(t?.max ?? 0, 'Longest', (max) =>
-          this.ctx.actions.editBoard({ target: { min: Math.min(max, t?.min ?? max), max } }),
-        ),
+        this.timeInput(t?.max ?? 0, 'Longest', (max) => {
+          const min = Math.min(max, this.current().target?.min ?? max);
+          this.ctx.actions.editBoard({ target: { min, max } });
+        }),
       ),
     );
+  }
+
+  /** Enter adds the word and keeps the cursor here for the next one; leaving the field adds it too. */
+  private wordInput(): HTMLInputElement {
+    const add = (input: HTMLInputElement): boolean => {
+      const word = input.value.trim();
+      input.value = '';
+      if (word) this.ctx.actions.editBoard({ words: [...(this.current().words ?? []), word] });
+      return Boolean(word);
+    };
+    return h('input', {
+      class: 'dc-board__chip-add',
+      attrs: { type: 'text', placeholder: '+ mood word', 'aria-label': 'Add a mood word', maxlength: 40 },
+      on: {
+        change: (e) => this.commit(() => add(e.target as HTMLInputElement)),
+        keydown: (e) => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          if (!add(e.target as HTMLInputElement)) return;
+          this.update(this.ctx.store.get(), true);
+          this.body.querySelector<HTMLInputElement>('.dc-board__chip-add')?.focus();
+        },
+      },
+    });
   }
 
   private keepCard(b: ProjectBoard): HTMLElement {
@@ -289,14 +339,18 @@ export class BoardView extends Component {
             },
             formatTime(m.at),
           ),
-          this.input(m.note, 'What happens here', (v) => this.patchList('keep', i, { note: v })),
+          this.input(m.note, 'What happens here', (v) => this.patchList('keep', i, { note: v }), `keep-${i}`),
           m.by === 'you' ? h('span', { class: 'dc-board__you' }, 'You') : null,
           this.remove(`Remove the moment at ${formatTime(m.at)}`, () => this.removeAt('keep', i)),
         ),
       ),
-      this.add('+ Add at the playhead', () =>
-        this.append('keep', { at: this.ctx.store.get().editor.playheadSec, note: '', by: 'you' }),
-      ),
+      this.add('+ Add at the playhead', () => {
+        const at = this.ctx.store.get().editor.playheadSec;
+        this.append('keep', { at, note: '', by: 'you' });
+        // Moments are kept in time order, so find where the new one landed.
+        const index = (this.current().keep ?? []).findIndex((m) => !m.note && Math.abs(m.at - at) < 0.01);
+        this.focusField(`keep-${index}`);
+      }),
     );
   }
 
@@ -309,11 +363,14 @@ export class BoardView extends Component {
         h(
           'div',
           { class: 'dc-board__row' },
-          this.input(r, 'A note or a link', (v) => this.setAt('refs', i, v)),
+          this.input(r, 'A note or a link', (v) => this.setAt('refs', i, v), `refs-${i}`),
           this.remove('Remove this reference', () => this.removeAt('refs', i)),
         ),
       ),
-      this.add('+ Reference', () => this.append('refs', 'New reference')),
+      this.add('+ Reference', () => {
+        this.append('refs', 'New reference');
+        this.focusField(`refs-${refs.length}`);
+      }),
     );
   }
 
@@ -360,7 +417,7 @@ export class BoardView extends Component {
           'div',
           { class: cx('dc-board__step', `dc-board__step--${s.state}`) },
           h('span', { class: 'dc-board__num' }, s.state === 'done' ? '✓' : String(i + 1)),
-          this.input(s.title, 'Step', (v) => this.patchList('steps', i, { title: v })),
+          this.input(s.title, 'Step', (v) => this.patchList('steps', i, { title: v }), `steps-${i}`),
           select,
           s.state === 'review'
             ? h(
@@ -376,7 +433,10 @@ export class BoardView extends Component {
           this.remove(`Remove step ${i + 1}`, () => this.removeAt('steps', i)),
         );
       }),
-      this.add('+ Step', () => this.append('steps', { title: `Step ${steps.length + 1}`, state: 'later' })),
+      this.add('+ Step', () => {
+        this.append('steps', { title: `Step ${steps.length + 1}`, state: 'later' });
+        this.focusField(`steps-${steps.length}`);
+      }),
     );
   }
 
@@ -423,12 +483,20 @@ export class BoardView extends Component {
     return h('span', { class: 'dc-board__label' }, text);
   }
 
-  private input(value: string, label: string, save: (v: string) => void): HTMLInputElement {
+  /** Puts the cursor in a new row, its placeholder text selected, ready to type over. */
+  private focusField(field: string): void {
+    const input = this.body.querySelector<HTMLInputElement>(`[data-field="${field}"]`);
+    input?.focus();
+    input?.select();
+  }
+
+  private input(value: string, label: string, save: (v: string) => void, field: string): HTMLInputElement {
     const input = h('input', {
       class: 'dc-board__input',
       attrs: { type: 'text', 'aria-label': label, placeholder: label, maxlength: 120 },
+      dataset: { field },
       on: {
-        change: (e) => save((e.target as HTMLInputElement).value),
+        change: (e) => this.commit(() => save((e.target as HTMLInputElement).value)),
         keydown: (e) => {
           if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
         },
@@ -442,7 +510,7 @@ export class BoardView extends Component {
     const area = h('textarea', {
       class: 'dc-board__area',
       attrs: { rows: 2, placeholder, 'aria-label': placeholder },
-      on: { change: (e) => save((e.target as HTMLTextAreaElement).value) },
+      on: { change: (e) => this.commit(() => save((e.target as HTMLTextAreaElement).value)) },
     });
     area.value = value;
     return area;
@@ -455,7 +523,7 @@ export class BoardView extends Component {
       on: {
         change: (e) => {
           const parsed = parseTime((e.target as HTMLInputElement).value);
-          if (parsed !== null) save(parsed);
+          if (parsed !== null) this.commit(() => save(parsed));
           else (e.target as HTMLInputElement).value = sec ? formatTime(sec) : '';
         },
       },
