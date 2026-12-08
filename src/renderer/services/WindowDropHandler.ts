@@ -40,9 +40,12 @@ export class WindowDropHandler {
       if (this.depth === 0) this.actions.setDropActive(false);
     });
     on('drop', (e) => {
+      // Something in the app (a board reference) may have taken the files already.
+      const taken = e.defaultPrevented;
       e.preventDefault();
       this.depth = 0;
       this.actions.setDropActive(false);
+      if (taken) return;
       const files = Array.from(e.dataTransfer?.files ?? []);
       if (files.length > 0 && this.holdFiles()) {
         this.actions.addPending(this.media.pathsOf(files));

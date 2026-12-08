@@ -549,8 +549,10 @@ export class AiTools {
     const { project } = this.open();
     this.deps.log('Read the board');
     const board = cleanBoard(project.board);
+    const { pictures, ...words } = board;
     const out = {
-      board,
+      // Picture data is long and unreadable as text; the AI gets each picture's note.
+      board: pictures ? { ...words, pictureNotes: pictures.map((p) => p.note) } : words,
       empty: isEmptyBoard(board),
       cantDoYet: checkedByDeskCut(project),
       editMd: boardToMarkdown(project),

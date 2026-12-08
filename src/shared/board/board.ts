@@ -2,6 +2,7 @@ import { formatTime } from '../project/resolution';
 import type {
   BoardMoment,
   BoardPart,
+  BoardPicture,
   BoardStep,
   BoardStepState,
   Project,
@@ -21,6 +22,8 @@ const LIMITS = {
   parts: 12,
   keep: 30,
   refs: 12,
+  pictures: 8,
+  pictureData: 200_000,
   steps: 12,
   notes: 2000,
   maxSec: 6 * 3600,
@@ -83,6 +86,16 @@ export function cleanBoard(raw: unknown): ProjectBoard {
     .map((r) => text(r, LIMITS.short))
     .filter((r): r is string => Boolean(r));
   if (refs.length) out.refs = refs;
+  const pictures = list(o['pictures'], LIMITS.pictures)
+    .map((p): BoardPicture | null => {
+      const r = p && typeof p === 'object' ? (p as Record<string, unknown>) : {};
+      const data = r['data'];
+      if (typeof data !== 'string' || data.length > LIMITS.pictureData) return null;
+      if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data)) return null;
+      return { data, note: text(r['note'], LIMITS.short) ?? '' };
+    })
+    .filter((p): p is BoardPicture => p !== null);
+  if (pictures.length) out.pictures = pictures;
   const look = text(o['look'], LIMITS.text);
   if (look) out.look = look;
   const sound = text(o['sound'], LIMITS.text);
@@ -162,10 +175,10 @@ export function boardToMarkdown(project: Pick<Project, 'name' | 'requestedFeatur
     'Must keep',
     (b.keep ?? []).map((m) => `- ${formatTime(m.at)} ${m.note}${m.by === 'you' ? ' (added by you)' : ''}`),
   );
-  section(
-    'References',
-    (b.refs ?? []).map((r) => `- ${r}`),
-  );
+  section('References', [
+    ...(b.refs ?? []).map((r) => `- ${r}`),
+    ...(b.pictures ?? []).map((p) => `- (picture) ${p.note || 'no note'}`),
+  ]);
   section('Look', b.look ? [b.look] : []);
   section('Sound', b.sound ? [b.sound] : []);
   const mark: Record<BoardStepState, string> = { done: 'x', review: '~', next: ' ', later: ' ' };

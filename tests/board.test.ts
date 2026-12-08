@@ -123,3 +123,16 @@ describe('the AI and the board', () => {
     expect(bad.isError).toBe(true);
   });
 });
+
+describe('reference pictures', () => {
+  it('keeps small image data only, and writes just the note to edit.md', () => {
+    const data = 'data:image/jpeg;base64,AAAA';
+    const board = cleanBoard({
+      pictures: [{ data, note: 'thumbnail style' }, { data: 'https://example.com/a.jpg' }],
+    });
+    expect(board.pictures).toEqual([{ data, note: 'thumbnail style' }]);
+    const md = boardToMarkdown({ name: 'x', board });
+    expect(md).toContain('- (picture) thumbnail style');
+    expect(md).not.toContain('base64');
+  });
+});

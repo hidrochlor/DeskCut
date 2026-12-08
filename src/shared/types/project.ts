@@ -290,6 +290,13 @@ export interface BoardMoment {
   by?: 'you' | 'ai';
 }
 
+/** A reference picture, kept small inside the project file. */
+export interface BoardPicture {
+  /** A `data:image/…;base64,` URL. */
+  data: string;
+  note: string;
+}
+
 export type BoardStepState = 'next' | 'later' | 'review' | 'done';
 
 export interface BoardStep {
@@ -312,6 +319,8 @@ export interface ProjectBoard {
   keep?: BoardMoment[];
   /** What it should feel like: "thumbnail style I like", a link. */
   refs?: string[];
+  /** Pictures that show what it should feel like. */
+  pictures?: BoardPicture[];
   look?: string;
   sound?: string;
   steps?: BoardStep[];

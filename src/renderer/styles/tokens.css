@@ -36,6 +36,12 @@
   --dc-color-red: #f07070;
   --dc-color-backdrop: rgb(8 8 10 / 0.65);
 
+  /* Tiles on the board that have no picture */
+  --dc-color-tile-1: #2a2340;
+  --dc-color-tile-2: #1c3036;
+  --dc-color-tile-3: #233126;
+  --dc-color-shade: rgb(8 8 10 / 0.7); /* text over a picture */
+
   /* Type */
   --dc-font-display: 'Bitter', Georgia, serif;
   --dc-font-body: 'Inter', system-ui, sans-serif;

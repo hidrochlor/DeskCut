@@ -463,7 +463,25 @@ describe('Board (edit.md)', () => {
       .click();
     expect(ctx.store.get().project.board?.keep).toEqual([{ at: 4, note: '', by: 'you' }]);
     ctx.playback.seek(0);
-    q<HTMLButtonElement>('.dc-board__time')!.click();
+    q<HTMLButtonElement>('.dc-board__shot')!.click();
     expect(ctx.store.get().editor.playheadSec).toBe(4);
+  });
+
+  it('a moment can be retimed, and the same spot is not added twice', () => {
+    ctx.actions.editBoard({ keep: [{ at: 4, note: 'win', by: 'you' }] });
+    ctx.actions.showBoard(true);
+    ctx.edit.addMedia('m-video');
+    ctx.playback.seek(4);
+    all('.dc-board__add')
+      .find((b) => b.textContent?.includes('playhead'))!
+      .click();
+    expect(ctx.store.get().project.board?.keep).toHaveLength(1);
+
+    (document.activeElement as HTMLElement).blur();
+    q<HTMLButtonElement>('.dc-board__time')!.click();
+    const time = q<HTMLInputElement>('.dc-board__time-input')!;
+    time.value = '0:07';
+    time.dispatchEvent(new Event('change'));
+    expect(ctx.store.get().project.board?.keep).toEqual([{ at: 7, note: 'win', by: 'you' }]);
   });
 });
