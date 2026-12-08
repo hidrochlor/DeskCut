@@ -383,3 +383,35 @@
 .dc-canvas--board .dc-canvas__row {
   width: 100%;
 }
+
+/* Full screen: the picture keeps its shape, centred on black. */
+.dc-frame:fullscreen {
+  height: 100%;
+  aspect-ratio: auto;
+  background: #000;
+  --dc-fs-ratio: 16 / 9;
+  --dc-fs-w: 16;
+  --dc-fs-h: 9;
+}
+
+.dc-canvas[data-aspect='9:16'] .dc-frame:fullscreen {
+  --dc-fs-ratio: 9 / 16;
+  --dc-fs-w: 9;
+  --dc-fs-h: 16;
+}
+
+.dc-canvas[data-aspect='1:1'] .dc-frame:fullscreen {
+  --dc-fs-ratio: 1 / 1;
+  --dc-fs-w: 1;
+  --dc-fs-h: 1;
+}
+
+.dc-frame:fullscreen .dc-preview {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: min(100vw, 100vh * var(--dc-fs-w) / var(--dc-fs-h));
+  aspect-ratio: var(--dc-fs-ratio);
+  transform: translate(-50%, -50%);
+  border-radius: 0;
+}
