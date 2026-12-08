@@ -75,6 +75,11 @@ export class BoardView extends Component {
     };
     this.listen(window, 'pointerup', release);
     this.listen(window, 'pointercancel', release);
+    // The "Edit parts" dropdown closes on a click anywhere else.
+    this.listen(window, 'pointerdown', (e) => {
+      const menu = this.body.querySelector('details');
+      if (menu?.open && !menu.contains(e.target as Node)) menu.open = false;
+    });
     this.own(() => this.thumbs.destroy());
     this.update(this.ctx.store.get(), true);
   }
@@ -259,11 +264,15 @@ export class BoardView extends Component {
         'details',
         { class: 'dc-board__edit' },
         h('summary', {}, 'Edit parts'),
-        ...rows,
-        this.fields.add('+ Part', () => {
-          this.append('story', { name: `Part ${parts.length + 1}`, sec: 30 });
-          this.focusField(`story-${parts.length}`);
-        }),
+        h(
+          'div',
+          { class: 'dc-board__menu' },
+          ...rows,
+          this.fields.add('+ Part', () => {
+            this.append('story', { name: `Part ${parts.length + 1}`, sec: 30 });
+            this.focusField(`story-${parts.length}`);
+          }),
+        ),
       ),
     );
   }

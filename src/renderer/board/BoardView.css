@@ -115,16 +115,36 @@
   color: var(--dc-color-text-soft);
 }
 
+/* "Edit parts" is a dropdown: it floats under its label and leaves the cards where they are. */
+.dc-board__edit {
+  position: relative;
+  align-self: flex-start;
+}
+
 .dc-board__edit summary {
   cursor: pointer;
   font-size: var(--dc-text-sm);
   color: var(--dc-color-text-muted);
 }
 
-.dc-board__edit[open] {
+.dc-board__menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 5;
+  width: 300px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  padding: var(--dc-space-2);
+  border: 1px solid var(--dc-color-border);
+  border-radius: var(--dc-radius-md);
+  background: var(--dc-color-panel-2);
+  box-shadow: var(--dc-shadow-panel);
+}
+
+.dc-board__menu .dc-board__input:not(.dc-board__input--time) {
+  flex: 1 1 auto;
 }
 
 .dc-board__goal {
