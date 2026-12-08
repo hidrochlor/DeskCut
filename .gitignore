@@ -13,3 +13,7 @@ Thumbs.db
 
 # FFmpeg downloaded by scripts/ensure-binaries.mjs
 vendor/
+
+# Claude Code settings on this PC
+.claude/settings.json
+.claude/settings.local.json
