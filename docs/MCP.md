@@ -10,6 +10,8 @@ MCP is the standard plug between an AI app (the MCP _client_: Claude Desktop or 
 4. **One key per PC.** The MCP program sends it with every call; the app refuses calls without it and refuses web pages. The AI only ever sees the project that is open. "New key" invalidates old setups.
 5. The plug icon dot: green = an AI app is connected (it says hello every 20 s), yellow = waiting.
 
+**In-app chat (P10).** The chat in the AI panel uses these same tools, run by the app itself with the creator's own API key (Settings → AI). It adds one tool, `read_resource(uri)`, because a chat model can't read MCP resources. Its proposals carry the client name "DeskCut chat" (Review shows FROM THE CHAT). The MCP permission switches apply to the chat too.
+
 How a call travels: AI app → `deskcut-mcp` (stdin/stdout, MCP JSON-RPC) → HTTP POST to `127.0.0.1:<port>/rpc` → app runs the tool on the open project → result back the same way.
 
 ## Permission switches (Connect screen, stored per project)
@@ -41,6 +43,11 @@ Read (P4, built):
 - `get_scene_changes(version?, from?, to?, sensitivity?)` → times where the picture changes a lot (FFmpeg scene score)
 - `get_frames(version?, times[] | from+to+every)` → up to 12 JPEG stills, rendered with the export code
 - `get_transcript(version?, row?, from?, to?)` (P6b) → what's said, as short lines with timeline times; files not written down yet are started (or the AI is told the user must switch on Auto captions once to download the engine)
+
+Board (P10, built):
+
+- `get_board()` → the board (goal, mood words, target length, story parts, moments to keep, references, look, sound, steps, notes), `cantDoYet` (from DeskCut's log of refused requests, with what the AI will do instead) and the same as markdown (`editMd`); a hint when it is empty
+- `set_board(board)` → saves the fields sent (each replaces the old one) straight away, marked as the AI's; the user sees it on the board and can undo the AI's last change. It never touches the timeline. Unknown fields are ignored and named in the answer.
 
 Propose (P5, built):
 

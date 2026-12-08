@@ -210,6 +210,17 @@ Goal: where a clip goes, and what shows in front, is predictable without reading
 
 **Open (guesses on the board stand until changed):** Main stays the bottom row; dropping on a taken spot goes to the row above.
 
+### P10 — Board, chat and history (v3 screens, in progress)
+
+Design: canvas page "v3 · As built + chat & board" (A Chat, B Board, C History). Built in pieces, smallest first; each piece ends tested.
+
+1. ✅ **History.** Clock button next to Undo/Redo (and H) opens History: steps newest first with time, You/AI, what and where; AI steps list their edits; Undo on the newest takes it off; clicking a step marks where it changed on the timeline and moves the playhead. Undo stays newest-first only (undoing a middle step while keeping later ones breaks edits that depend on it). Nothing new is saved: history still lives only while the app is open.
+2. ✅ **Board (edit.md).** An optional `board` on the project (no schema bump; a broken one is dropped on open): goal, mood words, target length, story parts with lengths, must-keep moments, references, look, sound, steps, notes. "Checked by DeskCut" comes from DeskCut's own log of refused requests (`requestedFeatures`), never from typing; the AI may only add what it will do instead. `edit.md` is written next to `project.json` on every save and never read back. UI: FRAME / BOARD switch in the canvas, a Board button at the top of the rail (B, dot when the AI changed it), a strip pinned at the top of the AI panel. AI: `get_board`, `set_board`. Changed from the first plan: `set_board` saves straight away instead of going through Review, like `save_recipe`, because it never touches the timeline; the board offers "Undo AI change". Board edits are not part of Ctrl+Z (history covers the timeline only).
+3. ✅ **Chat in the AI panel.** First provider: Anthropic (more can be added in `PROVIDER_MODELS` and `CHAT_PROVIDERS`). Settings → AI holds the creator's own API key: checked with the provider before saving, encrypted by Windows for this user (Electron `safeStorage`) in `chat-key.json` in the app data folder, never in a project, never sent to the UI (only its last 4 characters); no subscription login in third-party apps. The main process (`ChatService`) keeps the conversation, streams replies over plain HTTPS (no extra library) and runs the same tools as MCP (plus `read_resource`, since the chat model can't read MCP resources), with the client name "DeskCut chat" so Review says FROM THE CHAT. Edits still go through Review. Chat is the first tab, Edits stays; Activity folded into steps (one folded group per reply, and one for an AI app connected over MCP). Fast / Balanced / Best map to Haiku / Sonnet / Opus 5.5; the cost line is an estimate from the token counts the provider reports (prices in `shared/chat/chat.ts`, checked December 2026). The + button tags the selected clips (with ids, row and times for the AI) or the playhead. Cost control: prompt caching on instructions and tools; frames from earlier turns are replaced by a note; at most 24 tool rounds per reply. The conversation lives while the app is open and starts over when another project opens (not saved).
+4. ~~Dictation~~: left out for now (SCREENS.md → Removed / not doing).
+
+**Next in P10:** nothing left; dictation stays out for now. Ideas for later: keep chats with the project, a second provider.
+
 ## Later (candidates, not scheduled)
 
 Ideas worth keeping, checked against the principle "building blocks, not features". None starts before the current phase is done.

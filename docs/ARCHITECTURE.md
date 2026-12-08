@@ -24,6 +24,9 @@ Electron main process ── BridgeServer ── services (media, analysis, expo
         │ IPC
         ▼
 Renderer (the UI) ── components, PanelManager, PreviewEngine, TimelineView
+
+In-app chat (P10): Renderer ──IPC──▶ ChatService (main) ──HTTPS + creator's key──▶ AI provider
+                                         └── runs the same AiTools as the MCP bridge
 ```
 
 - **Main** owns files, FFmpeg jobs and the project on disk. Heavy work never runs in the renderer.
@@ -47,6 +50,7 @@ deskcut/
       speech/transcript.ts   whisper JSON → words, words → caption lines, lines on the timeline per clip
       style/                 brandKit (kit, this video's changes, cleaning untrusted kits), textImage (names a drawn text picture)
       ai/edits.ts            the AI's edit language → commands, and the shared checker
+      chat/chat.ts           P10 chat: providers, Fast/Balanced/Best → model ids and prices, events, tags, chat instructions
       motion/                MotionSpec (poses, channels, eases), builtins, motionWindows (where transitions play), keyframes (clip keys), mask (edge / box masks)
       recipes/               recipe format with {{blanks}} (recipe.ts) and the built-ins (builtins.ts)
       Validator.ts           checks every edit, user or AI
@@ -64,6 +68,8 @@ deskcut/
       export/                ExportService (runs FFmpeg, progress, cancel, Quick Sync check), exportPlan (edit list → FFmpeg command)
       bridge/                BridgeServer (127.0.0.1 + key), AiTools (MCP tools on the open project), AiLink (status, activity), aiApps (AI app setup), audioLevels, sceneChanges, frames
       text/TextCache.ts      drawn text pictures (PNG) from the UI, plus where the text sits (<key>.box.json), for export and the AI's frames
+      chat/                  P10 in-app chat: ChatService (conversation, tool rounds, steps, cost), AnthropicClient (streamed Messages API), ChatKeyStore (the creator's key, encrypted by the OS), chatTypes
+      ipc/registerChatIpc.ts chat.* calls (key, send, stop, reset); replies go out as AI events { type: 'chat' }
       speech/                SpeechEngine (one-time download of whisper.cpp + model, fingerprints checked), SpeechService (sound → words, cached per file)
       ProposalService.ts     (P5)
     preload/
@@ -81,6 +87,8 @@ deskcut/
       state/EditOps.ts       everyday edits that pick rows/clips before running a Command
       state/VersionOps.ts    new Short / copy / rename / delete, shape buttons, follow the action, bring in changes
       state/StyleOps.ts      brand kit + this video's style: set, reset, save to kit, kit drafts, add text
+      state/ChatOps.ts       P10 chat: send/stop/new chat, + tags, key in Settings; new chat per project
+      chat/                  ChatView (Chat tab: messages, folded steps, Review cards, message box, cost), chatState (reply events → messages, tags)
       state/RecipeOps.ts     recipes: list (project, all projects, built in), apply as one undo step, save, rename, remove
       text/drawText.ts       draws a title / caption / callout on a transparent canvas
       services/TextImages.ts draws text once per look, keeps it for the preview, hands it to main
@@ -100,6 +108,8 @@ Project
   proposals: [Proposal]             // waiting in Review
   requestedFeatures: [{ text, at }] // things the AI was asked for but can't do
   recipes?: [Recipe]                // P9: saved with this project (all-project ones live in settings.json)
+  board?: { goal, words, target{min,max}, story[{name,sec}], keep[{at,note,by?}], refs, look, sound,
+            steps[{title,state}], notes, instead{asked: what instead}, updatedAt, updatedBy }   // P10, shared/board/board.ts; written out as edit.md
 
 Version
   id, name, aspect ("16:9" | "9:16" | "1:1")
@@ -138,7 +148,7 @@ BrandKit (global, in settings.json, schemaVersion 1)
   rules: [{ text, on }], answers?   // later: logo, intro, outro, transitions
 ```
 
-The project folder: `project.json`, `proxies/`, `waveforms/`, `frames/` (cache). Original media stays where it is; the project stores paths and a file hash to detect moves.
+The project folder: `project.json`, `edit.md` (P10: the board as markdown, written on every save, never read back), `proxies/`, `waveforms/`, `frames/` (cache). Original media stays where it is; the project stores paths and a file hash to detect moves.
 
 ## Timeline placement rules
 
@@ -164,6 +174,7 @@ Undo stores the versions before and after each step (`shared/commands/history.ts
 - An AI proposal is a list of Commands. Applying it pushes one bundle, so one undo removes the whole proposal.
 - The `Validator` (P4) checks AI edits before they become Commands: does the clip exist, is the time inside the video, is the transition type in `capabilities.ts`?
 - History keeps the last 200 steps and is not saved with the project.
+- Each step can say who made it (`source: 'ai'`; missing means you) and the single edits inside it (`steps`, the change titles of an applied AI proposal). The History panel shows them; `changedSpans` (`shared/commands/historyDiff.ts`) works out where a step changed the timeline by comparing clips before and after.
 
 ## Projects and saving
 
