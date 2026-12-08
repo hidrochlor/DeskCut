@@ -416,6 +416,21 @@ describe('Board (edit.md)', () => {
     expect(q('.dc-canvas')?.classList.contains('dc-canvas--board')).toBe(false);
   });
 
+  it('an AI change shows a dot and can be undone; the AI panel strip opens the board', () => {
+    ctx.actions.editBoard({ goal: 'Mine' });
+    ctx.actions.receiveAiBoard({ goal: 'From the AI', steps: [{ title: 'Cut', state: 'review' }] });
+    expect(ctx.store.get().editor.boardNew).toBe(true);
+    ctx.actions.togglePanel('ai');
+    q<HTMLButtonElement>('.dc-ai__board')!.click();
+    expect(ctx.store.get().editor.board).toBe(true);
+    expect(ctx.store.get().editor.boardNew).toBeUndefined();
+    expect(all('.dc-board__step')).toHaveLength(1);
+    all('.dc-board__ghost')
+      .find((b) => b.textContent?.includes('Undo AI change'))!
+      .click();
+    expect(ctx.store.get().project.board?.goal).toBe('Mine');
+  });
+
   it('adds a moment at the playhead and jumps back to it', () => {
     ctx.edit.addMedia('m-video');
     ctx.playback.seek(4);

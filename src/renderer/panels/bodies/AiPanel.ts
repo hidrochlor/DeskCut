@@ -1,4 +1,5 @@
 import type { Proposal, ProposedChange } from '@shared/types/proposals';
+import { isEmptyBoard } from '@shared/board/board';
 import { Component } from '../../core/Component';
 import { clear, cx, h } from '../../core/dom';
 import { icon } from '../../core/icons';
@@ -8,22 +9,28 @@ import type { AppState } from '../../state/AppState';
 import { KIT_PANEL_ID } from '../../state/StyleOps';
 import { describeOp } from './describeOp';
 import type { HeaderBar } from '../types';
+import { ChatView } from '../../chat/ChatView';
 import './AiPanel.css';
 
-type Tab = 'edits' | 'activity';
+type Tab = 'chat' | 'edits';
 const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
+  { id: 'chat', label: 'Chat' },
   { id: 'edits', label: 'Edits' },
-  { id: 'activity', label: 'Activity' },
 ];
 
 /**
- * The ✦ panel (screen 9): a feed of what your AI changed. A bigger edit is one row with a caret
- * that opens its steps; a small edit is just a row. Activity (what it looked at) is the other tab. Opening the panel clears the dot on the ✦ icon.
+ * The ✦ panel (screen 9, v3): the board strip on top, then Chat (P10: talk to your AI with your
+ * own key; what it looks at shows as steps, also for an AI app over MCP) or Edits (a feed of
+ * what your AI changed: a bigger edit is one row with a caret that opens its steps). Opening
+ * the panel clears the dot on the ✦ icon.
  */
 export class AiPanel extends Component implements HeaderBar {
   private body!: HTMLElement;
   private bar!: HTMLElement;
-  private tab: Tab = 'edits';
+  private strip!: HTMLElement;
+  private chatHost!: HTMLElement;
+  private editsHost!: HTMLElement;
+  private tab: Tab = 'chat';
   /** Ids of rows the user opened; kept across redraws. */
   private readonly open = new Set<string>();
 
@@ -32,7 +39,11 @@ export class AiPanel extends Component implements HeaderBar {
   }
 
   protected render(): HTMLElement {
-    this.body = h('div', { class: 'dc-ai' });
+    this.strip = h('div', { class: 'dc-ai__strip' });
+    // The chat stays mounted, so its message box keeps what you typed across redraws.
+    this.chatHost = h('div', { class: 'dc-ai__chat' });
+    this.editsHost = h('div', { class: 'dc-ai__edits' });
+    this.body = h('div', { class: 'dc-ai' }, this.strip, this.chatHost, this.editsHost);
     this.bar = h('div', { class: 'dc-ai__bar' });
     return this.body;
   }
@@ -43,9 +54,16 @@ export class AiPanel extends Component implements HeaderBar {
   }
 
   protected override onMount(): void {
+    this.child(new ChatView(this.ctx), this.chatHost);
     this.own(
       this.ctx.store.select(
-        (s) => ({ ai: s.ai, proposals: s.project.proposals }),
+        (s) => ({
+          ai: s.ai,
+          proposals: s.project.proposals,
+          board: s.project.board,
+          boardOn: Boolean(s.editor.board),
+          boardNew: Boolean(s.editor.boardNew),
+        }),
         () => this.draw(this.ctx.store.get()),
         shallowEqual,
       ),
@@ -53,10 +71,57 @@ export class AiPanel extends Component implements HeaderBar {
   }
 
   private draw(state: Readonly<AppState>): void {
-    clear(this.body);
     clear(this.bar);
     this.bar.append(...this.tabBar(state));
-    this.body.append(this.tab === 'edits' ? this.edits(state) : this.activity(state));
+    this.strip.replaceChildren(this.boardStrip(state));
+    this.chatHost.hidden = this.tab !== 'chat';
+    this.editsHost.hidden = this.tab !== 'edits';
+    clear(this.editsHost);
+    if (this.tab === 'edits') this.editsHost.append(this.edits(state));
+  }
+
+  /* Board strip (P10): always at the top, so the board never gets lost in the feed. */
+
+  private boardStrip(state: Readonly<AppState>): HTMLElement {
+    const steps = state.project.board?.steps ?? [];
+    const on = Boolean(state.editor.board);
+    const label = isEmptyBoard(state.project.board)
+      ? 'Empty: fill it in or ask your AI'
+      : steps.length
+        ? `${steps.filter((s) => s.state === 'done').length} of ${steps.length} steps done`
+        : 'Filled in';
+    return h(
+      'button',
+      {
+        class: cx('dc-ai__board', on && 'dc-ai__board--on'),
+        attrs: {
+          type: 'button',
+          title: 'Board (edit.md): what this video is · B',
+          'aria-pressed': String(on),
+        },
+        on: { click: () => this.ctx.actions.showBoard(!on) },
+      },
+      icon('board', 15),
+      h(
+        'span',
+        { class: 'dc-ai__board-text' },
+        h(
+          'span',
+          { class: 'dc-ai__board-title' },
+          'Board ',
+          h('span', { class: 'dc-ai__board-file' }, 'edit.md'),
+          state.editor.boardNew ? h('span', { class: 'dc-ai__board-new' }, 'updated') : null,
+        ),
+        steps.length
+          ? h(
+              'span',
+              { class: 'dc-ai__board-steps', attrs: { 'aria-hidden': 'true' } },
+              ...steps.map((s) => h('span', { class: `dc-ai__board-step dc-ai__board-step--${s.state}` })),
+            )
+          : h('span', { class: 'dc-ai__board-sub' }, label),
+      ),
+      h('span', { class: 'dc-ai__board-go' }, on ? 'On screen' : 'Open'),
+    );
   }
 
   /* Tabs + connection icon */
@@ -267,29 +332,6 @@ export class AiPanel extends Component implements HeaderBar {
     }
     const label = p.status === 'applied' ? 'Applied' : 'Discarded';
     return h('span', { class: 'dc-ai__when' }, `${label} · ${clock(p.createdAt)}`);
-  }
-
-  /* Activity */
-
-  private activity(state: Readonly<AppState>): HTMLElement {
-    const { activity } = state.ai;
-    if (activity.length === 0) {
-      return h('p', { class: 'dc-ai__empty' }, 'Nothing yet. This lists what your AI looked at.');
-    }
-    return h(
-      'div',
-      { class: 'dc-ai__feed' },
-      ...[...activity]
-        .reverse()
-        .map((a) =>
-          h(
-            'div',
-            { class: 'dc-ai__line' },
-            h('span', { class: 'dc-ai__time' }, a.at),
-            h('span', {}, a.text),
-          ),
-        ),
-    );
   }
 
   /** Example prompts, each with a copy button, to paste into your AI app. */

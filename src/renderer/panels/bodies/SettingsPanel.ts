@@ -2,6 +2,7 @@ import { DEFAULT_KIT, FONTS, type BrandKit, type FontName } from '@shared/style/
 import { DEFAULT_AI_PERMISSIONS, type AiPermissions, type ProjectType } from '@shared/types/project';
 import { Component } from '../../core/Component';
 import { clear, cx, h } from '../../core/dom';
+import { CHAT_PROVIDERS, type ChatProvider } from '@shared/chat/chat';
 import { icon } from '../../core/icons';
 import { shallowEqual } from '../../core/Store';
 import { shortFolder } from '../../format';
@@ -91,6 +92,12 @@ export class SettingsPanel extends Component {
   }
 
   private editing: 'title' | 'caption' | 'callout' | null = null;
+  /** P10 chat key form: what's typed (kept across redraws), and how saving went. */
+  private keyDraft = '';
+  private keyProvider: ChatProvider = CHAT_PROVIDERS[0]!.id;
+  private keyNote: { text: string; bad: boolean } | null = null;
+  private keyBusy = false;
+  private keyReplace = false;
 
   protected render(): HTMLElement {
     this.nav = h('nav', { class: 'dc-settings__nav', attrs: { 'aria-label': 'Settings sections' } });
@@ -149,6 +156,7 @@ export class SettingsPanel extends Component {
           session: s.session,
           available: s.media.available,
           ai: s.ai.status,
+          chatKey: s.chat.key,
         }),
         () => this.draw(this.ctx.store.get()),
         shallowEqual,
@@ -164,7 +172,11 @@ export class SettingsPanel extends Component {
   private draw(state: Readonly<AppState>): void {
     // Don't rebuild while the user is typing in a field of this dialog.
     const focused = document.activeElement;
-    if (this.content.contains(focused) && focused instanceof HTMLInputElement && focused.type === 'text') {
+    if (
+      this.content.contains(focused) &&
+      focused instanceof HTMLInputElement &&
+      (focused.type === 'text' || focused.type === 'password')
+    ) {
       return;
     }
     const inEditor = state.session.screen === 'editor';
@@ -739,6 +751,7 @@ export class SettingsPanel extends Component {
             this.button('Set up or change…', () => this.ctx.actions.openPanel('connect'), false),
           ),
         ),
+        this.chatKeyRow(state),
         h(
           'p',
           { class: 'dc-settings__rules-note' },
@@ -748,6 +761,170 @@ export class SettingsPanel extends Component {
         ),
       ),
     ];
+  }
+
+  /** P10: the creator's own API key for the chat in the AI panel. */
+  private chatKeyRow(state: Readonly<AppState>): HTMLElement {
+    const info = state.chat.key;
+    if (info === null && !this.ctx.chat.available) {
+      return h(
+        'div',
+        { class: 'dc-settings__row' },
+        h('span', { class: 'dc-settings__hint' }, 'The chat works in the DeskCut app only.'),
+      );
+    }
+    if (info === null) void this.ctx.chat.loadKey();
+    const provider =
+      CHAT_PROVIDERS.find((p) => p.id === (info?.provider ?? this.keyProvider)) ?? CHAT_PROVIDERS[0]!;
+    const hint = h(
+      'span',
+      { class: 'dc-settings__hint' },
+      'Talk to your AI in the AI panel with your own API key. The key stays encrypted on this PC, never in a project; you pay the provider directly.',
+    );
+    const note = this.keyNote
+      ? h(
+          'span',
+          {
+            class: this.keyNote.bad
+              ? 'dc-settings__key-note dc-settings__key-note--bad'
+              : 'dc-settings__key-note',
+            attrs: { role: 'status' },
+          },
+          this.keyNote.text,
+        )
+      : null;
+
+    if (info?.saved && !this.keyReplace) {
+      return h(
+        'div',
+        { class: 'dc-settings__row' },
+        h(
+          'span',
+          { class: 'dc-settings__row-text' },
+          `In-app chat · ${provider.name} key ending ${info.ending ?? '····'}`,
+          hint,
+          note,
+        ),
+        h(
+          'span',
+          { class: 'dc-settings__row-actions' },
+          this.button(
+            'Replace',
+            () => {
+              this.keyReplace = true;
+              this.keyNote = null;
+              this.draw(this.ctx.store.get());
+            },
+            false,
+          ),
+          this.button(
+            'Remove',
+            () => {
+              this.keyNote = { text: 'Key removed from this PC.', bad: false };
+              void this.ctx.chat.clearKey();
+            },
+            false,
+            true,
+          ),
+        ),
+      );
+    }
+
+    const input = h('input', {
+      class: 'dc-settings__input dc-settings__key-input',
+      attrs: {
+        type: 'password',
+        placeholder: provider.keyHint,
+        'aria-label': `${provider.name} API key`,
+        autocomplete: 'off',
+        spellcheck: 'false',
+        value: this.keyDraft,
+      },
+      on: {
+        input: () => (this.keyDraft = input.value),
+        keydown: (e) => {
+          if (e.key === 'Enter') save();
+        },
+      },
+    });
+    const save = (): void => {
+      if (this.keyBusy || !this.keyDraft.trim()) return;
+      this.keyBusy = true;
+      this.keyNote = { text: 'Checking the key…', bad: false };
+      this.draw(this.ctx.store.get());
+      void this.ctx.chat.saveKey(this.keyProvider, this.keyDraft).then((problem) => {
+        this.keyBusy = false;
+        if (problem) this.keyNote = { text: problem, bad: true };
+        else {
+          this.keyDraft = '';
+          this.keyReplace = false;
+          this.keyNote = { text: 'Saved. Open the AI panel to chat.', bad: false };
+        }
+        this.draw(this.ctx.store.get());
+      });
+    };
+    const select = h(
+      'select',
+      {
+        class: 'dc-settings__input dc-settings__key-provider',
+        attrs: { 'aria-label': 'Provider' },
+        on: {
+          change: () => {
+            const next = CHAT_PROVIDERS.find((p) => p.id === select.value);
+            if (next) this.keyProvider = next.id;
+          },
+        },
+      },
+      ...CHAT_PROVIDERS.map((p) =>
+        h('option', { attrs: { value: p.id, selected: p.id === this.keyProvider } }, p.name),
+      ),
+    );
+    const canSave = info?.canSave !== false;
+    return h(
+      'div',
+      { class: 'dc-settings__row dc-settings__row--key' },
+      h(
+        'span',
+        { class: 'dc-settings__row-text' },
+        'In-app chat · your API key',
+        hint,
+        h(
+          'span',
+          { class: 'dc-settings__key-form' },
+          select,
+          input,
+          this.button(this.keyBusy ? 'Checking…' : 'Save key', save, this.keyBusy || !canSave),
+          info?.saved
+            ? this.button(
+                'Cancel',
+                () => {
+                  this.keyReplace = false;
+                  this.keyDraft = '';
+                  this.keyNote = null;
+                  this.draw(this.ctx.store.get());
+                },
+                false,
+                true,
+              )
+            : null,
+        ),
+        canSave
+          ? h(
+              'a',
+              {
+                class: 'dc-settings__key-link',
+                attrs: { href: provider.keyPage, target: '_blank', rel: 'noreferrer' },
+              },
+              `Get a key from ${provider.name}`,
+            )
+          : h(
+              'span',
+              { class: 'dc-settings__key-note dc-settings__key-note--bad' },
+              "This PC can't keep a key encrypted, so DeskCut won't save one.",
+            ),
+        note,
+      ),
+    );
   }
 
   private button(label: string, onClick: () => void, disabled: boolean, quiet = false): HTMLButtonElement {

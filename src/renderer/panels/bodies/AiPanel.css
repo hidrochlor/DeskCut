@@ -2,6 +2,7 @@
 .dc-ai {
   display: flex;
   flex-direction: column;
+  min-height: 100%;
   gap: var(--dc-space-3);
   padding: var(--dc-space-3) var(--dc-space-4) var(--dc-space-4);
 }
@@ -280,19 +281,92 @@
   color: var(--dc-color-text-faint);
 }
 
-/* Activity */
-.dc-ai__line {
+/* Board strip (P10) */
+.dc-ai__board {
   display: flex;
+  align-items: center;
   gap: 10px;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--dc-color-divider);
-  font-size: var(--dc-text-md);
-  line-height: 1.4;
+  width: 100%;
+  padding: var(--dc-space-2) 10px;
+  border: 1px solid var(--dc-color-border);
+  border-radius: var(--dc-radius-md);
+  background: var(--dc-color-panel-2);
+  color: var(--dc-color-accent-text);
+  text-align: left;
 }
 
-.dc-ai__time {
-  flex: none;
+.dc-ai__board--on {
+  border-color: var(--dc-color-accent);
+}
+
+.dc-ai__board-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dc-ai__board-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: var(--dc-text-md);
+  color: var(--dc-color-text);
+}
+
+.dc-ai__board-file {
   font-family: var(--dc-font-mono);
+  font-size: var(--dc-text-xs);
+  color: var(--dc-color-text-muted);
+}
+
+.dc-ai__board-new {
+  padding: 0 6px;
+  border-radius: var(--dc-radius-pill);
+  background: var(--dc-color-accent-soft);
+  color: var(--dc-color-accent-text);
+  font-size: var(--dc-text-xs);
+}
+
+.dc-ai__board-sub {
   font-size: var(--dc-text-sm);
   color: var(--dc-color-text-muted);
+}
+
+.dc-ai__board-steps {
+  display: flex;
+  gap: 3px;
+}
+
+.dc-ai__board-step {
+  flex: 1 1 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--dc-color-border);
+}
+
+.dc-ai__board-step--done {
+  background: var(--dc-color-green);
+}
+
+.dc-ai__board-step--review {
+  background: var(--dc-color-notify);
+}
+
+.dc-ai__board-go {
+  flex: none;
+  font-size: var(--dc-text-sm);
+}
+
+/* P10: the chat fills the rest of the panel; its message box sticks to the bottom. */
+.dc-ai__chat {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.dc-ai__chat[hidden],
+.dc-ai__edits[hidden] {
+  display: none;
 }

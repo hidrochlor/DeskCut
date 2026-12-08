@@ -6,6 +6,7 @@ import type { SpeechModel } from '@shared/speech/transcript';
 import type { MediaJobs } from '@shared/media/mediaStatus';
 import { createProject } from '@shared/project/createProject';
 import type { Project, Version, ProjectBoard } from '@shared/types/project';
+import { emptyChat, type ChatState } from '../chat/chatState';
 
 /** Ids come from the panel registry (src/renderer/panels/registerPanels.ts). */
 export type PanelId = string;
@@ -147,6 +148,8 @@ export interface AppState {
   speech: SpeechState;
   ui: UiState;
   ai: AiState;
+  /** P10: the in-app chat (not saved; a new one starts for each project). */
+  chat: ChatState;
   project: Project;
   editor: EditorState;
   history: HistoryState;
@@ -169,6 +172,7 @@ export function createInitialState(): AppState {
     },
     ui: { openPanel: null, docks: { left: null, right: null }, anchor: null, dropActive: false },
     ai: { status: 'disconnected', clientName: null, unread: 0, activity: [], kitDraft: null },
+    chat: emptyChat(),
     project: createProject('Untitled project'),
     editor: initialEditor(),
     history: emptyHistory(),

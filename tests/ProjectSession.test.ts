@@ -14,12 +14,14 @@ import { startShortcuts } from '@renderer/services/Shortcuts';
 import { TextImages } from '@renderer/services/TextImages';
 import { Shell } from '@renderer/shell/Shell';
 import { fakeAi } from './helpers/fakeAi';
+import { fakeChat } from './helpers/fakeChat';
 import { fakeExport } from './helpers/fakeExport';
 import { createAppContext, type AppContext } from '@renderer/state/AppContext';
 import { MEDIA } from './helpers/project';
 
 function fakeApi() {
   const aiFake = fakeAi();
+  const chatFake = fakeChat();
   const speechFake = fakeSpeech();
   const exporter = fakeExport('Intel Quick Sync');
   const settings: AppSettings = {
@@ -76,6 +78,7 @@ function fakeApi() {
     text: { store: vi.fn(async (key: string, _png: Uint8Array): Promise<string> => `C:\\cache\\${key}.png`) },
     export: exporter.api,
     ai: aiFake.api,
+    chat: chatFake.api,
     speech: speechFake.api,
     project: {
       create: vi.fn(async (name: string, type: Project['type']): Promise<OpenedProject> => ({
@@ -108,7 +111,15 @@ function fakeApi() {
       remove: vi.fn(async () => []),
     },
   } satisfies DeskCutApi;
-  return { api, saved, exporter, ai: aiFake, speech: speechFake, close: () => beforeClose?.() };
+  return {
+    api,
+    saved,
+    exporter,
+    ai: aiFake,
+    chat: chatFake,
+    speech: speechFake,
+    close: () => beforeClose?.(),
+  };
 }
 
 let fake: ReturnType<typeof fakeApi>;
@@ -457,12 +468,122 @@ describe('AI connection', () => {
     expect(q('.dc-rail__dot')?.hasAttribute('hidden')).toBe(false);
     ctx.actions.openPanel('ai');
     expect(ctx.store.get().ai.unread).toBe(0);
-    [...document.querySelectorAll<HTMLButtonElement>('.dc-ai__tab')]
-      .find((t) => t.textContent === 'Activity')!
-      .click();
-    expect(q('.dc-ai__line')?.textContent).toBe('21:14Read the timeline');
+    // P10: what an AI app looked at folds into one step group at the top of the Chat tab.
+    q<HTMLButtonElement>('.dc-chat__steps--app .dc-chat__steps-head')!.click();
+    expect(q('.dc-chat__steps--app .dc-chat__step')?.textContent).toBe('21:14Read the timeline');
     fake.ai.send({ type: 'activity', at: '21:15', text: 'Checked sound levels' });
     expect(ctx.store.get().ai.unread).toBe(0);
+  });
+});
+
+describe('In-app chat (P10)', () => {
+  beforeEach(async () => {
+    await ctx.session.create('Ep. 12', 'talking');
+    ctx.actions.mediaAdded({ ...MEDIA[0]! });
+    ctx.edit.addMedia('m-video');
+    ctx.actions.closePanel();
+    await flush();
+  });
+
+  const box = () => q<HTMLTextAreaElement>('.dc-chat__input')!;
+  const type = (text: string) => {
+    box().value = text;
+    box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  };
+
+  it('opens on the Chat tab and sends the message with the tagged clip and model', () => {
+    ctx.actions.openPanel('ai');
+    expect(q('.dc-ai__tab--on')?.textContent).toBe('Chat');
+    expect(q('.dc-chat__cost')?.textContent).toBe('Your key · this chat $0.00');
+    // + tags the selected clip.
+    q<HTMLButtonElement>('.dc-chat__plus')!.click();
+    expect(all('.dc-chat__chip-text').map((c) => c.textContent)).toEqual([
+      expect.stringMatching(/ · 0:00–0:10$/),
+    ]);
+    q<HTMLSelectElement>('.dc-chat__model')!.value = 'best';
+    q<HTMLSelectElement>('.dc-chat__model')!.dispatchEvent(new Event('change'));
+    type('Keep the quiet part');
+    expect(fake.chat.sent).toHaveLength(1);
+    expect(fake.chat.sent[0]).toMatchObject({ text: 'Keep the quiet part', model: 'best' });
+    expect(fake.chat.sent[0]!.tags[0]!.detail).toContain('clip "');
+    expect(box().value).toBe('');
+    expect(all('.dc-chat__chip')).toHaveLength(0);
+    expect(q('.dc-chat__bubble')?.textContent).toBe('Keep the quiet part');
+    expect(q('.dc-chat__mine .dc-chat__tag')).not.toBeNull();
+    expect(q('.dc-chat__send')?.textContent).toBe('Stop');
+    q<HTMLButtonElement>('.dc-chat__send')!.click();
+    expect(fake.api.chat.stop).toHaveBeenCalled();
+  });
+
+  it('shows steps while it works, then the reply, a Review card and the cost', () => {
+    ctx.actions.openPanel('ai');
+    type('Cut the silences');
+    fake.ai.send({ type: 'chat', event: { kind: 'step', turn: 't1', text: 'Read the timeline' } });
+    expect(q('.dc-chat__steps--working .dc-chat__steps-title')?.textContent).toBe('Read the timeline');
+    expect(q('.dc-chat__step')?.textContent).toBe('Read the timeline');
+    fake.ai.send({
+      type: 'proposal',
+      proposal: {
+        id: 'prop_c',
+        versionId: ctx.store.get().project.activeVersionId,
+        summary: 'Cut 2 silences',
+        createdAt: new Date().toISOString(),
+        client: 'DeskCut chat',
+        changes: [{ id: 'c1', title: 'Remove a pause', ops: [{ op: 'delete_range', from: 1, to: 2 }] }],
+        unsupported: [],
+        status: 'pending',
+      },
+    });
+    ctx.actions.openPanel('ai');
+    fake.ai.send({ type: 'chat', event: { kind: 'proposal', turn: 't1', proposalId: 'prop_c' } });
+    fake.ai.send({ type: 'chat', event: { kind: 'text', turn: 't1', text: 'Sent 1 change for review.' } });
+    fake.ai.send({ type: 'chat', event: { kind: 'done', turn: 't1', cost: 0.0412, ms: 42_000 } });
+    expect(q('.dc-chat__text')?.textContent).toBe('Sent 1 change for review.');
+    // Done: the steps fold into one line with the time.
+    expect(q('.dc-chat__steps-title')?.textContent).toBe('1 step');
+    expect(q('.dc-chat__steps-time')?.textContent).toBe('42 s');
+    expect(q('.dc-chat__step')).toBeNull();
+    expect(q('.dc-chat__card-title')?.textContent).toBe('Cut 2 silences');
+    expect(q('.dc-chat__cost')?.textContent).toBe('Your key · this chat ≈ $0.04');
+    q<HTMLButtonElement>('.dc-chat__review')!.click();
+    expect(q('.dc-panel')?.dataset['panel']).toBe('review');
+    expect(q('.dc-review__meta, .dc-review')?.textContent).toContain('FROM THE CHAT');
+  });
+
+  it('shows errors on the reply and starts a new chat for another project', async () => {
+    ctx.actions.openPanel('ai');
+    type('Hello');
+    fake.ai.send({ type: 'chat', event: { kind: 'error', turn: 't1', message: 'Out of credit.', cost: 0 } });
+    expect(q('.dc-chat__error')?.textContent).toBe('Out of credit.');
+    expect(q('.dc-chat__send')?.textContent).toBe('Send');
+    await ctx.session.create('Ep. 13', 'talking');
+    await flush();
+    expect(ctx.store.get().chat.messages).toEqual([]);
+    expect(fake.api.chat.reset).toHaveBeenCalled();
+  });
+
+  it('asks for a key when none is saved, and saves one from Settings', async () => {
+    await fake.api.chat.clearKey();
+    await ctx.chat.loadKey();
+    ctx.actions.openPanel('ai');
+    expect(q('.dc-chat__empty-title')?.textContent).toBe('Chat with your AI right here');
+    expect(q<HTMLTextAreaElement>('.dc-chat__input')!.disabled).toBe(true);
+    q<HTMLButtonElement>('.dc-chat__cta')!.click();
+    expect(q('.dc-settings__title')?.textContent).toBe('AI connection');
+    const input = q<HTMLInputElement>('.dc-settings__key-input')!;
+    expect(input.type).toBe('password');
+    input.value = 'bad';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await flush();
+    expect(q('.dc-settings__key-note--bad')?.textContent).toBe('The key was refused.');
+    const again = q<HTMLInputElement>('.dc-settings__key-input')!;
+    again.value = 'sk-ant-good-ABCD';
+    again.dispatchEvent(new Event('input'));
+    again.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await flush();
+    expect(fake.api.chat.setKey).toHaveBeenLastCalledWith('anthropic', 'sk-ant-good-ABCD');
+    expect(q('.dc-settings')?.textContent).toContain('Anthropic key ending ABCD');
   });
 });
 
@@ -586,6 +707,9 @@ describe('Review (AI proposals)', () => {
     fake.ai.send({ type: 'proposal', proposal: proposal() });
     expect(q('.dc-panel')?.dataset['panel']).toBe('layers');
     ctx.actions.openPanel('ai');
+    [...document.querySelectorAll<HTMLButtonElement>('.dc-ai__tab')]
+      .find((t) => t.textContent?.startsWith('Edits'))!
+      .click();
     q<HTMLButtonElement>('.dc-ai__review')!.click();
     expect(q('.dc-panel')?.dataset['panel']).toBe('review');
   });

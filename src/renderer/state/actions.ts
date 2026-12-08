@@ -29,6 +29,8 @@ import type {
 import { DEFAULT_AI_PERMISSIONS } from '@shared/types/project';
 import { emptyHistory } from '@shared/commands/history';
 import type { Store } from '../core/Store';
+import type { ChatEvent, ChatKeyInfo, ChatModel, ChatTag } from '@shared/chat/chat';
+import { applyChatEvent, chatFailed, chatSent, emptyChat } from '../chat/chatState';
 import {
   dockOf,
   initialEditor,
@@ -571,6 +573,57 @@ export class Actions {
       else delete project.recipes;
       return { ...s, project };
     });
+  }
+
+  /* In-app chat (P10) */
+
+  setChatKey(key: ChatKeyInfo): void {
+    this.store.update('chat/key', (s) => ({ ...s, chat: { ...s.chat, key } }));
+  }
+
+  setChatModel(model: ChatModel): void {
+    this.store.update('chat/model', (s) => ({ ...s, chat: { ...s.chat, model } }));
+  }
+
+  /** Adds chips to the message box (a chip already there isn't added twice). */
+  addChatTags(tags: readonly ChatTag[]): void {
+    this.store.update('chat/tag', (s) => {
+      const fresh = tags.filter((t) => !s.chat.tags.some((o) => o.detail === t.detail));
+      return { ...s, chat: { ...s.chat, tags: [...s.chat.tags, ...fresh].slice(0, 8) } };
+    });
+  }
+
+  removeChatTag(index: number): void {
+    this.store.update('chat/untag', (s) => ({
+      ...s,
+      chat: { ...s.chat, tags: s.chat.tags.filter((_, i) => i !== index) },
+    }));
+  }
+
+  chatSent(text: string, id: string): void {
+    this.store.update('chat/send', (s) => ({ ...s, chat: chatSent(s.chat, text, id) }));
+  }
+
+  /** A piece of the reply; a finished reply counts as unread while the AI panel is hidden. */
+  chatEvent(event: ChatEvent): void {
+    const finished = event.kind === 'done' || event.kind === 'error';
+    this.store.update('chat/event', (s) => ({
+      ...s,
+      chat: applyChatEvent(s.chat, event),
+      ai: finished && !isPanelShown(s.ui, AI_PANEL_ID) ? { ...s.ai, unread: s.ai.unread + 1 } : s.ai,
+    }));
+  }
+
+  chatFailed(message: string): void {
+    this.store.update('chat/failed', (s) => ({ ...s, chat: chatFailed(s.chat, message) }));
+  }
+
+  /** A new, empty chat; keeps the key and the model choice. */
+  resetChat(): void {
+    this.store.update('chat/reset', (s) => ({
+      ...s,
+      chat: { ...emptyChat(s.chat.model), key: s.chat.key },
+    }));
   }
 
   setSettings(settings: AppSettings): void {

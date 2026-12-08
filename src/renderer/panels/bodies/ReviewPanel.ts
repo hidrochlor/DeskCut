@@ -1,3 +1,4 @@
+import { CHAT_CLIENT } from '@shared/chat/chat';
 import { formatTime } from '@shared/project/resolution';
 import type { EditOp } from '@shared/types/proposals';
 import { versionDuration } from '@shared/timeline/timeline';
@@ -111,7 +112,7 @@ export class ReviewPanel extends Component implements HeaderBar {
         h(
           'div',
           { class: 'dc-review__sub' },
-          `VIA MCP${p.client ? ` · ${p.client.toUpperCase()}` : ''}${at} · ${status}`,
+          `${p.client === CHAT_CLIENT ? 'FROM THE CHAT' : `VIA MCP${p.client ? ` · ${p.client.toUpperCase()}` : ''}`}${at} · ${status}`,
         ),
       ),
     );

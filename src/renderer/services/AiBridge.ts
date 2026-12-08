@@ -5,6 +5,7 @@ import type { AppState } from '../state/AppState';
 import type { ReviewOps } from '../state/ReviewOps';
 import type { StyleOps } from '../state/StyleOps';
 import type { RecipeOps } from '../state/RecipeOps';
+import type { ChatOps } from '../state/ChatOps';
 import type { Recipe } from '@shared/recipes/recipe';
 
 /** Share the project with the AI side this long after the last change. */
@@ -22,6 +23,7 @@ export class AiBridge {
     private readonly review: ReviewOps,
     private readonly style?: StyleOps,
     private readonly recipes?: RecipeOps,
+    private readonly chat?: ChatOps,
   ) {}
 
   get available(): boolean {
@@ -45,6 +47,7 @@ export class AiBridge {
     const ai = this.api?.ai;
     if (!ai) return () => undefined;
     const stops: Array<() => void> = [];
+    if (this.chat) stops.push(this.chat.start());
     stops.push(
       ai.onEvent((event) => {
         if (event.type === 'status') this.actions.setAiStatus(event.status, event.client);
@@ -52,6 +55,7 @@ export class AiBridge {
         else if (event.type === 'kit') this.style?.receiveDraft(event.kit);
         else if (event.type === 'recipe') void this.receiveRecipe(event.recipe, event.scope);
         else if (event.type === 'board') this.actions.receiveAiBoard(event.board);
+        else if (event.type === 'chat') this.chat?.receive(event.event);
         else this.review.receive(event.proposal);
       }),
     );

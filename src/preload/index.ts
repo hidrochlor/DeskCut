@@ -19,6 +19,7 @@ import {
 import type { Transcript } from '@shared/speech/transcript';
 import type { ActionTrack } from '@shared/versions/action';
 import type { MediaItem } from '@shared/types/project';
+import type { ChatKeyInfo } from '@shared/chat/chat';
 
 /** The only door between the UI and the rest of the computer. Keep it small and typed. */
 const api: DeskCutApi = {
@@ -104,6 +105,15 @@ const api: DeskCutApi = {
       ipcRenderer.on(IpcChannel.aiEvent, handler);
       return () => ipcRenderer.removeListener(IpcChannel.aiEvent, handler);
     },
+  },
+  chat: {
+    keyInfo: () => ipcRenderer.invoke(IpcChannel.chatKeyInfo) as Promise<ChatKeyInfo>,
+    setKey: (provider, key) =>
+      ipcRenderer.invoke(IpcChannel.chatSetKey, provider, key) as Promise<ChatKeyInfo>,
+    clearKey: () => ipcRenderer.invoke(IpcChannel.chatClearKey) as Promise<ChatKeyInfo>,
+    send: (request) => ipcRenderer.invoke(IpcChannel.chatSend, request) as Promise<{ turn: string }>,
+    stop: () => ipcRenderer.invoke(IpcChannel.chatStop) as Promise<void>,
+    reset: () => ipcRenderer.invoke(IpcChannel.chatReset) as Promise<void>,
   },
   project: {
     create: (name, type) =>

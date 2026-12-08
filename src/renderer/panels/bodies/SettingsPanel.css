@@ -423,3 +423,40 @@
 .dc-settings__row-actions button {
   white-space: nowrap;
 }
+
+/* P10: the chat key form in Settings → AI */
+.dc-settings__key-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.dc-settings__key-provider {
+  height: 32px;
+  flex: none;
+}
+
+.dc-settings__key-input {
+  flex: 1 1 200px;
+  min-width: 0;
+  height: 32px;
+  font-family: var(--dc-font-mono);
+  font-size: var(--dc-text-md);
+}
+
+.dc-settings__key-link {
+  align-self: flex-start;
+  color: var(--dc-color-accent-text);
+  font-size: var(--dc-text-sm);
+}
+
+.dc-settings__key-note {
+  color: var(--dc-color-text-soft);
+  font-size: var(--dc-text-sm);
+}
+
+.dc-settings__key-note--bad {
+  color: var(--dc-color-red);
+}

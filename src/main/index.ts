@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AiSnapshot } from '@shared/ipc';
-import { app, BrowserWindow, ipcMain, net, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, net, safeStorage, shell } from 'electron';
 import { IpcChannel } from '@shared/ipc';
 import { FfmpegLocator } from './ffmpeg/FfmpegLocator';
 import { FolderWatcher } from './folders/FolderWatcher';
@@ -22,6 +22,10 @@ import { TextCache } from './text/TextCache';
 import { SpeechEngine } from './speech/SpeechEngine';
 import { SpeechService } from './speech/SpeechService';
 import { broadcastSpeechEvent, registerSpeechIpc } from './ipc/registerSpeechIpc';
+import { AnthropicClient } from './chat/AnthropicClient';
+import { ChatKeyStore } from './chat/ChatKeyStore';
+import { ChatService } from './chat/ChatService';
+import { registerChatIpc } from './ipc/registerChatIpc';
 import { DEFAULT_KIT, styleOf } from '@shared/style/brandKit';
 import { textImageKey, textSpec } from '@shared/style/textImage';
 import type { AspectRatio, Clip, Project } from '@shared/types/project';
@@ -167,8 +171,14 @@ void app.whenReady().then(() => {
     ffmpeg: ffmpeg.ffmpeg,
     tempDir: tmpdir(),
     snapshot: () => snapshot,
-    log: (text) => link.log(text),
-    propose: (proposal) => broadcastAiEvent({ type: 'proposal', proposal }),
+    // While the in-app chat runs a tool, its lines show in the chat instead of the MCP activity list.
+    log: (text) => {
+      if (!chat.noteLog(text)) link.log(text);
+    },
+    propose: (proposal) => {
+      broadcastAiEvent({ type: 'proposal', proposal });
+      chat.noteProposal(proposal);
+    },
     brandKit: () => settings.get().brandKit ?? DEFAULT_KIT,
     globalRecipes: () => settings.get().recipes ?? [],
     saveRecipe: (recipe, scope) => broadcastAiEvent({ type: 'recipe', recipe, scope }),
@@ -178,6 +188,21 @@ void app.whenReady().then(() => {
     speech,
     speechSettings: () => settings.get().speech ?? { model: 'base', language: 'auto' },
   });
+  // In-app chat (P10): the creator's own key, encrypted by the OS, and the same tools as MCP.
+  const chatKeys = new ChatKeyStore(join(userData, 'chat-key.json'), {
+    available: () => safeStorage.isEncryptionAvailable(),
+    encrypt: (text) => safeStorage.encryptString(text),
+    decrypt: (data) => safeStorage.decryptString(data),
+  });
+  const chatClients = { anthropic: new AnthropicClient((url, init) => net.fetch(url, init)) };
+  const chat = new ChatService({
+    keys: chatKeys,
+    clients: chatClients,
+    tools,
+    emit: (event) => broadcastAiEvent({ type: 'chat', event }),
+  });
+  registerChatIpc({ keys: chatKeys, chat, clients: chatClients });
+
   const bridgeFile = join(userData, 'bridge.json');
   const bridge = new BridgeServer(
     () => settings.aiKey(),
@@ -231,6 +256,7 @@ void app.whenReady().then(() => {
     speech.cancelAll();
     bridge.stop();
     link.stop();
+    chat.reset();
   });
 });
 

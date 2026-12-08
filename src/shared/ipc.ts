@@ -13,6 +13,7 @@ import type { Recipe } from './recipes/recipe';
  *   v8  project.rename / project.remove (Recent list on the Start screen)
  *   v9  media.actionTrack (where the action is, for vertical crops)
  *   v10 settings.exportDefaults / setExportDefaults
+ *   v11 chat.* (in-app chat with the creator's own key), ai event 'chat'
  */
 import type { PrepareJob } from './types/media';
 import type { AspectRatio, MediaItem, Project, ProjectBoard, ProjectType } from './types/project';
@@ -20,8 +21,9 @@ import type { BrandKit } from './style/brandKit';
 import type { SpeechModel, Transcript } from './speech/transcript';
 import type { ActionTrack } from './versions/action';
 import type { Proposal } from './types/proposals';
+import type { ChatEvent, ChatKeyInfo, ChatProvider, ChatSendRequest } from './chat/chat';
 
-export const API_VERSION = 10;
+export const API_VERSION = 11;
 
 export const IpcChannel = {
   appInfo: 'app:info',
@@ -66,6 +68,12 @@ export const IpcChannel = {
   aiPublish: 'ai:publish',
   aiStatus: 'ai:status',
   aiEvent: 'ai:event',
+  chatKeyInfo: 'chat:key-info',
+  chatSetKey: 'chat:set-key',
+  chatClearKey: 'chat:clear-key',
+  chatSend: 'chat:send',
+  chatStop: 'chat:stop',
+  chatReset: 'chat:reset',
   appBeforeClose: 'app:before-close',
   appReadyToClose: 'app:ready-to-close',
 } as const;
@@ -219,7 +227,9 @@ export type AiEvent =
   /** P9: the AI saved a recipe (for this project, or for all projects). */
   | { type: 'recipe'; recipe: Recipe; scope: 'project' | 'all' }
   /** P10: the AI filled in or changed the board. */
-  | { type: 'board'; board: ProjectBoard };
+  | { type: 'board'; board: ProjectBoard }
+  /** P10: progress of an in-app chat reply. */
+  | { type: 'chat'; event: ChatEvent };
 
 /** What the app shares with the AI side in main: the open project and session details. */
 export interface AiSnapshot {
@@ -306,6 +316,18 @@ export interface DeskCutApi {
     publish(snapshot: AiSnapshot): void;
     status(): Promise<{ status: AiLinkStatus; client: string | null }>;
     onEvent(listener: (event: AiEvent) => void): () => void;
+  };
+  /** v11: the in-app chat. Replies arrive through ai.onEvent as { type: 'chat' }. */
+  chat?: {
+    keyInfo(): Promise<ChatKeyInfo>;
+    /** Checks the key with the provider, then keeps it encrypted on this PC. */
+    setKey(provider: ChatProvider, key: string): Promise<ChatKeyInfo>;
+    clearKey(): Promise<ChatKeyInfo>;
+    /** Resolves when the reply has finished, failed or been stopped. */
+    send(request: ChatSendRequest): Promise<{ turn: string }>;
+    stop(): Promise<void>;
+    /** Forgets the conversation (new chat, or another project opened). */
+    reset(): Promise<void>;
   };
   project: {
     /** Makes a new project folder inside the projects folder (see settings) and opens it. */
