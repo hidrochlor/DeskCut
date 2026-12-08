@@ -26,14 +26,17 @@ const video1 = (p: Project): string => rowId(activeVersion(p), 'Video 1');
 const sound1 = (p: Project): string => rowId(activeVersion(p), 'Sound 1');
 
 describe('clip commands', () => {
-  it('adds a clip at the asked time, or the nearest free spot', () => {
+  it('adds a clip at the asked time; a taken spot puts it on a new row above, same time', () => {
     const p0 = projectWithMedia();
     const a = new AddClip(video1(p0), 'm-video', 0);
     const b = new AddClip(video1(p0), 'm-video', 3); // would overlap "a"
     const p = run(p0, a, b);
     const v = activeVersion(p);
     expect(findClip(v, a.clipId)?.clip).toMatchObject({ startSec: 0, inSec: 0, outSec: 10 });
-    expect(findClip(v, b.clipId)?.clip.startSec).toBe(10);
+    const placed = findClip(v, b.clipId)!;
+    expect(placed.clip.startSec).toBe(3);
+    const rows = v.rows.filter((r) => r.kind === 'video');
+    expect(rows.indexOf(placed.row)).toBeLessThan(rows.findIndex((r) => r.id === video1(p0)));
   });
 
   it('refuses a file on the wrong kind of row', () => {

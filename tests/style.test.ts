@@ -102,7 +102,7 @@ describe('text clips', () => {
   const p0 = projectWithMedia();
   const textRow = rowId(activeVersion(p0), 'Text');
 
-  it('go on text rows, default to 3 seconds, and move along when the spot is taken', () => {
+  it('go on text rows, default to 3 seconds, and a taken spot puts them on a text row above', () => {
     const a = new AddText(textRow, '  Hello  ', 'title', 2);
     const b = new AddText(textRow, 'Again', 'caption', 3);
     const p = run(p0, a, b);
@@ -114,7 +114,10 @@ describe('text clips', () => {
       startSec: 2,
       outSec: 3,
     });
-    expect(clips[1]!.startSec).toBeGreaterThanOrEqual(5);
+    expect(clips).toHaveLength(1);
+    const texts = activeVersion(p).rows.filter((r) => r.kind === 'text');
+    expect(texts).toHaveLength(2);
+    expect(texts[0]!.clips[0]).toMatchObject({ id: b.clipId, startSec: 3 });
     expect(() => run(p0, new AddText(rowId(activeVersion(p0), 'Video 1'), 'x', 'title', 0))).toThrow(
       /text row/,
     );

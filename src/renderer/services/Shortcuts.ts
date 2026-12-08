@@ -39,6 +39,18 @@ export const SHORTCUTS: readonly Shortcut[] = [
     run: (c) => void c.edit.duplicateSelected(),
   },
   {
+    keys: 'Ctrl+]',
+    description: 'Bring the selected clip to front (one row up, same time)',
+    matches: (e) => ctrl(e) && !e.shiftKey && (e.key === ']' || e.code === 'BracketRight'),
+    run: (c) => void c.edit.restackSelected('front'),
+  },
+  {
+    keys: 'Ctrl+[',
+    description: 'Send the selected clip back (one row down, same time)',
+    matches: (e) => ctrl(e) && !e.shiftKey && (e.key === '[' || e.code === 'BracketLeft'),
+    run: (c) => void c.edit.restackSelected('back'),
+  },
+  {
     keys: 'F',
     description: 'Full screen preview',
     matches: (e) => e.key.toLowerCase() === 'f' && !ctrl(e) && !e.altKey,

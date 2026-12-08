@@ -293,10 +293,12 @@ const changesSchema = {
 
 const EDIT_HELP =
   'Edits (all times in seconds on the timeline as it is now, from get_timeline; DeskCut orders them so earlier cuts do not shift later times): ' +
+  'Rows: a higher row shows in front, only where clips overlap in time. The bottom video row is Main (main: true in get_timeline), the story: put the story there, B-roll and overlays on rows above. ' +
+  'A clip placed where its row already has a clip keeps its time and goes on the row above (made if needed); nothing is overwritten. Sound rows all play together. ' +
   'delete_range {from,to,ripple?} removes a stretch from every row and closes the gap; ' +
   'split {at,rows?}; trim_clip {clip,start?,end?}; move_clip {clip,start,row?}; delete_clip {clip}; ' +
   'set_clip {clip, layout? full|corner|side_by_side, x?, y?, scale?, volume? 0..2}; ' +
-  'add_clip {file,start,row?,id?}; add_row {kind,name?}; set_row {row,hidden}; set_shape {shape}; ' +
+  'add_clip {file,start,row?,id?} (no row: Main); add_row {kind,name?}; set_row {row,hidden}; set_shape {shape}; ' +
   'duplicate_clip {clip, above?, id?} copies a clip onto a new row (same timing, look, keyframes, mask), right above its row or above "above" (a row, or a clip whose row it means). ' +
   '"id" on add_clip, add_text or duplicate_clip names the new clip so later edits in the same change can use it as "clip". ' +
   'add_text {text, start, length?, kind? title|caption|callout, row?, id?} (styled by the brand kit; *stars* highlight words in captions); set_text {clip, text?, kind?}. ' +

@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SetRowFlag } from '@shared/commands/rowCommands';
+import { AddRow, SetRowFlag } from '@shared/commands/rowCommands';
 import { activeVersion } from '@shared/project/createProject';
 import { versionDuration } from '@shared/timeline/timeline';
 import type { Clock } from '@renderer/services/Playback';
@@ -334,5 +334,44 @@ describe('Sound panel and Clip MORE (P8)', () => {
       'Crop edges',
       'Change look',
     ]);
+  });
+});
+
+describe('timeline placement rules', () => {
+  const version = () => activeVersion(ctx.store.get().project);
+
+  it('Add goes to the end of Main, even when a row sits above it', () => {
+    ctx.actions.execute(new AddRow('video'));
+    ctx.edit.addMedia('m-video');
+    ctx.edit.addMedia('m-logo');
+    const main = version().rows.find((r) => r.name === 'Video 1')!;
+    expect(main.clips.map((c) => c.startSec)).toEqual([0, 10]);
+    expect(q(`.dc-tl__lane--main[data-row="${main.id}"]`)).toBeTruthy();
+  });
+
+  it('a clip over Main hatches what it hides; Bring to front / Send back move it a row', () => {
+    ctx.edit.addMedia('m-video');
+    ctx.edit.addMedia('m-video', { rowId: rowId(version(), 'Video 1'), atSec: 4 });
+    expect(all('.dc-tl__hidden')).toHaveLength(1);
+    const top = version().rows.filter((r) => r.kind === 'video')[0]!;
+    const clipId = top.clips[0]!.id;
+    ctx.actions.selectClips([clipId]);
+    key(']', { ctrlKey: true });
+    expect(version().rows.filter((r) => r.kind === 'video')).toHaveLength(3);
+    expect(ctx.store.get().history.past.at(-1)?.label).toBe('Bring to front');
+    key('[', { ctrlKey: true });
+    expect(ctx.store.get().history.past.at(-1)?.label).toBe('Send back');
+  });
+
+  it('a black stretch on Main shows a stripe whose Close gap slides the rest left', () => {
+    ctx.edit.addMedia('m-video');
+    ctx.edit.addMedia('m-logo', { rowId: rowId(version(), 'Video 1'), atSec: 14 });
+    const gap = q('.dc-tl__gap');
+    expect(gap).toBeTruthy();
+    gap!.querySelector('button')!.click();
+    const main = version().rows.find((r) => r.name === 'Video 1')!;
+    expect(main.clips.map((c) => c.startSec).sort((a, b) => a - b)).toEqual([0, 10]);
+    expect(ctx.store.get().history.past.at(-1)?.label).toBe('Close gap');
+    expect(q('.dc-tl__gap')).toBeNull();
   });
 });

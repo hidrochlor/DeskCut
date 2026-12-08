@@ -222,7 +222,7 @@ export class ClipPanel extends Component {
             this.maskBody(clip, locked),
           ),
         ),
-        this.footer(state.ai.status === 'connected', 'or ask your AI “add a title at the start”'),
+        this.footer(state.ai.status === 'connected', 'or ask your AI “add a title at the start”', true),
       );
       return;
     }
@@ -490,7 +490,7 @@ export class ClipPanel extends Component {
             ]
           : []),
       ),
-      this.footer(state.ai.status === 'connected'),
+      this.footer(state.ai.status === 'connected', undefined, true),
     );
   }
 
@@ -800,11 +800,33 @@ export class ClipPanel extends Component {
     );
   }
 
-  private footer(aiConnected: boolean, hint = 'or ask your AI “move my camera left”'): HTMLElement {
+  private footer(
+    aiConnected: boolean,
+    hint = 'or ask your AI “move my camera left”',
+    restack = false,
+  ): HTMLElement {
+    const stackButton = (direction: 'front' | 'back'): HTMLElement =>
+      h(
+        'button',
+        {
+          class: 'dc-clip__stack',
+          attrs: {
+            type: 'button',
+            title:
+              direction === 'front'
+                ? 'Bring to front: one row up, same time (Ctrl+])'
+                : 'Send back: one row down, same time (Ctrl+[)',
+            'aria-label': direction === 'front' ? 'Bring to front' : 'Send back',
+          },
+          on: { click: () => this.ctx.edit.restackSelected(direction) },
+        },
+        icon(direction === 'front' ? 'front' : 'backward', 14),
+      );
     return h(
       'div',
       { class: 'dc-clip__footer' },
       h('span', { class: 'dc-clip__hint' }, aiConnected ? hint : ''),
+      restack ? h('div', { class: 'dc-clip__stacks' }, stackButton('front'), stackButton('back')) : null,
       h(
         'button',
         {

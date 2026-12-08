@@ -1,4 +1,5 @@
 import { BUILTIN_MOTIONS } from '../motion/builtins';
+import { blackSpans, mainRow } from '../timeline/placement';
 import { EASES } from '../motion/MotionSpec';
 import { activeVersion } from '../project/createProject';
 import { formatTime, resolutionFor } from '../project/resolution';
@@ -94,10 +95,13 @@ export function describeProject(project: Project, missing: readonly string[] = [
 
 export function describeTimeline(project: Project, version: Version): Record<string, unknown> {
   const media = new Map(project.media.map((m) => [m.id, m]));
+  const main = mainRow(version);
+  const black = blackSpans(version);
   return {
     version: version.name,
     shape: version.aspect,
     length: round(versionDuration(version)),
+    ...(black.length ? { blackGaps: black.map((g) => ({ from: round(g.from), to: round(g.to) })) } : {}),
     lengthLabel: formatTime(versionDuration(version)),
     note: 'Rows top to bottom. Picture rows higher up show on top. x/y = centre of the picture in the frame (0..1), scale 1 = fits the frame.',
     ...(version.transitions.length
@@ -114,6 +118,7 @@ export function describeTimeline(project: Project, version: Version): Record<str
       id: row.id,
       name: row.name,
       kind: row.kind,
+      ...(row === main ? { main: true } : {}),
       ...(row.hidden ? { hidden: true } : {}),
       ...(row.locked ? { locked: true } : {}),
       clips: sortClips(row.clips).map((clip) => {

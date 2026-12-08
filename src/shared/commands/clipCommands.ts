@@ -6,7 +6,6 @@ import {
   findClip,
   findRow,
   MIN_CLIP_SEC,
-  nearestFreeStart,
   overlaps,
   rowKindFor,
   sourceLength,
@@ -17,6 +16,7 @@ import { cleanKeys, keysOfPart, type ClipKey } from '../motion/keyframes';
 import { cleanMask, shiftMask, type ClipMask } from '../motion/mask';
 import { createRow } from '../project/createProject';
 import { nextRowName } from './rowCommands';
+import { insertRowNextTo, landingRow, neighbourRows } from '../timeline/placement';
 import type { Clip, ClipLook, ClipTransform, CropEdges, Version } from '../types/project';
 import {
   assertUnlocked,
@@ -28,11 +28,40 @@ import {
   type CommandContext,
 } from './Command';
 
-/** Puts a media file on a row. If the spot is taken, the clip goes to the nearest free spot. */
+/**
+ * Puts a clip of `duration` at `start` on `rowId`, or, if that spot is taken, on the row the
+ * placement rules pick (the nearest free row above for pictures, below for sound; a new row
+ * next to the target if none is free). The time never changes and nothing is overwritten.
+ */
+function placeClip(
+  version: Version,
+  rowId: string,
+  clip: Clip,
+  newRowId: string,
+  ignoreId?: string,
+): Version {
+  const duration = clipDuration(clip);
+  let landing = landingRow(version, rowId, clip.startSec, duration, ignoreId);
+  let next = version;
+  if (!landing) {
+    const target = findRow(version, rowId)!;
+    const made = insertRowNextTo(version, target.id, nextRowName(version, target.kind), newRowId);
+    next = made.version;
+    landing = made.row;
+  }
+  return mapRow(next, landing.id, (r) => ({ ...r, clips: [...r.clips, clip] }));
+}
+
+/**
+ * Puts a media file on a row at a time. If the spot is taken, the clip keeps its time and lands
+ * on the row above instead (made if needed), so it shows in front: nothing is overwritten.
+ */
 export class AddClip implements Command {
   readonly label = 'Add clip';
   /** Id of the clip this command creates (known before apply, so the UI can select it). */
   readonly clipId: string;
+  /** Id for a new row, if the clip has to land on one. */
+  private readonly spareRowId = createId('row');
 
   constructor(
     private readonly rowId: string,
@@ -55,15 +84,24 @@ export class AddClip implements Command {
       );
     }
     const length = defaultClipLength(media);
-    const start = nearestFreeStart(row, this.startSec, length);
-    const clip: Clip = { id: this.clipId, mediaId: media.id, startSec: start, inSec: 0, outSec: length };
-    return mapRow(version, row.id, (r) => ({ ...r, clips: [...r.clips, clip] }));
+    const clip: Clip = {
+      id: this.clipId,
+      mediaId: media.id,
+      startSec: Math.max(0, this.startSec),
+      inSec: 0,
+      outSec: length,
+    };
+    return placeClip(version, row.id, clip, this.spareRowId);
   }
 }
 
-/** Moves a clip in time and/or to another row of the same kind, avoiding overlaps. */
+/**
+ * Moves a clip in time and/or to another row of the same kind. If the spot is taken it keeps
+ * its time and lands on the row above (pictures) or below (sound), made if needed.
+ */
 export class MoveClip implements Command {
   readonly label = 'Move clip';
+  private readonly spareRowId = createId('row');
 
   constructor(
     private readonly clipId: string,
@@ -81,14 +119,54 @@ export class MoveClip implements Command {
     if (target.kind !== found.row.kind)
       throw new CommandError(`Clips can't move between ${found.row.kind} and ${target.kind} rows.`);
 
-    const duration = clipDuration(found.clip);
-    const start = nearestFreeStart(target, this.startSec, duration, this.clipId);
-    const moved: Clip = { ...found.clip, startSec: start };
+    const moved: Clip = { ...found.clip, startSec: Math.max(0, this.startSec) };
     const without = mapRow(version, found.row.id, (r) => ({
       ...r,
       clips: r.clips.filter((c) => c.id !== this.clipId),
     }));
-    return mapRow(without, target.id, (r) => ({ ...r, clips: [...r.clips, moved] }));
+    return placeClip(without, target.id, moved, this.spareRowId);
+  }
+}
+
+/**
+ * Bring to front / Send back: moves a picture clip one row up or down at the same time.
+ * Up: the nearest row above that is free there, or a new row directly above. Down: the nearest
+ * row below that is free there; if there is none (it is on Main, or Main is taken there) it says
+ * so instead of overwriting.
+ */
+export class ClipToRow implements Command {
+  readonly label: string;
+  private readonly spareRowId = createId('row');
+
+  constructor(
+    private readonly clipId: string,
+    private readonly direction: 'front' | 'back',
+  ) {
+    this.label = direction === 'front' ? 'Bring to front' : 'Send back';
+  }
+
+  apply(version: Version): Version {
+    const found = findClip(version, this.clipId);
+    if (!found) throw new CommandError('That clip no longer exists.');
+    const { row, clip } = found;
+    assertUnlocked(row);
+    if (row.kind === 'sound') throw new CommandError('Sound rows all play together: none is in front.');
+    const duration = clipDuration(clip);
+    const candidates = neighbourRows(version, row.id, this.direction === 'front' ? 'up' : 'down');
+    const free = candidates.find((r) => !r.locked && !overlaps(r, clip.startSec, duration));
+    const without = mapRow(version, row.id, (r) => ({
+      ...r,
+      clips: r.clips.filter((c) => c.id !== clip.id),
+    }));
+    if (free) return mapRow(without, free.id, (r) => ({ ...r, clips: [...r.clips, clip] }));
+    if (this.direction === 'back') {
+      if (candidates.length === 0) throw new CommandError(`It is already on the bottom row.`);
+      throw new CommandError(
+        `${candidates[0]!.name} already has a clip there. Move that one first, or this one in time.`,
+      );
+    }
+    const made = insertRowNextTo(without, row.id, nextRowName(version, row.kind), this.spareRowId);
+    return mapRow(made.version, made.row.id, (r) => ({ ...r, clips: [...r.clips, clip] }));
   }
 }
 
@@ -468,13 +546,16 @@ function clamp(value: number, min: number, max: number): number {
  * move the other rows out of step with them.
  */
 export class RippleDelete implements Command {
-  readonly label = 'Remove a stretch';
+  readonly label: string;
 
   constructor(
     private readonly from: number,
     private readonly to: number,
     private readonly ripple = true,
-  ) {}
+    label = 'Remove a stretch',
+  ) {
+    this.label = label;
+  }
 
   apply(version: Version): Version {
     const from = Math.max(0, Math.min(this.from, this.to));
@@ -542,6 +623,7 @@ export const DEFAULT_TEXT_SEC = 3;
 export class AddText implements Command {
   readonly label = 'Add text';
   readonly clipId: string;
+  private readonly spareRowId = createId('row');
 
   constructor(
     private readonly rowId: string,
@@ -562,16 +644,16 @@ export class AddText implements Command {
     const text = this.text.trim().slice(0, 300);
     if (!text) throw new CommandError('The text is empty.');
     const length = Math.max(MIN_CLIP_SEC, this.lengthSec);
-    const start = nearestFreeStart(row, Math.max(0, this.startSec), length);
     const clip: Clip = {
       id: this.clipId,
       text,
       textKind: this.kind,
-      startSec: start,
+      startSec: Math.max(0, this.startSec),
       inSec: 0,
       outSec: length,
     };
-    return mapRow(version, row.id, (r) => ({ ...r, clips: [...r.clips, clip] }));
+    // Another text already there: this one goes on a text row above, so both show.
+    return placeClip(version, row.id, clip, this.spareRowId);
   }
 }
 

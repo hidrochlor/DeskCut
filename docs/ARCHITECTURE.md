@@ -140,11 +140,22 @@ BrandKit (global, in settings.json, schemaVersion 1)
 
 The project folder: `project.json`, `proxies/`, `waveforms/`, `frames/` (cache). Original media stays where it is; the project stores paths and a file hash to detect moves.
 
+## Timeline placement rules
+
+One rule decides what you see: **a higher row is in front, but only where clips overlap in time.** Rows never swap order over time; to put something in front for a stretch, it goes on a higher row for that stretch. Sound rows don't cover each other: they all play. Code: `shared/timeline/placement.ts`; the commands below use it, the timeline draws it, the AI is told it.
+
+1. **Main.** The bottom video row is Main, the story (`mainRow`). Add from Media (button, double-click) puts the clip at the end of Main; sound goes at the end of the first sound row (`defaultRowFor`). If Main is locked, the lowest unlocked video row is used. AI `add_clip` without a row does the same.
+2. **Drop.** A clip lands where you let go (time and row). If that spot is taken, it keeps its time and lands on the nearest free row above (pictures and text, so it shows in front) or below (sound); if none is free, a new row is made right next to the target (`landingRow`, `insertRowNextTo`). Nothing is overwritten and nothing else moves. Applies to `AddClip`, `MoveClip` and `AddText`, so drag, drop, add and AI edits all behave the same. While dragging, the clip says where it will go ("Goes on Video 2").
+3. **In front.** Where a clip on a higher visible video row covers the whole frame, the part of the clip under it is drawn hatched (`hiddenSpans`). "Covers" (`coversFrame`) means: fills the frame at its size and position (a 9:16 clip in a 16:9 frame leaves bars, so it doesn't), not see-through, no rounded corners, no mask, no strip of a vertical layout, no keyframes. Transitions are ignored for this.
+4. **Bring to front / Send back** (`ClipToRow`, Clip panel buttons, Ctrl+] / Ctrl+[): moves a picture or text clip one row up or down at the same time. Up uses the nearest free row above, else a new row right above. Down uses the nearest free row below; if there is none it says why (already on the bottom row, or the row below has a clip there) instead of overwriting. Leaving Main leaves a gap there; Send back fills it again while it is free.
+5. **Gaps.** Stretches with no picture on any visible video row play as black (`blackSpans`, from 0 to the end of the version). They show as a yellow warning stripe on Main with **Close gap**, which removes that empty stretch from every row so everything after it slides left (`RippleDelete` labelled "Close gap"; a locked row in the way stops it with a reason). `get_timeline` lists them as `blackGaps`.
+6. **Rows** are never removed by these rules; empty rows stay until deleted in Layers.
+
 ## Commands and undo
 
 Every change is a `Command` with `label` and `apply(version, context) → version`. `apply` is pure: it returns a new version and never changes the old one. If the edit can't happen it throws a `CommandError` with a sentence for the user ("Video 1 is locked. Unlock it first.").
 
-`AddClip`, `AddText`, `MoveClip`, `TrimClip`, `SplitClips`, `DeleteClips`, `DuplicateClip`, `ApplyRecipe` / `RemoveRecipe` (`recipeCommands.ts`: a recipe run tags the clips it made or changed, so it can be taken off later), `SetClipTransform`, `SetClipVolume`, `SetClipKeys`, `SetClipMask`, `AddRow`, `RemoveRow`, `RenameRow`, `SetRowFlag`, `MoveRow`, `SetAspect`, and `CommandBundle` (several commands as one step; all apply or none).
+`AddClip`, `AddText`, `MoveClip` (these three follow the placement rules: a taken spot lands the clip on a row above), `ClipToRow` (Bring to front / Send back), `TrimClip`, `SplitClips`, `DeleteClips`, `DuplicateClip`, `ApplyRecipe` / `RemoveRecipe` (`recipeCommands.ts`: a recipe run tags the clips it made or changed, so it can be taken off later), `SetClipTransform`, `SetClipVolume`, `SetClipKeys`, `SetClipMask`, `AddRow`, `RemoveRow`, `RenameRow`, `SetRowFlag`, `MoveRow`, `SetAspect`, and `CommandBundle` (several commands as one step; all apply or none).
 
 Undo stores the versions before and after each step (`shared/commands/history.ts`). Unchanged rows and clips are shared between snapshots, so this costs little memory, and undo can never get out of step the way hand-written `revert` code can. Media is not part of undo.
 

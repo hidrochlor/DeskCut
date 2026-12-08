@@ -26,6 +26,7 @@ import { AddRow, SetAspect, SetRowFlag } from '../commands/rowCommands';
 import { AddTransition } from '../commands/transitionCommands';
 import { parseMotionSpec } from '../motion/parseMotionSpec';
 import { createId } from '../id';
+import { defaultRowFor } from '../timeline/placement';
 import { SUPPORTED_OPS } from './ops';
 import { formatTime } from '../project/resolution';
 import { CORNER_TRANSFORM } from '../timeline/geometry';
@@ -466,9 +467,8 @@ export function opToCommands(project: Project, version: Version, op: EditOp): Co
     case 'add_clip': {
       const mediaId = fileRef(project, op.file);
       const item = project.media.find((m) => m.id === mediaId)!;
-      const row = op.row
-        ? rowRef(version, op.row)
-        : version.rows.find((r) => r.kind === rowKindFor(item.kind) && !r.locked);
+      // No row given: Main (the bottom video row) for pictures, the first sound row for sound.
+      const row = op.row ? rowRef(version, op.row) : defaultRowFor(version, rowKindFor(item.kind));
       if (!row) throw new CommandError(`No unlocked ${rowKindFor(item.kind)} row to put "${item.name}" on.`);
       freshId(op.id);
       return [new AddClip(row.id, mediaId, Math.max(0, op.start), op.id)];

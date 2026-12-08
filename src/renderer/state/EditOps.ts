@@ -1,4 +1,13 @@
-import { AddClip, DeleteClips, DuplicateClip, SetClipKeys, SplitClips } from '@shared/commands/clipCommands';
+import {
+  AddClip,
+  ClipToRow,
+  DeleteClips,
+  DuplicateClip,
+  RippleDelete,
+  SetClipKeys,
+  SplitClips,
+} from '@shared/commands/clipCommands';
+import { defaultRowFor } from '@shared/timeline/placement';
 import { fullPose, keyAt, keyPoseAt, withKey, type ClipKey } from '@shared/motion/keyframes';
 import { LIMITS, type Channel, type Ease } from '@shared/motion/MotionSpec';
 import type { Clip } from '@shared/types/project';
@@ -29,8 +38,9 @@ export class EditOps {
   ) {}
 
   /**
-   * Puts a media file on the timeline. Without a row, it goes at the end of the first
-   * unlocked row of the right kind (a sound row is created if there is none).
+   * Puts a media file on the timeline. Without a row, it goes at the end of Main (the bottom
+   * video row) or of the first sound row (made if there is none). With a row and a time, it lands
+   * there; if that spot is taken it lands on the row above instead (placement rules).
    */
   addMedia(mediaId: string, target: { rowId?: string; atSec?: number } = {}): boolean {
     const state = this.store.get();
@@ -41,7 +51,7 @@ export class EditOps {
 
     const requested = target.rowId ? findRow(version, target.rowId) : null;
     let row = requested && requested.kind === kind && !requested.locked ? requested : null;
-    row ??= version.rows.find((r) => r.kind === kind && !r.locked) ?? null;
+    row ??= defaultRowFor(version, kind);
 
     const commands: Command[] = [];
     let rowId = row?.id;
@@ -106,6 +116,21 @@ export class EditOps {
   }
 
   /** Copies the selected clip onto a new row right above its own (look, keys and mask too), and selects the copy. */
+  /** Bring to front (one row up, same time) or Send back (one row down) for the selected clip. */
+  restackSelected(direction: 'front' | 'back'): boolean {
+    const ids = this.store.get().editor.selectedClipIds;
+    if (ids.length !== 1) {
+      this.actions.notify('Select one picture or text clip first.');
+      return false;
+    }
+    return this.actions.execute(new ClipToRow(ids[0]!, direction));
+  }
+
+  /** Closes a black gap: removes that empty stretch so everything after it slides left. */
+  closeGap(from: number, to: number): boolean {
+    return this.actions.execute(new RippleDelete(from, to, true, 'Close gap'));
+  }
+
   duplicateSelected(): boolean {
     const ids = this.store.get().editor.selectedClipIds;
     if (ids.length !== 1) return false;

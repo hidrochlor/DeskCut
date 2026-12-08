@@ -62,6 +62,8 @@ const PATHS = {
     '<path d="M3 12h18"/><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="8" width="4" height="8" rx="1"/>',
   alignBottom:
     '<path d="M3 20h18"/><rect x="6" y="4" width="4" height="12" rx="1"/><rect x="14" y="9" width="4" height="7" rx="1"/>',
+  front: '<path d="M12 20V10M8 14l4-4 4 4"/><path d="M5 5h14"/>',
+  backward: '<path d="M12 4v10M8 10l4 4 4-4"/><path d="M5 19h14"/>',
   fit: '<path d="M4 12h16M4 12l3-3M4 12l3 3M20 12l-3-3M20 12l-3 3"/>',
   recipe: '<path d="M12 3 3 7.5 12 12l9-4.5z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/>',
   transition: '<path d="M4 5v14l8-7zM20 5v14l-8-7z"/>',

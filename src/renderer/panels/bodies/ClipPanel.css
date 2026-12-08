@@ -158,6 +158,28 @@
   padding: var(--dc-space-3) var(--dc-space-4);
 }
 
+.dc-clip__stacks {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.dc-clip__stack {
+  width: var(--dc-control-size);
+  height: var(--dc-control-size);
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: var(--dc-radius-sm);
+  background: transparent;
+  color: var(--dc-color-text-muted);
+}
+
+.dc-clip__stack:hover {
+  background: var(--dc-color-panel-2);
+  color: var(--dc-color-text);
+}
+
 .dc-clip__hint {
   font-size: var(--dc-text-sm);
   color: var(--dc-color-text-muted);

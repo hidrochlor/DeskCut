@@ -2,14 +2,8 @@ import { MoveClip, TrimClip } from '@shared/commands/clipCommands';
 import { mediaUrl } from '@shared/media/mediaUrl';
 import { activeVersion } from '@shared/project/createProject';
 import { formatTime } from '@shared/project/resolution';
-import {
-  clipDuration,
-  findClip,
-  overlaps,
-  snap,
-  snapPoints,
-  versionDuration,
-} from '@shared/timeline/timeline';
+import { clipDuration, findClip, snap, snapPoints, versionDuration } from '@shared/timeline/timeline';
+import { blackSpans, hiddenSpans, landingRow, mainRow } from '@shared/timeline/placement';
 import type { Clip, MediaItem, Row } from '@shared/types/project';
 import { Component } from '../core/Component';
 import { clear, cx, elementAt, h } from '../core/dom';
@@ -181,12 +175,14 @@ export class TimelineView extends Component {
     this.labels.append(h('div', { class: 'dc-tl__ruler-gap' }));
 
     const firstVideo = version.rows.find((r) => r.kind === 'video');
+    const main = mainRow(version);
     for (const row of version.rows) {
-      this.labels.append(this.label(row));
+      this.labels.append(this.label(row, row === main));
       const lane = h('div', {
         class: cx(
           'dc-tl__lane',
           `dc-tl__lane--${row.kind}`,
+          row === main && 'dc-tl__lane--main',
           row.hidden && 'dc-tl__lane--hidden',
           row.locked && 'dc-tl__lane--locked',
         ),
@@ -198,13 +194,17 @@ export class TimelineView extends Component {
       for (const clip of row.clips) {
         const item = clip.mediaId ? media.get(clip.mediaId) : undefined;
         const el = this.clipEl(clip, row, item, zoom, selectedClipIds.includes(clip.id));
-        if (row.kind === 'video') this.transitionBands(el, clip, windowsOf(version, row, clip), zoom);
+        if (row.kind === 'video') {
+          this.transitionBands(el, clip, windowsOf(version, row, clip), zoom);
+          this.hiddenParts(el, clip, hiddenSpans(version, state.project.media, row.id, clip), zoom);
+        }
         if (clip.mediaId && state.session.missing.includes(clip.mediaId)) {
           el.classList.add('dc-tl__clip--missing');
           el.title = `File missing: ${item?.path ?? ''}`;
         }
         lane.append(el);
       }
+      if (row === main) this.blackGaps(lane, version, zoom);
       this.lanes.append(lane);
     }
     this.drawRemoved(state, zoom);
@@ -262,6 +262,55 @@ export class TimelineView extends Component {
   }
 
   /** While reviewing AI edits: the stretches they would remove, hatched over every row. */
+  /** Parts of a clip hidden behind a clip on a row above: hatched (placement rule 3). */
+  private hiddenParts(
+    el: HTMLElement,
+    clip: Clip,
+    spans: readonly { from: number; to: number }[],
+    zoom: number,
+  ): void {
+    for (const s of spans) {
+      el.append(
+        h('span', {
+          class: 'dc-tl__hidden',
+          style: {
+            left: `${(s.from - clip.startSec) * zoom}px`,
+            width: `${Math.max(2, (s.to - s.from) * zoom)}px`,
+          },
+          attrs: { title: `Hidden behind the row above, ${formatTime(s.from)}–${formatTime(s.to)}` },
+        }),
+      );
+    }
+  }
+
+  /** Stretches with no picture at all play as black: a warning stripe on Main, with Close gap. */
+  private blackGaps(lane: HTMLElement, version: ReturnType<typeof activeVersion>, zoom: number): void {
+    for (const g of blackSpans(version)) {
+      const width = (g.to - g.from) * zoom;
+      const label = `Black for ${formatTime(g.to - g.from)} (${formatTime(g.from)}–${formatTime(g.to)})`;
+      lane.append(
+        h(
+          'div',
+          {
+            class: 'dc-tl__gap',
+            style: { left: `${g.from * zoom}px`, width: `${Math.max(3, width)}px` },
+            attrs: { title: label },
+          },
+          h(
+            'button',
+            {
+              class: cx('dc-tl__gap-close', width < 72 && 'dc-tl__gap-close--icon'),
+              attrs: { type: 'button', title: `Close gap: ${label}`, 'aria-label': `Close gap, ${label}` },
+              on: { click: () => this.ctx.edit.closeGap(g.from, g.to) },
+            },
+            icon('back', 11),
+            width >= 72 ? 'Close gap' : null,
+          ),
+        ),
+      );
+    }
+  }
+
   private drawRemoved(state: Readonly<AppState>, zoom: number): void {
     for (const el of Array.from(this.content.querySelectorAll('.dc-tl__removed'))) el.remove();
     const reviewing =
@@ -293,13 +342,20 @@ export class TimelineView extends Component {
   }
 
   /** Row label: the row's type icon and its number ("Video 2" → film icon, 2); full name on hover. */
-  private label(row: Row): HTMLElement {
+  private label(row: Row, isMain = false): HTMLElement {
     const number = /(\d+)\s*$/.exec(row.name)?.[1] ?? '';
-    const state = [row.hidden ? 'hidden' : '', row.locked ? 'locked' : ''].filter(Boolean).join(', ');
+    const state = [isMain ? 'Main, the story' : '', row.hidden ? 'hidden' : '', row.locked ? 'locked' : '']
+      .filter(Boolean)
+      .join(', ');
     return h(
       'div',
       {
-        class: cx('dc-tl__label', `dc-tl__label--${row.kind}`, row.hidden && 'dc-tl__label--hidden'),
+        class: cx(
+          'dc-tl__label',
+          `dc-tl__label--${row.kind}`,
+          isMain && 'dc-tl__label--main',
+          row.hidden && 'dc-tl__label--hidden',
+        ),
         dataset: { row: row.id },
         attrs: { title: state ? `${row.name} (${state})` : row.name, 'aria-label': row.name },
       },
@@ -424,6 +480,8 @@ export class TimelineView extends Component {
   private onPointerDown(event: PointerEvent): void {
     if (event.button !== 0) return;
     const target = event.target as HTMLElement;
+    // Buttons on the timeline (Close gap) handle their own clicks.
+    if (target.closest('button')) return;
     const state = this.ctx.store.get();
     const version = activeVersion(state.project);
     // A keyframe diamond: select its clip and jump to it.
@@ -536,8 +594,17 @@ export class TimelineView extends Component {
     if (el.parentElement !== lane) lane.append(el);
     el.style.left = `${start * state.editor.zoom}px`;
     el.classList.add('dc-tl__clip--dragging');
-    // It would overlap here: on release it goes to the nearest free spot instead.
-    el.classList.toggle('dc-tl__clip--blocked', overlaps(row, start, duration, drag.clipId));
+    // The spot is taken: on release it keeps this time and lands on the row above (or a new one).
+    const lands = landingRow(version, row.id, start, duration, drag.clipId);
+    const above = lands?.id !== row.id;
+    el.classList.toggle('dc-tl__clip--lands-above', above);
+    el.dataset['lands'] = above
+      ? lands
+        ? `Goes on ${lands.name}`
+        : row.kind === 'sound'
+          ? 'Goes on a new row below'
+          : 'Goes on a new row above'
+      : '';
   }
 
   /** The unlocked row of the same kind under the pointer; the clip's own row otherwise. */

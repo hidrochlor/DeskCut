@@ -36,7 +36,7 @@ How a call travels: AI app → `deskcut-mcp` (stdin/stdout, MCP JSON-RPC) → HT
 Read (P4, built):
 
 - `get_project()` → name, type, versions (length, shape), files, what the AI may do
-- `get_timeline(version?)` → rows top to bottom, clips with start/end, in/out, position, volume
+- `get_timeline(version?)` → rows top to bottom (the bottom video row is marked `main: true`), clips with start/end, in/out, position, volume, and `blackGaps` (stretches with no picture)
 - `get_audio_levels(version?, from?, to?, every?)` → dB over time of all audible rows, quiet stretches (< −40 dB for ≥ 1 s)
 - `get_scene_changes(version?, from?, to?, sensitivity?)` → times where the picture changes a lot (FFmpeg scene score)
 - `get_frames(version?, times[] | from+to+every)` → up to 12 JPEG stills, rendered with the export code
@@ -53,6 +53,8 @@ Each change is one checkbox: `{ "title": "Remove 4 slow stretches", "requested"?
 `{ "op": "add_text", "text": "Ep. 12", "start": 0, "length"?: 3, "kind"?: "title" | "caption" | "callout", "row"?: "…" }` (makes a text row if there is none), `{ "op": "set_text", "clip": "…", "text"?: "…", "kind"?: "…" }`,
 `{ "op": "add_captions", "row"?: "Sound 1" }` (P6b: DeskCut replaces it with the exact lines from the transcript, `set_captions`, so Review shows what will be added).
 Speed changes and effects not in this list come back as "not supported yet" (logged in `requestedFeatures`).
+
+Placement (same as in the editor, ARCHITECTURE.md → Timeline placement rules): a higher row is in front where clips overlap. Story clips go on Main (the bottom video row), B-roll and overlays on rows above. `add_clip` without `row` goes to Main. A clip placed where its row already has a clip keeps its time and goes on the row above (made if needed); nothing is overwritten. Sound rows all play together.
 
 Style (P6, built):
 

@@ -376,6 +376,91 @@
   outline-offset: 1px;
 }
 
+/* While dragging onto a taken spot: it will keep its time and land on the row above. */
+.dc-tl__clip--lands-above {
+  outline: 1px dashed var(--dc-color-accent-text);
+  outline-offset: 1px;
+}
+
+.dc-tl__clip--lands-above::after {
+  content: attr(data-lands);
+  position: absolute;
+  z-index: 2;
+  top: 2px;
+  left: 4px;
+  padding: 1px 6px;
+  border-radius: var(--dc-radius-sm);
+  background: var(--dc-color-accent);
+  color: var(--dc-color-on-accent);
+  font-size: var(--dc-text-xs);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Main: the story row (placement rules). A thin accent line on its left edge. */
+.dc-tl__lane--main {
+  box-shadow: inset 2px 0 0 var(--dc-color-accent-soft);
+}
+
+.dc-tl__label--main {
+  color: var(--dc-color-accent-text);
+}
+
+/* The part of a clip hidden behind a clip on a row above: hatched. */
+.dc-tl__hidden {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  background: repeating-linear-gradient(135deg, rgb(15 15 18 / 0.62) 0 4px, rgb(15 15 18 / 0.18) 4px 8px);
+  pointer-events: none;
+}
+
+/* No picture at all here: plays as black. A warning stripe on Main, with Close gap. */
+.dc-tl__gap {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: var(--dc-radius-sm);
+  border: 1px solid rgb(229 192 75 / 0.55);
+  background: repeating-linear-gradient(
+    135deg,
+    rgb(229 192 75 / 0.28) 0 6px,
+    rgb(229 192 75 / 0.08) 6px 12px
+  );
+}
+
+.dc-tl__gap-close {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--dc-radius-sm);
+  background: var(--dc-color-panel);
+  color: var(--dc-color-yellow);
+  font-size: var(--dc-text-xs);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dc-tl__gap-close--icon {
+  width: 20px;
+  padding: 0;
+  justify-content: center;
+}
+
+.dc-tl__gap-close:hover {
+  color: var(--dc-color-text);
+}
+
 /* Reviewing AI edits: what would be removed */
 .dc-tl__removed {
   position: absolute;

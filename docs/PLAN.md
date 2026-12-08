@@ -196,6 +196,20 @@ Every addition comes with a preview recipe and an FFmpeg recipe in `capabilities
 
 **Done when:** in your AI app you say "make the mountain's name rise from behind the clouds at 0:12"; the proposal shows the masked copy, the text and its keyframes; after applying, the preview and the export match; you say "save that as a recipe" and next time "use the horizon title for 'Lake Nakuru' at 1:05" works in one step.
 
+### P9b — Timeline placement rules ✅
+
+Goal: where a clip goes, and what shows in front, is predictable without reading anything. One rule (a higher row is in front, only where clips overlap) made visible. Full rules: ARCHITECTURE.md → Timeline placement rules; board: "DeskCut timeline: where clips go".
+
+- Main = the bottom video row, the story. Add from Media goes to the end of Main (before: the top video row, so new clips landed on overlay rows).
+- Dropping or adding on a taken spot keeps the time and lands on the row above (new row if needed); before, the clip slid sideways to the nearest free spot. Sound lands on a row below.
+- Bring to front / Send back: Clip panel buttons and Ctrl+] / Ctrl+[.
+- Hidden parts hatched; black stretches striped on Main with Close gap.
+- AI: told the rule, sees `main: true` and `blackGaps` in `get_timeline`; `add_clip` without a row goes to Main.
+
+**Not doing:** a priority number per clip (invisible on the timeline), rows that change order over time, pushing later clips right when dropping (moves things you didn't touch).
+
+**Open (guesses on the board stand until changed):** Main stays the bottom row; dropping on a taken spot goes to the row above.
+
 ## Later (candidates, not scheduled)
 
 Ideas worth keeping, checked against the principle "building blocks, not features". None starts before the current phase is done.

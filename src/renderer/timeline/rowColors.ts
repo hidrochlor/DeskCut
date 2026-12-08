@@ -1,3 +1,4 @@
+import { mainRow } from '@shared/timeline/placement';
 import type { Row, Version } from '@shared/types/project';
 
 /** Colours of one row: the bar in Layers and the clips on the timeline (screens 3 and 12). */
@@ -44,7 +45,7 @@ export function rowColors(version: Version, row: Row): RowColors {
   return palette[fromBottom % palette.length]!;
 }
 
-/** The video row whose clips make up the main picture: the bottom-most one. Drawn taller. */
+/** Main: the video row whose clips make up the story, the bottom-most one. Drawn taller. */
 export function mainVideoRow(version: Version): Row | undefined {
-  return [...version.rows].reverse().find((r) => r.kind === 'video');
+  return mainRow(version) ?? undefined;
 }
