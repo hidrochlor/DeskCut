@@ -43,7 +43,7 @@ Every panel except dialogs can also be **docked**: its dock button (or dragging 
 | #   | Screen            | Notes                                                                                                                                                                                                                                                    |
 | --- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Start a project   | name, what are you making (only changes what the AI looks for first), drop files, auto-import, create & connect AI, recent projects, ⚙; below: "How to get the best cut" (Script → Raw footage → First cut → Polish, a line of advice each; advice only) |
-| 13  | Settings (global) | brand kit, editing rules, Connections (tabs: MCP, and API key for the in-app chat: your own key, checked then kept encrypted on this PC), export defaults, import & folders                                                                              |
+| 13  | Settings (global) | brand kit, editing rules, Connections (tabs: MCP, and API key for the in-app chat: your own key, checked then kept encrypted on this PC), export defaults, import & folders, keyboard shortcuts (every key by group, with search)                        |
 
 ## Tags used everywhere
 

@@ -170,7 +170,9 @@ describe('Shell', () => {
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     railButton('ai').click();
-    [...document.querySelectorAll<HTMLButtonElement>('.dc-ai__tab')].find((t) => t.textContent === 'Edits')!.click();
+    [...document.querySelectorAll<HTMLButtonElement>('.dc-ai__tab')]
+      .find((t) => t.textContent === 'Edits')!
+      .click();
     q<HTMLButtonElement>('.dc-ai__try-copy')!.click();
     await Promise.resolve();
     expect(writeText).toHaveBeenCalledWith('Can you see my current project?');

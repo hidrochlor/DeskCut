@@ -19,9 +19,10 @@ import {
   textSample,
 } from './styleWidgets';
 import { McpConnection } from './McpConnection';
+import { EXTRA_SHORTCUTS, SHORTCUTS, SHORTCUT_GROUPS } from '../../services/Shortcuts';
 import './SettingsPanel.css';
 
-export type SectionId = 'project' | 'brand' | 'rules' | 'ai' | 'export' | 'import';
+export type SectionId = 'project' | 'brand' | 'rules' | 'ai' | 'export' | 'import' | 'shortcuts';
 
 export type ConnectionTab = 'mcp' | 'key';
 
@@ -51,6 +52,7 @@ const TITLES: Record<SectionId, string> = {
   ai: 'Connections',
   export: 'Export defaults',
   import: 'Import & folders',
+  shortcuts: 'Keyboard shortcuts',
 };
 
 const GLOBAL: ReadonlyArray<{ id: SectionId; note: string }> = [
@@ -59,6 +61,7 @@ const GLOBAL: ReadonlyArray<{ id: SectionId; note: string }> = [
   { id: 'ai', note: '' },
   { id: 'export', note: '' },
   { id: 'import', note: '' },
+  { id: 'shortcuts', note: '' },
 ];
 
 const TYPES: ReadonlyArray<[ProjectType, string]> = [
@@ -106,6 +109,8 @@ export class SettingsPanel extends Component {
   /** The MCP tab keeps its own state, so it is made once and put back on every redraw. */
   private mcpHost: HTMLElement | null = null;
   private editing: 'title' | 'caption' | 'callout' | null = null;
+  /** What's typed in the shortcuts search (kept across redraws). */
+  private keySearch = '';
   /** P10 chat key form: what's typed (kept across redraws), and how saving went. */
   private keyDraft = '';
   private keyProvider: ChatProvider = CHAT_PROVIDERS[0]!.id;
@@ -205,6 +210,7 @@ export class SettingsPanel extends Component {
     else if (this.section === 'rules') this.content.append(...this.rulesSection(state));
     else if (this.section === 'export') this.content.append(...this.exportSection(state));
     else if (this.section === 'ai') this.content.append(...this.aiSection(state));
+    else if (this.section === 'shortcuts') this.content.append(...this.shortcutsSection());
     else
       this.content.append(
         h('div', { class: 'dc-settings__later' }, 'This section arrives in a later update.'),
@@ -677,6 +683,71 @@ export class SettingsPanel extends Component {
     );
   }
 
+  /* Keyboard shortcuts: read from the one list the app runs, so they can't disagree. */
+
+  private shortcutsSection(): HTMLElement[] {
+    const list = h('div', { class: 'dc-settings__keys' });
+    const fill = (): void => {
+      const q = this.keySearch.trim().toLowerCase();
+      const hit = (keys: string, description: string): boolean =>
+        !q || keys.toLowerCase().includes(q) || description.toLowerCase().includes(q);
+      const groups: Array<[string, Array<{ keys: string; description: string }>]> = [
+        ...SHORTCUT_GROUPS.map(([id, title]): [string, Array<{ keys: string; description: string }>] => [
+          title,
+          SHORTCUTS.filter((s) => s.group === id),
+        ]),
+        ['MOUSE & MORE', [...EXTRA_SHORTCUTS]],
+      ];
+      const blocks = groups
+        .map(([title, rows]) => [title, rows.filter((r) => hit(r.keys, r.description))] as const)
+        .filter(([, rows]) => rows.length > 0)
+        .map(([title, rows]) =>
+          h(
+            'section',
+            { class: 'dc-settings__key-group' },
+            h('span', { class: 'dc-settings__label' }, title),
+            ...rows.map((r) =>
+              h(
+                'div',
+                { class: 'dc-settings__key-row' },
+                h('span', { class: 'dc-settings__key-what' }, r.description),
+                keyCaps(r.keys),
+              ),
+            ),
+          ),
+        );
+      list.replaceChildren(
+        ...(blocks.length ? blocks : [h('p', { class: 'dc-settings__hint' }, `No shortcut matches “${q}”.`)]),
+      );
+    };
+    const search = h('input', {
+      class: 'dc-settings__input dc-settings__key-search',
+      attrs: {
+        type: 'search',
+        placeholder: 'Search shortcuts',
+        'aria-label': 'Search shortcuts',
+        value: this.keySearch,
+      },
+      on: {
+        input: () => {
+          this.keySearch = search.value;
+          fill();
+        },
+        keydown: (e) => e.stopPropagation(),
+      },
+    });
+    fill();
+    return [
+      h(
+        'div',
+        { class: 'dc-settings__rows dc-settings__keys-wrap' },
+        search,
+        list,
+        h('p', { class: 'dc-settings__rules-note' }, 'Keys don’t work while you’re typing in a field.'),
+      ),
+    ];
+  }
+
   /* Export defaults: what the Export panel starts with. */
 
   private exportSection(state: Readonly<AppState>): HTMLElement[] {
@@ -949,4 +1020,17 @@ export class SettingsPanel extends Component {
       label,
     );
   }
+}
+
+/** "Ctrl+Shift+Z / Ctrl+Y" as key caps: "+" joins keys, "/" separates choices. */
+function keyCaps(keys: string): HTMLElement {
+  const parts: HTMLElement[] = [];
+  keys.split(' / ').forEach((combo, i) => {
+    if (i > 0) parts.push(h('span', { class: 'dc-settings__kbd-sep' }, '/'));
+    combo.split('+').forEach((key, j) => {
+      if (j > 0) parts.push(h('span', { class: 'dc-settings__kbd-sep' }, '+'));
+      parts.push(h('kbd', { class: 'dc-settings__kbd' }, key));
+    });
+  });
+  return h('span', { class: 'dc-settings__kbds', attrs: { 'aria-label': keys } }, ...parts);
 }

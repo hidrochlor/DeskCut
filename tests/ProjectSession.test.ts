@@ -1087,3 +1087,19 @@ describe('Versions and Shorts', () => {
     expect(q('.dc-version__sub')?.textContent).toBe('9:16 · 0:06 · 2 MOMENTS FROM FULL CUT');
   });
 });
+
+describe('Keyboard shortcuts page', () => {
+  it('lists every shortcut under its group, and search narrows it', async () => {
+    const { SHORTCUTS } = await import('@renderer/services/Shortcuts');
+    ctx.actions.openPanel('settings');
+    all('.dc-settings__nav-item')
+      .find((b) => b.firstChild?.textContent === 'Keyboard shortcuts')!
+      .click();
+    const shown = all('.dc-settings__kbds').map((k) => k.getAttribute('aria-label'));
+    for (const s of SHORTCUTS) expect(shown).toContain(s.keys);
+    const search = q<HTMLInputElement>('.dc-settings__key-search')!;
+    search.value = 'split';
+    search.dispatchEvent(new Event('input'));
+    expect(all('.dc-settings__key-row').map((r) => r.textContent)).toEqual(['Split at playheadS']);
+  });
+});

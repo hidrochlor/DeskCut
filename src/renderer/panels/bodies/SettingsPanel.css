@@ -492,3 +492,68 @@
   border-bottom-color: var(--dc-color-accent);
   color: var(--dc-color-text);
 }
+
+/* Keyboard shortcuts */
+.dc-settings__keys-wrap {
+  padding-top: 14px;
+}
+
+.dc-settings__key-search {
+  width: 100%;
+}
+
+.dc-settings__keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px 28px;
+  margin-top: 16px;
+  align-items: start;
+}
+
+.dc-settings__key-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dc-settings__key-group .dc-settings__label {
+  margin-bottom: 4px;
+}
+
+.dc-settings__key-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dc-space-3);
+  min-height: 32px;
+  border-top: 1px solid var(--dc-color-divider);
+  font-size: var(--dc-text-md);
+  color: var(--dc-color-text-soft);
+}
+
+.dc-settings__kbds {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.dc-settings__kbd {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--dc-color-border);
+  border-bottom-width: 2px;
+  border-radius: var(--dc-radius-sm);
+  background: var(--dc-color-sunken);
+  color: var(--dc-color-text);
+  font-family: var(--dc-font-mono);
+  font-size: var(--dc-text-sm);
+}
+
+.dc-settings__kbd-sep {
+  font-size: var(--dc-text-xs);
+  color: var(--dc-color-text-faint);
+}
