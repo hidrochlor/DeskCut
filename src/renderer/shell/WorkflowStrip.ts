@@ -13,28 +13,28 @@ interface Stage {
 
 const STAGES: readonly Stage[] = [
   {
-    icon: 'text',
-    tone: 'accent',
-    title: 'Script',
-    text: 'Write what the video should say and do, even as a few bullet points. Your AI cuts far better when it knows the goal.',
-  },
-  {
     icon: 'film',
     tone: 'green',
-    title: 'Raw footage',
-    text: 'Import everything into Media and give files clear names (intro-take2, screen-demo). Names and transcripts are how your AI finds the right shot.',
+    title: 'Import footage',
+    text: 'Bring everything into Media and give files clear names (intro-take2, screen-demo). Names and transcripts are how your AI finds the right shot.',
+  },
+  {
+    icon: 'text',
+    tone: 'accent',
+    title: 'Write the script',
+    text: 'Fill in the board: the goal, the story, moments to keep, and the steps. Write it yourself or ask your AI to draft it from your footage.',
   },
   {
     icon: 'scissors',
     tone: 'red',
     title: 'First cut',
-    text: 'Ask your AI for a rough cut: drop silences, retakes and anything off-script. Check the timing of each change on the timeline before you accept it.',
+    text: 'Your AI works through the board one step at a time: silences, retakes, story order. Each step waits for you in Review.',
   },
   {
     icon: 'sparkle',
     tone: 'yellow',
     title: 'Polish',
-    text: 'Add captions, titles, transitions, music and recipes, one pass at a time. Review each pass on the timeline, then export.',
+    text: 'Captions, titles, transitions and music, one pass at a time. Review each pass on the timeline, then export.',
   },
 ];
 
