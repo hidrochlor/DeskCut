@@ -54,6 +54,9 @@ export class SettingsStore {
       speech: parseSpeech(this.data['speech']),
       exportDefaults: parseExportDefaults(this.data['exportDefaults']),
       recipes: parseRecipes(this.data['recipes']),
+      ...(typeof this.data['lastImportFolder'] === 'string'
+        ? { lastImportFolder: this.data['lastImportFolder'] }
+        : {}),
     };
   }
 

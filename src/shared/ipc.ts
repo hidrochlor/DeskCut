@@ -101,6 +101,8 @@ export interface AppSettings {
   exportDefaults?: ExportDefaults;
   /** P9: recipes kept for all projects. */
   recipes?: Recipe[];
+  /** The folder files were last imported from; the picker opens there. */
+  lastImportFolder?: string;
 }
 
 export interface ExportDefaults {

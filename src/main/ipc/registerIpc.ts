@@ -1,3 +1,4 @@
+import { dirname } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import {
   IpcChannel,
@@ -65,9 +66,13 @@ export function registerIpc({ media, settings, watcher, projects, exporter, text
     const options = {
       properties: ['openFile', 'multiSelections'] as Array<'openFile' | 'multiSelections'>,
       filters: PICKER_FILTERS,
+      ...(settings.get().lastImportFolder ? { defaultPath: settings.get().lastImportFolder } : {}),
     };
     const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
-    return result.canceled ? [] : result.filePaths;
+    if (result.canceled) return [];
+    const first = result.filePaths[0];
+    if (first) settings.update({ lastImportFolder: dirname(first) });
+    return result.filePaths;
   });
 
   ipcMain.handle(IpcChannel.mediaImport, async (_event, paths: unknown): Promise<void> => {
