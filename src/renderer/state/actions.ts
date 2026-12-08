@@ -1,5 +1,6 @@
 import type { Recipe } from '@shared/recipes/recipe';
 import { CommandError, type Command } from '@shared/commands/Command';
+import { cleanBoard, isEmptyBoard } from '@shared/board/board';
 import {
   execute,
   executeVersions,
@@ -23,6 +24,7 @@ import type {
   ProjectSettings,
   ProjectType,
   Version,
+  ProjectBoard,
 } from '@shared/types/project';
 import { DEFAULT_AI_PERMISSIONS } from '@shared/types/project';
 import { emptyHistory } from '@shared/commands/history';
@@ -165,6 +167,59 @@ export class Actions {
       }
       throw error;
     }
+  }
+
+  /* Board (P10) */
+
+  /** Shows the board in place of the preview frame, or the frame again. */
+  showBoard(on: boolean): void {
+    this.store.update('editor/board', (s) => {
+      const editor = { ...s.editor };
+      if (on) {
+        editor.board = true;
+        delete editor.boardNew;
+      } else delete editor.board;
+      return { ...s, editor };
+    });
+  }
+
+  /** Saves the board with your change (a field typed on the board). Not part of undo. */
+  editBoard(patch: Partial<ProjectBoard>): void {
+    this.store.update('project/board', (s) => {
+      const board = cleanBoard({
+        ...cleanBoard(s.project.board),
+        ...patch,
+        updatedAt: new Date().toISOString(),
+        updatedBy: 'you',
+      });
+      const project = { ...s.project };
+      if (isEmptyBoard(board)) delete project.board;
+      else project.board = board;
+      return { ...s, project };
+    });
+  }
+
+  /** The AI filled in or changed the board: save it, keep the old one for undo, show the dot. */
+  receiveAiBoard(raw: ProjectBoard): void {
+    this.store.update('project/board-ai', (s) => {
+      const board = cleanBoard({ ...raw, updatedBy: 'ai' });
+      const editor = { ...s.editor, boardBefore: s.project.board ?? null };
+      if (!s.editor.board) editor.boardNew = true;
+      return { ...s, project: { ...s.project, board }, editor };
+    });
+  }
+
+  /** Puts the board back to how it was before the AI's last change. */
+  undoAiBoard(): void {
+    this.store.update('project/board-undo', (s) => {
+      if (s.editor.boardBefore === undefined) return s;
+      const project = { ...s.project };
+      if (s.editor.boardBefore) project.board = s.editor.boardBefore;
+      else delete project.board;
+      const editor = { ...s.editor };
+      delete editor.boardBefore;
+      return { ...s, project, editor };
+    });
   }
 
   /** Marks where the step picked in History changed the timeline (null clears it). */

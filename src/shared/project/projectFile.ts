@@ -2,6 +2,7 @@ import { createId } from '../id';
 import { parseMotionSpec } from '../motion/parseMotionSpec';
 import { isRecord, MigrationError, runMigrations, type Migration } from '../schema/migrations';
 import { validOverrides } from '../style/brandKit';
+import { cleanBoard, isEmptyBoard } from '../board/board';
 import { PROJECT_SCHEMA_VERSION, type Project } from '../types/project';
 
 /**
@@ -41,6 +42,12 @@ export function loadProject(raw: unknown): Project {
     const style = validOverrides(data['style']);
     if (Object.keys(style).length > 0) data.style = style;
     else delete data.style;
+  }
+  // The board (P10) is optional; anything broken in it is dropped, not fatal.
+  if ('board' in data) {
+    const board = cleanBoard(data['board']);
+    if (isEmptyBoard(board)) delete data['board'];
+    else data['board'] = board;
   }
   cleanMotions(data);
   return data;

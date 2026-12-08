@@ -403,3 +403,29 @@ describe('History panel', () => {
   });
 });
 
+describe('Board (edit.md)', () => {
+  it('B swaps the frame for the board; typing a goal saves it with the project', () => {
+    key('b');
+    expect(q('.dc-canvas')?.classList.contains('dc-canvas--board')).toBe(true);
+    expect(q('[data-rail="board"]')?.getAttribute('aria-pressed')).toBe('true');
+    const goal = q<HTMLTextAreaElement>('.dc-board__goal')!;
+    goal.value = 'Boss fight week';
+    goal.dispatchEvent(new Event('change'));
+    expect(ctx.store.get().project.board).toMatchObject({ goal: 'Boss fight week', updatedBy: 'you' });
+    all('.dc-canvas__tab')[0]!.click();
+    expect(q('.dc-canvas')?.classList.contains('dc-canvas--board')).toBe(false);
+  });
+
+  it('adds a moment at the playhead and jumps back to it', () => {
+    ctx.edit.addMedia('m-video');
+    ctx.playback.seek(4);
+    ctx.actions.showBoard(true);
+    all('.dc-board__add')
+      .find((b) => b.textContent?.includes('playhead'))!
+      .click();
+    expect(ctx.store.get().project.board?.keep).toEqual([{ at: 4, note: '', by: 'you' }]);
+    ctx.playback.seek(0);
+    q<HTMLButtonElement>('.dc-board__time')!.click();
+    expect(ctx.store.get().editor.playheadSec).toBe(4);
+  });
+});

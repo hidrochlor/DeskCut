@@ -172,6 +172,7 @@ void app.whenReady().then(() => {
     brandKit: () => settings.get().brandKit ?? DEFAULT_KIT,
     globalRecipes: () => settings.get().recipes ?? [],
     saveRecipe: (recipe, scope) => broadcastAiEvent({ type: 'recipe', recipe, scope }),
+    setBoard: (board) => broadcastAiEvent({ type: 'board', board }),
     proposeKit: (kit) => broadcastAiEvent({ type: 'kit', kit }),
     textImage,
     speech,

@@ -7,6 +7,7 @@ import { icon, type IconName } from '../core/icons';
 import { shallowEqual } from '../core/Store';
 import { PreviewEngine } from '../preview/PreviewEngine';
 import { ReviewBar } from './ReviewBar';
+import { BoardView } from '../board/BoardView';
 import type { AppContext } from '../state/AppContext';
 import { anchorOf } from './anchor';
 import './Canvas.css';
@@ -29,6 +30,11 @@ export class Canvas extends Component {
   private speedButton: HTMLButtonElement | null = null;
   private muteButton: HTMLButtonElement | null = null;
   private readonly controls: HTMLButtonElement[] = [];
+  private frameTab: HTMLButtonElement | null = null;
+  private boardTab: HTMLButtonElement | null = null;
+  private boardDot: HTMLElement | null = null;
+  private boardEl: HTMLElement | null = null;
+  private boardMounted = false;
 
   constructor(private readonly ctx: AppContext) {
     super();
@@ -85,11 +91,44 @@ export class Canvas extends Component {
       this.ctx.actions.setMuted(!this.ctx.store.get().editor.muted),
     );
 
+    const tab = (label: string, board: boolean): HTMLButtonElement =>
+      h(
+        'button',
+        {
+          class: 'dc-canvas__tab',
+          attrs: { type: 'button', role: 'tab', 'aria-selected': String(!board) },
+          on: { click: () => this.ctx.actions.showBoard(board) },
+        },
+        label,
+      );
+    this.frameTab = tab('FRAME', false);
+    this.boardTab = tab('BOARD', true);
+    this.boardTab.title = 'Board (edit.md): what this video is · B';
+    this.boardDot = h('span', { class: 'dc-canvas__tab-dot', attrs: { hidden: true } });
+    this.boardTab.append(this.boardDot);
+    this.boardEl = h('div', { class: 'dc-canvas__board', attrs: { hidden: true } });
+
     return h(
       'section',
       { class: 'dc-canvas', attrs: { 'aria-label': 'Preview' } },
-      h('div', { class: 'dc-canvas__row dc-label' }, this.labelEl, this.countEl),
+      h(
+        'div',
+        { class: 'dc-canvas__row dc-label' },
+        h(
+          'span',
+          { class: 'dc-canvas__view' },
+          h(
+            'span',
+            { class: 'dc-canvas__tabs', attrs: { role: 'tablist', 'aria-label': 'Main view' } },
+            this.frameTab,
+            this.boardTab,
+          ),
+          this.labelEl,
+        ),
+        this.countEl,
+      ),
       this.frameEl,
+      this.boardEl,
       h(
         'div',
         { class: 'dc-canvas__row dc-playback', attrs: { role: 'group', 'aria-label': 'Playback' } },
@@ -145,7 +184,27 @@ export class Canvas extends Component {
       ),
     );
     if (this.frameEl) this.child(new PreviewEngine(this.ctx), this.frameEl);
+    this.own(
+      this.ctx.store.select(
+        (s) => ({ board: Boolean(s.editor.board), fresh: Boolean(s.editor.boardNew) }),
+        ({ board, fresh }) => this.showView(board, fresh),
+        shallowEqual,
+      ),
+    );
     this.child(new ReviewBar(this.ctx), this.el);
+  }
+
+  /** FRAME or BOARD: the board takes the frame's place; the board is built the first time. */
+  private showView(board: boolean, fresh: boolean): void {
+    this.el.classList.toggle('dc-canvas--board', board);
+    this.frameTab?.setAttribute('aria-selected', String(!board));
+    this.boardTab?.setAttribute('aria-selected', String(board));
+    this.boardDot?.toggleAttribute('hidden', !fresh);
+    this.boardEl?.toggleAttribute('hidden', !board);
+    if (board && !this.boardMounted && this.boardEl) {
+      this.boardMounted = true;
+      this.child(new BoardView(this.ctx), this.boardEl);
+    }
   }
 
   private showEmpty(count: number, end: number): void {

@@ -52,6 +52,12 @@ export const SHORTCUTS: readonly Shortcut[] = [
     run: (c) => void c.edit.restackSelected('back'),
   },
   {
+    keys: 'B',
+    description: 'Show the board (edit.md) or the frame again',
+    matches: (e) => e.key.toLowerCase() === 'b' && !ctrl(e) && !e.altKey,
+    run: (c) => c.actions.showBoard(!c.store.get().editor.board),
+  },
+  {
     keys: 'H',
     description: 'Show or hide History',
     matches: (e) => e.key.toLowerCase() === 'h' && !ctrl(e) && !e.altKey,

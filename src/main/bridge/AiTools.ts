@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { boardToMarkdown, checkedByDeskCut, cleanBoard, isEmptyBoard } from '@shared/board/board';
 import type { AiSnapshot } from '@shared/ipc';
 import { describeCapabilities, describeProject, describeTimeline, findVersion } from '@shared/mcp/describe';
 import { applyChanges, checkChanges, readChanges } from '@shared/ai/edits';
@@ -33,7 +34,7 @@ import {
   styleOf,
   type BrandKit,
 } from '@shared/style/brandKit';
-import type { AspectRatio } from '@shared/types/project';
+import type { AspectRatio, ProjectBoard } from '@shared/types/project';
 import type { Clip } from '@shared/types/project';
 import type { SpeechSettings } from '@shared/ipc';
 import { phrasesForRow, rowMedia, speechRows, type Transcript } from '@shared/speech/transcript';
@@ -63,6 +64,8 @@ export interface AiToolsDeps {
   globalRecipes?: () => Recipe[];
   /** P9: hands a recipe the AI saved to the app, which keeps it. */
   saveRecipe?: (recipe: Recipe, scope: 'project' | 'all') => void;
+  /** P10: hands a board the AI filled in to the app, which saves it. */
+  setBoard?: (board: ProjectBoard) => void;
   /** Hands a drafted kit to the app; the user saves or skips it. */
   proposeKit?: (kit: BrandKit) => void;
   /** Path of the drawn picture of a text clip, when the app has drawn it. */
@@ -123,6 +126,10 @@ export class AiTools {
           return this.applyRecipe(args, client);
         case 'save_recipe':
           return this.saveRecipe(args);
+        case 'get_board':
+          return this.getBoard();
+        case 'set_board':
+          return this.setBoard(args);
         default:
           throw new ToolError(`DeskCut has no tool called "${name}".`);
       }
@@ -534,6 +541,54 @@ export class AiTools {
       [{ title: found.recipe.name, ops }],
     );
     return this.reply(project, version, proposal, 'Proposed');
+  }
+
+  /* Board (P10) */
+
+  private getBoard(): ToolResult {
+    const { project } = this.open();
+    this.deps.log('Read the board');
+    const board = cleanBoard(project.board);
+    const out = {
+      board,
+      empty: isEmptyBoard(board),
+      cantDoYet: checkedByDeskCut(project),
+      editMd: boardToMarkdown(project),
+      ...(isEmptyBoard(board)
+        ? {
+            hint: 'The board is empty. Look at the footage, ask the user what they want, then fill it in with set_board.',
+          }
+        : {}),
+    };
+    return { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }] };
+  }
+
+  private setBoard(args: Args): ToolResult {
+    const { project } = this.open();
+    if (!this.deps.setBoard) throw new ToolError('This version of DeskCut cannot save the board.');
+    const raw = args['board'];
+    if (!raw || typeof raw !== 'object')
+      throw new ToolError('"board" must be an object with the fields to set.');
+    const patch = cleanBoard(raw);
+    const sent = Object.keys(raw as Record<string, unknown>);
+    const kept = Object.keys(patch);
+    const dropped = sent.filter((k) => !kept.includes(k) && k !== 'updatedAt' && k !== 'updatedBy');
+    if (kept.length === 0)
+      throw new ToolError('Nothing to save: send at least one known field with a value.');
+    const board = cleanBoard({
+      ...cleanBoard(project.board),
+      ...patch,
+      updatedAt: (this.deps.now?.() ?? new Date()).toISOString(),
+      updatedBy: 'ai',
+    });
+    this.deps.setBoard(board);
+    this.deps.log('Updated the board');
+    const out = {
+      saved: kept.filter((k) => k !== 'updatedAt' && k !== 'updatedBy'),
+      ...(dropped.length ? { ignored: dropped, why: 'unknown or empty fields' } : {}),
+      note: 'Saved. The user sees it on the board in DeskCut and can change it or undo your change.',
+    };
+    return { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }] };
   }
 
   private saveRecipe(args: Args): ToolResult {

@@ -5,7 +5,7 @@ import type { InstallProgress } from '@shared/ipc';
 import type { SpeechModel } from '@shared/speech/transcript';
 import type { MediaJobs } from '@shared/media/mediaStatus';
 import { createProject } from '@shared/project/createProject';
-import type { Project, Version } from '@shared/types/project';
+import type { Project, Version, ProjectBoard } from '@shared/types/project';
 
 /** Ids come from the panel registry (src/renderer/panels/registerPanels.ts). */
 export type PanelId = string;
@@ -79,6 +79,12 @@ export interface EditorState {
   notice: string | null;
   /** Where the step picked in History changed the timeline; drawn while History is open. */
   mark?: ReadonlyArray<{ from: number; to: number }>;
+  /** P10: the board is showing in place of the preview frame. */
+  board?: boolean;
+  /** P10: the AI changed the board and you haven't looked yet (dot on the Board button). */
+  boardNew?: boolean;
+  /** P10: the board from before the AI's last change, for "Undo AI change". */
+  boardBefore?: ProjectBoard | null;
 }
 
 export const DEFAULT_ZOOM = 40;

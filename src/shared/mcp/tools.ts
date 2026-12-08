@@ -516,8 +516,38 @@ export const RECIPE_TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
+/** P10: the board (edit.md): what this video is. */
+export const BOARD_TOOLS: readonly ToolDefinition[] = [
+  {
+    name: 'get_board',
+    title: 'Board (edit.md)',
+    description:
+      'The board: what this video is meant to be (goal, mood words, target length, story parts, moments to keep, references, look, sound, steps, notes) and what DeskCut checked it cannot do yet. ' +
+      'Read it before planning edits and follow it. Also returned as markdown (edit.md).',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: readOnly,
+  },
+  {
+    name: 'set_board',
+    title: 'Fill in the board',
+    description:
+      'Fills in or updates the board after looking at the footage and listening to the user. Saved straight away (it does not change the timeline); the user sees it in DeskCut and can change anything, and can undo your last change there. ' +
+      'Send only the fields you change; a field you send replaces the old one. Fields: goal (one or two sentences), words (mood words), target {min, max} seconds, ' +
+      'story [{name, sec}] (parts in order with target lengths), keep [{at, note}] (timeline seconds of moments that must stay), refs (short notes), look, sound, ' +
+      'steps [{title, state next|later|review|done}] (the plan, one step per proposal), notes, ' +
+      'instead {"<thing asked for that DeskCut can\'t do>": "what you will do instead"}. The list of things DeskCut can\'t do comes from DeskCut, not from you.',
+    inputSchema: {
+      type: 'object',
+      properties: { board: { type: 'object', description: 'The fields to set.' } },
+      required: ['board'],
+      additionalProperties: false,
+    },
+  },
+];
+
 export const TOOLS: readonly ToolDefinition[] = [
   ...READ_TOOLS,
+  ...BOARD_TOOLS,
   ...EDIT_TOOLS,
   ...STYLE_TOOLS,
   ...MOTION_TOOLS,
@@ -555,7 +585,8 @@ export const RESOURCES: readonly ResourceDefinition[] = [
 
 export const SERVER_INSTRUCTIONS =
   'DeskCut is a video editor. These tools read the project the user has open in DeskCut. ' +
-  'Start with get_project, then get_timeline. Times are seconds on the timeline. ' +
+  'Start with get_project, then get_board (what this video is meant to be) and get_timeline. Times are seconds on the timeline. ' +
+  'If the board is empty, look at the footage and ask the user what they want, then fill it in with set_board; keep its steps up to date as you work. ' +
   'For "where are the slow/quiet parts" use get_audio_levels and get_scene_changes; use get_frames to look at moments; use get_transcript for what is said. ' +
   'To change the project, use propose_edits: the user reviews and applies the changes in DeskCut. ' +
   'Group edits into changes the user can accept one by one, give each a plain title, and fix rejected ones with update_proposal. ' +

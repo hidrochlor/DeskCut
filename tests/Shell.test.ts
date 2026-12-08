@@ -31,10 +31,11 @@ afterEach(() => {
 });
 
 describe('Shell', () => {
-  it('shows every left-bar item, and each one has a registered panel', () => {
+  it('shows every left-bar item; each opens a registered panel or a view (the board)', () => {
     for (const item of RAIL_ITEMS) {
       expect(railButton(item.id)).toBeTruthy();
-      expect(ctx.panels.has(item.panel)).toBe(true);
+      if (item.panel) expect(ctx.panels.has(item.panel)).toBe(true);
+      else expect(item.view).toBe('board');
     }
   });
 

@@ -14,6 +14,7 @@ import './Rail.css';
 export class Rail extends Component {
   private readonly buttons = new Map<string, HTMLButtonElement>();
   private aiDot: HTMLElement | null = null;
+  private boardDot: HTMLElement | null = null;
 
   constructor(private readonly ctx: AppContext) {
     super();
@@ -38,11 +39,24 @@ export class Rail extends Component {
         (s) => ({ open: s.ui.openPanel, left: s.ui.docks.left, right: s.ui.docks.right }),
         (ui) => {
           for (const item of RAIL_ITEMS) {
+            if (!item.panel) continue;
             const active = ui.open === item.panel || ui.left === item.panel || ui.right === item.panel;
             const btn = this.buttons.get(item.id);
             btn?.classList.toggle('dc-rail__btn--active', active);
             btn?.setAttribute('aria-pressed', String(active));
           }
+        },
+        shallowEqual,
+      ),
+    );
+    this.own(
+      store.select(
+        (s) => ({ on: Boolean(s.editor.board), fresh: Boolean(s.editor.boardNew) }),
+        ({ on, fresh }) => {
+          const btn = this.buttons.get('board');
+          btn?.classList.toggle('dc-rail__btn--active', on);
+          btn?.setAttribute('aria-pressed', String(on));
+          this.boardDot?.toggleAttribute('hidden', !fresh);
         },
         shallowEqual,
       ),
@@ -66,10 +80,19 @@ export class Rail extends Component {
         class: 'dc-rail__btn',
         attrs: { type: 'button', 'aria-label': item.label, title: item.label, 'aria-pressed': 'false' },
         dataset: { rail: item.id },
-        on: { click: () => this.ctx.actions.togglePanel(item.panel, anchorOf(btn)) },
+        on: {
+          click: () => {
+            if (item.view === 'board') this.ctx.actions.showBoard(!this.ctx.store.get().editor.board);
+            else if (item.panel) this.ctx.actions.togglePanel(item.panel, anchorOf(btn));
+          },
+        },
       },
       icon(item.icon, 16),
     );
+    if (item.view === 'board') {
+      this.boardDot = h('span', { class: 'dc-rail__board-dot', attrs: { hidden: true } });
+      btn.append(this.boardDot);
+    }
     if (item.showsAiDot) {
       this.aiDot = h('span', { class: 'dc-rail__dot', attrs: { hidden: true } });
       btn.append(this.aiDot);

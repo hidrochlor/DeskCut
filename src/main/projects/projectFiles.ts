@@ -10,6 +10,7 @@ import {
 import { basename, dirname, join } from 'node:path';
 import { loadProject } from '@shared/project/projectFile';
 import type { MediaItem, Project } from '@shared/types/project';
+import { boardToMarkdown, isEmptyBoard } from '@shared/board/board';
 
 export const PROJECT_FILE = 'project.json';
 const BACKUP_FILE = 'project.json.bak';
@@ -69,6 +70,22 @@ export function writeProjectFile(folder: string, project: Project): void {
   writeFileSync(temp, JSON.stringify(project, null, 2));
   if (existsSync(file)) copyFileSync(file, join(folder, BACKUP_FILE));
   renameSync(temp, file);
+  writeEditMd(folder, project);
+}
+
+export const EDIT_MD = 'edit.md';
+
+/**
+ * Writes the board out as edit.md next to project.json, for the AI and for you to read. It is
+ * never read back (the board in project.json is the source); a failed write never stops a save.
+ */
+function writeEditMd(folder: string, project: Project): void {
+  if (isEmptyBoard(project.board)) return;
+  try {
+    writeFileSync(join(folder, EDIT_MD), boardToMarkdown(project));
+  } catch (error) {
+    console.error('Could not write edit.md', error);
+  }
 }
 
 export function fileSize(path: string): number | null {

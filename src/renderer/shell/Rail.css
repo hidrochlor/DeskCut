@@ -58,7 +58,8 @@
   color: var(--dc-color-accent-text);
 }
 
-.dc-rail__dot {
+.dc-rail__dot,
+.dc-rail__board-dot {
   position: absolute;
   top: 3px;
   right: 3px;
@@ -69,6 +70,7 @@
   border: 1.5px solid var(--dc-color-chrome);
 }
 
-.dc-rail__dot[hidden] {
+.dc-rail__dot[hidden],
+.dc-rail__board-dot[hidden] {
   display: none;
 }

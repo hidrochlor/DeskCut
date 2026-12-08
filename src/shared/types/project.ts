@@ -270,4 +270,55 @@ export interface Project {
   style?: StyleOverrides;
   /** P9: recipes saved for this project (named combinations of edits; see shared/recipes). */
   recipes?: Recipe[];
+  /** P10: the board (what this video is, written out as edit.md for the AI). Missing = empty. */
+  board?: ProjectBoard;
+}
+
+/** One part of the story, with how long it should run. */
+export interface BoardPart {
+  name: string;
+  /** Target length in seconds. */
+  sec: number;
+}
+
+/** A moment that must stay in the video. */
+export interface BoardMoment {
+  /** Time on the timeline (s). */
+  at: number;
+  note: string;
+  /** Who added it; missing = the AI. */
+  by?: 'you' | 'ai';
+}
+
+export type BoardStepState = 'next' | 'later' | 'review' | 'done';
+
+export interface BoardStep {
+  title: string;
+  state: BoardStepState;
+}
+
+/**
+ * P10: the board. Plain data you and your AI fill in; DeskCut writes it out as edit.md for the
+ * AI and never reads that file back. "Checked by DeskCut" is not stored: it is worked out from
+ * what DeskCut can do (shared/board/board.ts).
+ */
+export interface ProjectBoard {
+  goal?: string;
+  /** Mood words: "energetic", "clean". */
+  words?: string[];
+  /** Target length range in seconds. */
+  target?: { min: number; max: number };
+  story?: BoardPart[];
+  keep?: BoardMoment[];
+  /** What it should feel like: "thumbnail style I like", a link. */
+  refs?: string[];
+  look?: string;
+  sound?: string;
+  steps?: BoardStep[];
+  notes?: string;
+  /** What the AI will do instead of something DeskCut can't do yet, by the asked-for text. */
+  instead?: Record<string, string>;
+  /** ISO time of the last change, and who made it. */
+  updatedAt?: string;
+  updatedBy?: 'you' | 'ai';
 }

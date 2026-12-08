@@ -313,3 +313,73 @@
   min-width: 0;
   accent-color: var(--dc-color-accent);
 }
+
+/* FRAME / BOARD switch in the label row (P10). */
+.dc-canvas__view {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dc-canvas__tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--dc-radius-md);
+  border: 1px solid var(--dc-color-divider);
+  background: var(--dc-color-sunken);
+}
+
+.dc-canvas__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 9px;
+  border: none;
+  border-radius: var(--dc-radius-sm);
+  background: transparent;
+  color: var(--dc-color-text-muted);
+  font-family: var(--dc-font-mono);
+  font-size: var(--dc-text-xs);
+  letter-spacing: 0.06em;
+}
+
+.dc-canvas__tab[aria-selected='true'] {
+  background: var(--dc-color-accent-soft);
+  color: var(--dc-color-text);
+}
+
+.dc-canvas__tab-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--dc-color-notify);
+}
+
+.dc-canvas__tab-dot[hidden] {
+  display: none;
+}
+
+.dc-canvas__board {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+}
+
+.dc-canvas__board[hidden],
+.dc-canvas--board .dc-frame,
+.dc-canvas--board .dc-playback,
+.dc-canvas--board .dc-canvas__view > span:last-child {
+  display: none;
+}
+
+.dc-canvas--board {
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+.dc-canvas--board .dc-canvas__row {
+  width: 100%;
+}

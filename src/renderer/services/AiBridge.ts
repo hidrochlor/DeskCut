@@ -51,6 +51,7 @@ export class AiBridge {
         else if (event.type === 'activity') this.actions.addAiActivity(event.at, event.text);
         else if (event.type === 'kit') this.style?.receiveDraft(event.kit);
         else if (event.type === 'recipe') void this.receiveRecipe(event.recipe, event.scope);
+        else if (event.type === 'board') this.actions.receiveAiBoard(event.board);
         else this.review.receive(event.proposal);
       }),
     );
