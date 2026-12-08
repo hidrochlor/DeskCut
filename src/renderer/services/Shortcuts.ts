@@ -181,25 +181,60 @@ function step(ctx: AppContext, direction: 1 | -1, bigStep: boolean): void {
   ctx.playback.seek(ctx.store.get().editor.playheadSec + direction * amount);
 }
 
+const TEXT_INPUTS = new Set(['text', 'search', 'password', 'number', 'url', 'email', 'tel']);
+
+/** Writing text: the only place Space types instead of playing. */
+function isWritingText(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true;
+  return target instanceof HTMLInputElement && TEXT_INPUTS.has(target.type);
+}
+
+const isSpace = (e: KeyboardEvent): boolean => e.code === 'Space' || e.key === ' ';
+
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
 
-/** Listens for shortcuts on the window. Ignores keys while the user types in a field. */
+/**
+ * Listens for shortcuts on the window. Keys are ignored while the user types in a field.
+ * Space is play / pause everywhere in the editor except while writing text or behind a dialog:
+ * it's caught before a focused button, checkbox or dropdown can take it.
+ */
 export function startShortcuts(ctx: AppContext, target: Window = window): () => void {
+  const inEditor = (): boolean => ctx.store.get().session.screen === 'editor';
+  const dialogOpen = (): boolean => {
+    const open = ctx.store.get().ui.openPanel;
+    return open !== null && ctx.panels.get(open)?.placement === 'dialog';
+  };
+  const onSpace = (event: KeyboardEvent): void => {
+    if (!isSpace(event) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!inEditor() || dialogOpen() || isWritingText(event.target)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) ctx.playback.toggle();
+  };
   const onKey = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || isTyping(event.target)) return;
     // Editing keys only work in the editor, not on the Start screen.
-    if (ctx.store.get().session.screen !== 'editor') return;
-    // A focused button handles Space/Enter itself.
-    if ((event.code === 'Space' || event.key === ' ') && event.target instanceof HTMLButtonElement) return;
+    if (!inEditor() || isSpace(event)) return;
     const shortcut = SHORTCUTS.find((s) => s.matches(event));
     if (!shortcut) return;
     event.preventDefault();
     shortcut.run(ctx, event);
   };
+  // A focused button would fire on Space's keyup: swallow that too.
+  const onSpaceUp = (event: KeyboardEvent): void => {
+    if (isSpace(event) && inEditor() && !dialogOpen() && !isWritingText(event.target)) event.preventDefault();
+  };
+  target.addEventListener('keydown', onSpace, true);
+  target.addEventListener('keyup', onSpaceUp, true);
   target.addEventListener('keydown', onKey);
-  return () => target.removeEventListener('keydown', onKey);
+  return () => {
+    target.removeEventListener('keydown', onSpace, true);
+    target.removeEventListener('keyup', onSpaceUp, true);
+    target.removeEventListener('keydown', onKey);
+  };
 }

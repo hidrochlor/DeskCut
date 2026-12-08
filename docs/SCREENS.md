@@ -45,6 +45,11 @@ Every panel except dialogs can also be **docked**: its dock button (or dragging 
 | 1   | Start a project   | name, what are you making (only changes what the AI looks for first), drop files, auto-import, create & connect AI, recent projects, ⚙; below: "How to get the best cut" (Script → Raw footage → First cut → Polish, a line of advice each; advice only) |
 | 13  | Settings (global) | brand kit, editing rules, Connections (tabs: MCP, and API key for the in-app chat: your own key, checked then kept encrypted on this PC), export defaults, import & folders, keyboard shortcuts (every key by group, with search)                        |
 
+## Keys
+
+- **Space** plays and pauses anywhere in the editor, also right after clicking a button or with a checkbox or dropdown focused. It types a space only in a text field, and does nothing behind a dialog (Settings, Brand kit).
+- Every key is listed in Settings → Keyboard shortcuts, read from the same list the app runs.
+
 ## Tags used everywhere
 
 - 🔗 **Brand** — follows the brand kit.

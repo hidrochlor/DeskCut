@@ -510,3 +510,45 @@ describe('Deleting rows and text', () => {
     expect(all('.dc-textp__item')).toHaveLength(0);
   });
 });
+
+describe('Space plays and pauses', () => {
+  const space = (on: Element): void => {
+    on.dispatchEvent(
+      new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }),
+    );
+  };
+  const playing = (): boolean => ctx.store.get().editor.playing;
+
+  it('even when a button or checkbox has focus, but not in a text field or behind a dialog', () => {
+    ctx.edit.addMedia('m-video');
+    const rail = q<HTMLButtonElement>('[data-rail="media"]')!;
+    const click = vi.fn();
+    rail.addEventListener('click', click);
+    rail.focus();
+    space(rail);
+    expect(playing()).toBe(true);
+    expect(click).not.toHaveBeenCalled();
+    space(rail);
+    expect(playing()).toBe(false);
+
+    ctx.actions.openPanel('layers');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    root.append(box);
+    box.focus();
+    space(box);
+    expect(playing()).toBe(true);
+    space(box);
+
+    ctx.actions.showBoard(true);
+    const goal = q<HTMLTextAreaElement>('.dc-board__goal')!;
+    goal.focus();
+    space(goal);
+    expect(playing()).toBe(false);
+
+    ctx.actions.openPanel('settings');
+    space(document.body);
+    expect(playing()).toBe(false);
+    box.remove();
+  });
+});
