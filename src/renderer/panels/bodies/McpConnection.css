@@ -1,22 +1,16 @@
-/* Screen 2 · Connect your AI. Values follow the design canvas (scene "connect"). */
+/* Settings → Connections → MCP. Values follow the design canvas (scene "connect"). */
 .dc-connect {
   display: flex;
   flex-direction: column;
 }
 
 .dc-connect__intro {
-  padding: 0 var(--dc-space-5) var(--dc-space-4);
+  padding: var(--dc-space-4) var(--dc-space-5);
   border-bottom: 1px solid var(--dc-color-border);
 }
 
-.dc-connect__title {
-  font-family: var(--dc-font-display);
-  font-size: var(--dc-text-2xl);
-  font-weight: 600;
-}
-
 .dc-connect__text {
-  margin: var(--dc-space-2) 0 0;
+  margin: 0;
   font-size: var(--dc-text-base);
   line-height: 1.6;
   color: var(--dc-color-text-soft);
@@ -166,6 +160,7 @@
 }
 
 .dc-connect__status {
+  border-bottom: 1px solid var(--dc-color-border);
   display: flex;
   align-items: center;
   gap: 10px;

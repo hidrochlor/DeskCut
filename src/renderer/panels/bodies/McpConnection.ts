@@ -4,13 +4,13 @@ import { clear, cx, h } from '../../core/dom';
 import { shallowEqual } from '../../core/Store';
 import type { AppContext } from '../../state/AppContext';
 import type { AppState } from '../../state/AppState';
-import './ConnectPanel.css';
+import './McpConnection.css';
 
 /**
- * Connect your AI (screen 2): add DeskCut to an AI app, the key, what the AI may do in this
- * project, and whether it's connected.
+ * Settings → Connections → MCP (screen 2): add DeskCut to an AI app, the key, and whether it's
+ * connected.
  */
-export class ConnectPanel extends Component {
+export class McpConnection extends Component {
   private body!: HTMLElement;
   private info: AiConnectionInfo | null = null;
   private message: string | null = null;
@@ -45,11 +45,10 @@ export class ConnectPanel extends Component {
       h(
         'div',
         { class: 'dc-connect__intro' },
-        h('div', { class: 'dc-connect__title' }, 'Let your AI see this project'),
         h(
           'p',
           { class: 'dc-connect__text' },
-          'Your AI app plugs into DeskCut through MCP, a standard connector. It can read the timeline, sound levels and still frames of the project you have open. Nothing changes in your project without you. You can change what it may do in Settings.',
+          'Your AI app plugs into DeskCut through MCP, a standard connector. It can read the timeline, sound levels and still frames of the project you have open. Nothing changes in your project without you. What it may do is set per project, in This project.',
         ),
       ),
     );
@@ -184,15 +183,6 @@ export class ConnectPanel extends Component {
         { class: 'dc-connect__status-text' },
         title,
         h('span', { class: 'dc-connect__hint dc-connect__block' }, sub),
-      ),
-      h(
-        'button',
-        {
-          class: 'dc-connect__quiet',
-          attrs: { type: 'button' },
-          on: { click: () => this.ctx.actions.closePanel() },
-        },
-        status === 'connected' ? 'Done' : 'Skip, edit by hand',
       ),
     );
   }

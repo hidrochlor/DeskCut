@@ -7,6 +7,7 @@ import { icon } from '../core/icons';
 import { shallowEqual } from '../core/Store';
 import { relativeDay, shortFolder } from '../format';
 import type { AppContext } from '../state/AppContext';
+import { openSettingsAt } from '../panels/bodies/SettingsPanel';
 import './StartScreen.css';
 import { WorkflowStrip } from './WorkflowStrip';
 
@@ -461,7 +462,7 @@ export class StartScreen extends Component {
     this.busy = true;
     try {
       const ok = await this.ctx.session.create(this.nameInput.value, this.kind);
-      if (ok && connectAi) this.ctx.actions.openPanel('connect');
+      if (ok && connectAi) openSettingsAt(this.ctx, 'ai', 'mcp');
     } finally {
       this.busy = false;
     }

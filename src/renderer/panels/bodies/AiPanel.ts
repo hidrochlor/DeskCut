@@ -10,6 +10,7 @@ import { KIT_PANEL_ID } from '../../state/StyleOps';
 import { describeOp } from './describeOp';
 import type { HeaderBar } from '../types';
 import { ChatView } from '../../chat/ChatView';
+import { openSettingsAt } from './SettingsPanel';
 import './AiPanel.css';
 
 type Tab = 'chat' | 'edits';
@@ -168,7 +169,7 @@ export class AiPanel extends Component implements HeaderBar {
       {
         class: 'dc-ai__plug',
         attrs: { type: 'button', title: text, 'aria-label': text },
-        on: { click: () => this.ctx.actions.openPanel('connect') },
+        on: { click: () => openSettingsAt(this.ctx, 'ai', 'mcp') },
       },
       icon('plug', 16),
       h('span', { class: cx('dc-ai__dot', `dc-ai__dot--${status}`) }),

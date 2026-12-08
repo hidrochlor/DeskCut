@@ -34,7 +34,7 @@ export class BridgeClient {
     const body = (await response.json().catch(() => ({}))) as { result?: unknown; error?: string };
     if (response.status === 401) {
       throw new Error(
-        'DeskCut refused the key. In DeskCut, open the plug icon and set up your AI app again.',
+        'DeskCut refused the key. In DeskCut, open Settings → Connections → MCP and set up your AI app again.',
       );
     }
     if (!response.ok) throw new Error(body.error ?? `DeskCut answered ${response.status}.`);

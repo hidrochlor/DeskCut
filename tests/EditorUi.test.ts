@@ -431,6 +431,29 @@ describe('Board (edit.md)', () => {
     expect(ctx.store.get().project.board?.goal).toBe('Mine');
   });
 
+  it('+ and remove show at once, while the button still has focus', () => {
+    ctx.actions.showBoard(true);
+    const add = (text: string): void => {
+      const button = all('.dc-board__add').find((b) => b.textContent === text)!;
+      button.focus();
+      button.click();
+    };
+    add('+ Step');
+    expect(all('.dc-board__step')).toHaveLength(1);
+    expect((document.activeElement as HTMLInputElement).value).toBe('Step 1');
+    const remove = q<HTMLButtonElement>('[aria-label="Remove step 1"]')!;
+    remove.focus();
+    remove.click();
+    expect(all('.dc-board__step')).toHaveLength(0);
+
+    const word = q<HTMLInputElement>('.dc-board__chip-add')!;
+    word.focus();
+    word.value = 'tense';
+    word.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(all('.dc-board__chip')).toHaveLength(1);
+    expect(document.activeElement).toBe(q('.dc-board__chip-add'));
+  });
+
   it('adds a moment at the playhead and jumps back to it', () => {
     ctx.edit.addMedia('m-video');
     ctx.playback.seek(4);

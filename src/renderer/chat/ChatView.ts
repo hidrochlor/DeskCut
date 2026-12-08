@@ -324,7 +324,7 @@ export class ChatView extends Component {
         {
           class: 'dc-chat__cta',
           attrs: { type: 'button' },
-          on: { click: () => openSettingsAt(this.ctx, 'ai') },
+          on: { click: () => openSettingsAt(this.ctx, 'ai', 'key') },
         },
         'Add your key',
       ),

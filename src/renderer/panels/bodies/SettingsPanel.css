@@ -460,3 +460,26 @@
 .dc-settings__key-note--bad {
   color: var(--dc-color-red);
 }
+
+/* Settings → Connections: MCP / API key */
+.dc-settings__tabs {
+  display: flex;
+  gap: var(--dc-space-1);
+  padding: var(--dc-space-2) 22px 0;
+  border-bottom: 1px solid var(--dc-color-border);
+}
+
+.dc-settings__tab {
+  height: 34px;
+  padding: 0 12px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--dc-color-text-muted);
+  font-size: var(--dc-text-base);
+}
+
+.dc-settings__tab[aria-selected='true'] {
+  border-bottom-color: var(--dc-color-accent);
+  color: var(--dc-color-text);
+}

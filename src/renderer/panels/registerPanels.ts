@@ -1,7 +1,6 @@
 import { AI_PANEL_ID, CLIP_PANEL_ID, REVIEW_PANEL_ID } from '../state/actions';
 import { AiPanel } from './bodies/AiPanel';
 import { ClipPanel } from './bodies/ClipPanel';
-import { ConnectPanel } from './bodies/ConnectPanel';
 import { ExportPanel } from './bodies/ExportPanel';
 import { LayersPanel } from './bodies/LayersPanel';
 import { MediaPanel, mediaHeaderActions } from './bodies/MediaPanel';
@@ -138,14 +137,5 @@ export function registerPanels(registry: PanelRegistry): void {
     width: 1040,
     frameless: true,
     createBody: (ctx) => new KitPanel(ctx),
-  });
-  registry.register({
-    id: 'connect',
-    title: 'Connect your AI',
-    tone: 'accent',
-    placement: 'dialog',
-    width: 560,
-    divider: false,
-    createBody: (ctx) => new ConnectPanel(ctx),
   });
 }

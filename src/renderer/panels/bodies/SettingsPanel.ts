@@ -18,15 +18,25 @@ import {
   switchRow,
   textSample,
 } from './styleWidgets';
+import { McpConnection } from './McpConnection';
 import './SettingsPanel.css';
 
 export type SectionId = 'project' | 'brand' | 'rules' | 'ai' | 'export' | 'import';
 
+export type ConnectionTab = 'mcp' | 'key';
+
+const CONNECTION_TABS: ReadonlyArray<[ConnectionTab, string]> = [
+  ['mcp', 'MCP'],
+  ['key', 'API key'],
+];
+
 let nextSection: SectionId | null = null;
+let nextTab: ConnectionTab | null = null;
 
 /** Opens Settings on one section (e.g. Brand kit from the Style panel). */
-export function openSettingsAt(ctx: AppContext, section: SectionId): void {
+export function openSettingsAt(ctx: AppContext, section: SectionId, tab?: ConnectionTab): void {
   nextSection = section;
+  nextTab = tab ?? null;
   ctx.actions.openPanel('settings');
 }
 
@@ -38,7 +48,7 @@ const TITLES: Record<SectionId, string> = {
   project: 'This project',
   brand: 'Brand kit',
   rules: 'Editing rules',
-  ai: 'AI connection',
+  ai: 'Connections',
   export: 'Export defaults',
   import: 'Import & folders',
 };
@@ -46,7 +56,7 @@ const TITLES: Record<SectionId, string> = {
 const GLOBAL: ReadonlyArray<{ id: SectionId; note: string }> = [
   { id: 'brand', note: '' },
   { id: 'rules', note: '' },
-  { id: 'ai', note: 'MCP' },
+  { id: 'ai', note: '' },
   { id: 'export', note: '' },
   { id: 'import', note: '' },
 ];
@@ -89,8 +99,13 @@ export class SettingsPanel extends Component {
     super();
     this.section = nextSection ?? (ctx.store.get().session.screen === 'editor' ? 'project' : 'import');
     nextSection = null;
+    this.tab = nextTab ?? 'mcp';
+    nextTab = null;
   }
 
+  private tab: ConnectionTab;
+  /** The MCP tab keeps its own state, so it is made once and put back on every redraw. */
+  private mcpHost: HTMLElement | null = null;
   private editing: 'title' | 'caption' | 'callout' | null = null;
   /** P10 chat key form: what's typed (kept across redraws), and how saving went. */
   private keyDraft = '';
@@ -391,7 +406,7 @@ export class SettingsPanel extends Component {
               { class: 'dc-settings__hint' },
               aiConnected
                 ? 'Paste it into your AI app. It asks a few questions, then shows a draft here.'
-                : 'Connect your AI first (plug icon, top bar). It asks a few questions, then shows a draft here.',
+                : 'Connect your AI first (Settings → Connections). It asks a few questions, then shows a draft here.',
             ),
           ),
           h(
@@ -718,49 +733,37 @@ export class SettingsPanel extends Component {
     ];
   }
 
-  /* AI connection: one key per PC; what the AI may do is set per project. */
+  /* Connections: an AI app over MCP, or your own API key for the in-app chat. */
 
   private aiSection(state: Readonly<AppState>): HTMLElement[] {
-    const { status, clientName } = state.ai;
-    const text =
-      status === 'connected'
-        ? `Connected${clientName ? ` · ${clientName}` : ''}`
-        : status === 'waiting'
-          ? 'Waiting for your AI app'
-          : 'Not connected';
-    return [
-      h(
-        'div',
-        { class: 'dc-settings__rows' },
+    const tabs = h(
+      'div',
+      { class: 'dc-settings__tabs', attrs: { role: 'tablist', 'aria-label': 'Connections' } },
+      ...CONNECTION_TABS.map(([id, label]) =>
         h(
-          'div',
-          { class: 'dc-settings__row' },
-          h(
-            'span',
-            { class: 'dc-settings__row-text' },
-            text,
-            h(
-              'span',
-              { class: 'dc-settings__hint' },
-              'Your AI app connects through MCP with a key made on this PC. Nothing changes without you.',
-            ),
-          ),
-          h(
-            'span',
-            { class: 'dc-settings__row-actions' },
-            this.button('Set up or change…', () => this.ctx.actions.openPanel('connect'), false),
-          ),
-        ),
-        this.chatKeyRow(state),
-        h(
-          'p',
-          { class: 'dc-settings__rules-note' },
-          state.session.screen === 'editor'
-            ? 'What your AI may do is set per project, in This project.'
-            : 'What your AI may do is set per project: open a project, then Settings → This project.',
+          'button',
+          {
+            class: 'dc-settings__tab',
+            attrs: { type: 'button', role: 'tab', 'aria-selected': String(this.tab === id) },
+            on: {
+              click: () => {
+                this.tab = id;
+                this.draw(this.ctx.store.get());
+              },
+            },
+          },
+          label,
         ),
       ),
-    ];
+    );
+    if (this.tab === 'key') {
+      return [tabs, h('div', { class: 'dc-settings__rows' }, this.chatKeyRow(state))];
+    }
+    if (!this.mcpHost) {
+      this.mcpHost = h('div', {});
+      this.child(new McpConnection(this.ctx), this.mcpHost);
+    }
+    return [tabs, this.mcpHost];
   }
 
   /** P10: the creator's own API key for the chat in the AI panel. */

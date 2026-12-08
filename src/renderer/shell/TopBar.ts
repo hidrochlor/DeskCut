@@ -1,6 +1,7 @@
 import { Component } from '../core/Component';
 import { clear, h } from '../core/dom';
 import { icon } from '../core/icons';
+import { openSettingsAt } from '../panels/bodies/SettingsPanel';
 import { shallowEqual } from '../core/Store';
 import type { AppContext } from '../state/AppContext';
 import { VERSION_PANEL_ID } from '../state/VersionOps';
@@ -11,8 +12,8 @@ import { ShapeSwitch } from './ShapeSwitch';
 import './TopBar.css';
 
 /**
- * Full-width top bar: project name with its save dot, version, video shape, AI connection
- * status, Export. Doubles as the window drag area.
+ * Full-width top bar: project name with its save dot, version, video shape, MCP connection
+ * status (opens Settings → Connections), Export. Doubles as the window drag area.
  */
 const ACTION = { short: '__new-short', copy: '__copy', settings: '__settings' } as const;
 
@@ -21,6 +22,7 @@ export class TopBar extends Component {
   private versionSelect: HTMLSelectElement | null = null;
   private plugButton: HTMLButtonElement | null = null;
   private plugDot: HTMLElement | null = null;
+  private plugText: HTMLElement | null = null;
   /** Where the save dot and the shape switch are mounted (display: contents). */
   private readonly saveSlot = h('span', { class: 'dc-topbar__slot' });
   private readonly shapeSlot = h('span', { class: 'dc-topbar__slot' });
@@ -42,15 +44,16 @@ export class TopBar extends Component {
       on: { change: (e) => this.pickVersion((e.target as HTMLSelectElement).value) },
     });
     this.plugDot = h('span', { class: 'dc-topbar__plug-dot' });
+    this.plugText = h('span', {});
     this.plugButton = h(
       'button',
       {
         class: 'dc-topbar__plug',
         attrs: { type: 'button' },
-        on: { click: () => actions.togglePanel('connect') },
+        on: { click: () => openSettingsAt(this.ctx, 'ai', 'mcp') },
       },
-      icon('plug', 14),
       this.plugDot,
+      this.plugText,
     );
     const exportButton = h(
       'button',
@@ -178,6 +181,7 @@ export class TopBar extends Component {
         : ai.status === 'waiting'
           ? 'Waiting for your AI app to connect'
           : 'No AI connected. Click to connect';
+    this.plugText?.replaceChildren(ai.status === 'connected' ? 'MCP connected' : 'MCP not connected');
     this.plugButton?.setAttribute('aria-label', label);
     this.plugButton?.setAttribute('title', label);
     if (this.plugDot) this.plugDot.dataset['status'] = ai.status;

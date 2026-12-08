@@ -4,11 +4,11 @@ MCP is the standard plug between an AI app (the MCP _client_: Claude Desktop or 
 
 ## Connecting
 
-1. Start screen → "Create & connect AI", or the plug icon in the editor.
+1. Start screen → "Create & connect AI", or "MCP connected / not connected" in the editor's top bar. Both open Settings → Connections → MCP.
 2. "Add to an AI app" lists apps DeskCut can set up itself (Claude Desktop today; it merges into the app's settings and keeps a backup). "Copy setup for other apps" copies the `mcpServers` entry for any MCP-capable app.
 3. The entry starts DeskCut's own executable in Node mode with `out/main/mcp.js`, and passes `DESKCUT_BRIDGE` (where the app writes its address) and `DESKCUT_KEY`.
 4. **One key per PC.** The MCP program sends it with every call; the app refuses calls without it and refuses web pages. The AI only ever sees the project that is open. "New key" invalidates old setups.
-5. The plug icon dot: green = an AI app is connected (it says hello every 20 s), yellow = waiting.
+5. The top bar's dot: green = an AI app is connected (it says hello every 20 s), yellow = waiting.
 
 **In-app chat (P10).** The chat in the AI panel uses these same tools, run by the app itself with the creator's own API key (Settings → AI). It adds one tool, `read_resource(uri)`, because a chat model can't read MCP resources. Its proposals carry the client name "DeskCut chat" (Review shows FROM THE CHAT). The MCP permission switches apply to the chat too.
 

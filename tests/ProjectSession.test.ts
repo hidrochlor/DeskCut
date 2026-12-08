@@ -236,7 +236,8 @@ describe('Start screen', () => {
     q<HTMLButtonElement>('.dc-start__create')!.click();
     await flush();
     await flush();
-    expect(q('.dc-panel')?.dataset['panel']).toBe('connect');
+    expect(q('.dc-panel')?.dataset['panel']).toBe('settings');
+    expect(q('.dc-settings__tab[aria-selected="true"]')?.textContent).toBe('MCP');
   });
 
   it('editing keys do nothing on the Start screen', () => {
@@ -455,7 +456,7 @@ describe('AI connection', () => {
     expect(q('.dc-connect__status-text')?.textContent).toContain('Connected · Some AI app');
     expect(q('.dc-topbar__plug-dot')?.dataset['status']).toBe('connected');
 
-    ctx.actions.openPanel('settings');
+    openSettings('This project');
     const frames = q<HTMLInputElement>('input[aria-label="Look at still frames when it asks"]')!;
     frames.checked = false;
     frames.dispatchEvent(new Event('change'));
@@ -569,7 +570,7 @@ describe('In-app chat (P10)', () => {
     expect(q('.dc-chat__empty-title')?.textContent).toBe('Chat with your AI right here');
     expect(q<HTMLTextAreaElement>('.dc-chat__input')!.disabled).toBe(true);
     q<HTMLButtonElement>('.dc-chat__cta')!.click();
-    expect(q('.dc-settings__title')?.textContent).toBe('AI connection');
+    expect(q('.dc-settings__title')?.textContent).toBe('Connections');
     const input = q<HTMLInputElement>('.dc-settings__key-input')!;
     expect(input.type).toBe('password');
     input.value = 'bad';
